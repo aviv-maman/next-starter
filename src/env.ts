@@ -1,5 +1,37 @@
 import { z } from "zod";
 
+export const databaseUrl = z.string().refine((value) => {
+  const url = URL.parse(value);
+
+  if (
+    !url ||
+    !["postgres:", "postgresql:"].includes(url.protocol) ||
+    !url.hostname ||
+    url.port === "0" ||
+    url.pathname.length <= 1 ||
+    value.includes("?") ||
+    value.includes("#")
+  )
+    return false;
+
+  // Match the driver's decoding without exposing its error or the original URL.
+  try {
+    decodeURIComponent(url.username);
+    decodeURIComponent(url.password);
+    decodeURIComponent(url.pathname);
+  } catch {
+    return false;
+  }
+
+  return true;
+});
+
+export function databaseSsl(url: string): false | "verify-full" {
+  const { hostname } = new URL(url);
+
+  return hostname === "127.0.0.1" || hostname === "[::1]" ? false : "verify-full";
+}
+
 const schema = z
   .object({
     ADMIN_USER_IDS: z
@@ -21,31 +53,7 @@ const schema = z
         (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
       );
     }),
-    DATABASE_URL: z.string().refine((value) => {
-      const url = URL.parse(value);
-
-      if (
-        !url ||
-        !["postgres:", "postgresql:"].includes(url.protocol) ||
-        !url.hostname ||
-        url.port === "0" ||
-        url.pathname.length <= 1 ||
-        value.includes("?") ||
-        value.includes("#")
-      )
-        return false;
-
-      // Match the driver's decoding without exposing its error or the original URL.
-      try {
-        decodeURIComponent(url.username);
-        decodeURIComponent(url.password);
-        decodeURIComponent(url.pathname);
-      } catch {
-        return false;
-      }
-
-      return true;
-    }),
+    DATABASE_URL: databaseUrl,
     GITHUB_CLIENT_ID: z.string().trim().min(1),
     GITHUB_CLIENT_SECRET: z.string().trim().min(1),
     REGISTRATION_MODE: z.enum(["open", "invitation", "closed"]),

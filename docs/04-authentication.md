@@ -2,7 +2,7 @@
 
 ## Scope
 
-The planned Better Auth packages, Drizzle adapter and auth CLI share the 1.7.32 baseline.
+Better Auth, its Drizzle adapter and the auth CLI use the same `^1.7.32` range.
 
 Use [Better Auth inside Next.js](https://better-auth.com/docs/integrations/next) with our own
 unstyled, localized UI. Keep authentication data in our PostgreSQL database. The starter is

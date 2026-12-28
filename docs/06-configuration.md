@@ -5,7 +5,9 @@ no credentials. The [validator](../src/env.ts) checks optional settings independ
 only field names. Leave unused settings out.
 
 Use a PostgreSQL URL with a host and database name. Omit query strings and fragments. The driver
-controls TLS. Keep the migration URL out of the web server environment.
+controls TLS. Keep the migration URL out of the web server environment. Both the app and migrations
+use plaintext only for `127.0.0.1` and `[::1]`. All other hosts, including `localhost`, require a
+trusted certificate that matches the host. See [database access](07-security.md#database-access).
 
 ## Planned integrations
 
@@ -104,7 +106,7 @@ the provider's controls. The examples assume the default `public` schema.
 
 1. Supply the migration connection only to the migration process. Verify its target with
    `SELECT current_database(), current_user;` and check the host and port.
-2. Apply committed SQL with `bun run drizzle-kit migrate`. Check the migration history.
+2. Apply committed SQL with `bun run db:migrate`. Check the migration history.
    [Drizzle Kit](https://orm.drizzle.team/docs/drizzle-kit-migrate) uses the selected configuration.
 3. As the object owner, [grant](https://www.postgresql.org/docs/current/sql-grant.html) the runtime
    role the required table and sequence privileges. Review grants for new objects after each schema
@@ -120,9 +122,14 @@ Use the [development commands](05-delivery.md#development-commands). Before runn
 suite, confirm that it targets a fresh disposable instance. Never point tests at a development or
 production database.
 
-For intentional schema changes, update the [schema](03-database.md#migration-ownership), run
-`bun run drizzle-kit generate`, review the SQL and apply it to a disposable database first. Commit
-the reviewed migration with the schema change. Test both a clean setup and an upgrade.
+Keep one `initial` migration while every database can be recreated. After a
+[schema change](03-database.md#migration-ownership), move the previous migration folder outside
+`drizzle/` and run `bun run db:generate --name initial`. Review the SQL and test it on a fresh
+disposable database. Recreate any disposable database that used the old baseline before applying its
+replacement. Commit the replacement SQL and snapshot with the schema.
+
+Once an existing database needs to retain data, preserve applied migrations. Generate a named
+migration for each change and test both a clean setup and an upgrade.
 
 ## Troubleshooting
 

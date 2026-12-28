@@ -40,7 +40,13 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "includes": ["**", "!!bun.lock", "!!AGENTS.md", "!!messages/*.d.json.ts"]
+    "includes": [
+      "**",
+      "!!bun.lock",
+      "!!drizzle/*/snapshot.json",
+      "!!AGENTS.md",
+      "!!messages/*.d.json.ts"
+    ]
   },
   "formatter": {
     "indentStyle": "space",

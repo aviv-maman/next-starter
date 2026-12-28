@@ -1,20 +1,18 @@
 import "server-only";
 import { drizzle, type Pool, type PostgresDatabase } from "drizzle-orm/postgres";
-import { validateRuntimeEnv } from "../env.ts";
+import { databaseSsl, validateRuntimeEnv } from "../env.ts";
 
 type Database = PostgresDatabase & { $client: Pool };
 
 function connect(): Database {
   const { DATABASE_URL } = validateRuntimeEnv(process.env);
-  const { hostname } = new URL(DATABASE_URL);
-  const loopback = hostname === "127.0.0.1" || hostname === "[::1]";
 
   return drizzle({
     connection: {
       connectTimeout: 5000,
       idleTimeoutMillis: 30_000,
       max: 4,
-      ssl: loopback ? false : "verify-full",
+      ssl: databaseSsl(DATABASE_URL),
       url: DATABASE_URL,
     },
   });

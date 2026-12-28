@@ -6,6 +6,8 @@
   "scripts": {
     "build": "next build",
     "check": "node --run lint && node --run typecheck && node --run test && node --run test:e2e",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
     "dev": "next dev --hostname 127.0.0.1",
     "format": "biome format --write .",
     "hooks:install": "node scripts/install-hooks.ts",
@@ -16,6 +18,8 @@
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
+    "@better-auth/drizzle-adapter": "^1.7.32",
+    "better-auth": "^1.7.32",
     "drizzle-orm": "1.0.0-rc.6",
     "next": "^16.5.3",
     "next-intl": "^4.17.5",
@@ -30,6 +34,8 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "auth": "^1.7.32",
+    "drizzle-kit": "1.0.0-rc.6",
     "typescript": "^7.1.2"
   },
   "packageManager": "bun@1.5.0",
