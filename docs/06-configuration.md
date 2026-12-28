@@ -1,21 +1,24 @@
 # Configuration
 
-The starter uses the same application code with local and remote PostgreSQL. The connection URL
-selects the database. Changing it does not create tables or copy existing data.
+The public page needs no credentials. At [startup](../next.config.ts) each supplied
+[setting](../src/env.ts) is validated independently. Omit unused settings. Empty secrets fail, blank
+administrator IDs grant nobody access and errors report field names only.
 
-## Environment files
+## Planned integrations
 
-Keep placeholders in the repository's `.env.example`. For local development, copy it to `.env.local`
-at the repository root. Keep private files out of Git. Configure deployed instances through server
-environment variables. A value already set in the process takes precedence over the file. Restart
-the application after switching targets so its pool opens new connections.
+When sign-in lands, require the database, origin, secret, GitHub credentials and explicit
+registration mode together at the authentication boundary. Deny registration if the policy is
+missing or invalid.
 
-[Next.js configuration](../next.config.ts) validates runtime settings through [Zod](../src/env.ts)
-when starting the development or production server. An invalid configuration stops startup and
-reports field names only. The build and type generation can run without private credentials. Keep
-runtime values server-side. Tools outside Next.js must load the intended environment explicitly and
-verify the effective target. See
-[Next.js environment loading](https://nextjs.org/docs/app/guides/environment-variables).
+### Environment files
+
+For integrations, copy `.env.example` to `.env.local` if the private file is missing. Replace the
+placeholders. Keep credentials server-side and out of Git. Process settings take precedence over
+[Next.js environment files](https://nextjs.org/docs/app/guides/environment-variables).
+
+The PostgreSQL and GitHub steps below apply once those integrations land. Register
+`http://localhost:3000/api/auth/callback/github` for local OAuth when using the example origin.
+Follow the [first account procedure](04-authentication.md#first-account).
 
 Set `BETTER_AUTH_URL` to the origin alone, without a trailing slash. Use HTTPS except for local HTTP
 on `localhost`, `127.0.0.1` or `[::1]`. Generate `BETTER_AUTH_SECRET` from at least 32 random bytes.
@@ -23,7 +26,7 @@ Startup rejects values shorter than 32 characters. Keep migration credentials se
 
 | Variable                                   | Purpose                                                                                                         |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                             | Required PostgreSQL URL for the running application                                                             |
+| `DATABASE_URL`                             | PostgreSQL URL, required when database access lands                                                             |
 | `MIGRATION_DATABASE_URL`                   | Schema owner's URL, supplied only to migration tooling                                                          |
 | `BETTER_AUTH_URL`                          | Public application origin, for example `http://localhost:3000` locally                                          |
 | `BETTER_AUTH_SECRET`                       | Strong, randomly generated [Better Auth secret](https://better-auth.com/docs/installation) for this environment |
@@ -61,9 +64,8 @@ credentials separate.
 ## Switch safely
 
 1. Check that the destination exists, permits the intended connection and has the expected schema.
-2. For a fresh database, apply the [committed migrations](08-development.md#prepare-postgresql). To
-   preserve data, use a
-   [backup and restore](https://www.postgresql.org/docs/current/backup-dump.html) into a clean
+2. For a fresh database, apply the [committed migrations](#prepare-postgresql). To preserve data,
+   use a [backup and restore](https://www.postgresql.org/docs/current/backup-dump.html) into a clean
    target, then apply only outstanding migrations. Pause writes during the final copy.
 3. Set the new connection details, restart and verify a protected read and write against the target.
    Keep the old database intact until the result is verified. Reconcile any new writes before
@@ -71,3 +73,58 @@ credentials separate.
 4. Review `ADMIN_USER_IDS` against the destination database before allowing traffic. If the
    application origin also changes, update the Better Auth URL and GitHub callback. A database-only
    change leaves the browser-facing URL alone.
+
+## Prepare PostgreSQL
+
+Use a fresh database or an existing database dedicated to this deployment. For self-managed
+PostgreSQL, an operator can run the following in
+[psql](https://www.postgresql.org/docs/current/app-psql.html) as a database administrator on a fresh
+instance. Confirm the connection with `\conninfo` first. Use different passwords at the prompts.
+Stop if any example name is already in use.
+
+```sql
+\set ON_ERROR_STOP on
+CREATE ROLE starter_migrator LOGIN;
+\password starter_migrator
+CREATE ROLE starter_app LOGIN;
+\password starter_app
+CREATE DATABASE starter OWNER starter_migrator;
+REVOKE CONNECT, TEMPORARY ON DATABASE starter FROM PUBLIC;
+GRANT CONNECT ON DATABASE starter TO starter_app;
+\connect starter
+REVOKE CREATE ON SCHEMA public FROM PUBLIC;
+GRANT USAGE ON SCHEMA public TO starter_app;
+```
+
+For managed PostgreSQL, provision equivalent [roles and access](07-security.md#database-access) with
+the provider's controls. The examples assume the default `public` schema.
+
+1. Supply the migration connection only to the migration process. Verify its target with
+   `SELECT current_database(), current_user;` and check the host and port.
+2. Apply committed SQL with `pnpm exec drizzle-kit migrate`. Check the migration history.
+   [Drizzle Kit](https://orm.drizzle.team/docs/drizzle-kit-migrate) uses the selected configuration.
+3. As the object owner, [grant](https://www.postgresql.org/docs/current/sql-grant.html) the runtime
+   role the required table and sequence privileges. Review grants for new objects after each schema
+   change. Verify a normal application query and confirm the runtime role cannot create tables.
+4. Start the application with only its runtime credentials.
+
+## Everyday work
+
+Use the [development commands](05-delivery.md#development-commands). Before running a database test
+suite, confirm that it targets a fresh disposable instance. Never point tests at a development or
+production database.
+
+For intentional schema changes, update the [schema](03-database.md#migration-ownership), run
+`pnpm exec drizzle-kit generate`, review the SQL and apply it to a disposable database first. Commit
+the reviewed migration with the schema change. Test both a clean setup and an upgrade.
+
+## Troubleshooting
+
+| Symptom               | First check                                                          |
+| --------------------- | -------------------------------------------------------------------- |
+| Connection refused    | Service status, address and port from the application's network      |
+| Authentication failed | Target database, login role, password encoding and host access rules |
+| Certificate rejected  | Hostname and trusted CA for the selected server                      |
+| Tables missing        | Effective connection target and applied migration history            |
+| Permission denied     | Runtime grants for the affected table or sequence                    |
+| GitHub redirect error | Registered callback URL and application origin                       |

@@ -16,8 +16,7 @@
     {
       "filename": "tests/env.ts",
       "words": ["LOCALAPPDATA", "PATHEXT", "SYSTEMROOT", "WINDIR"]
-    },
-    { "filename": "tests/unit/hooks.test.ts", "words": ["NOSYSTEM"] }
+    }
   ],
   "useGitignore": true,
   "version": "0.2",

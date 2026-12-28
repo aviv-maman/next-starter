@@ -1,40 +1,48 @@
 import { deepStrictEqual, equal, throws } from "node:assert/strict";
 import { test } from "node:test";
-import { readEnv } from "../../src/env.ts";
+import {
+  PHASE_DEVELOPMENT_SERVER,
+  PHASE_PRODUCTION_BUILD,
+  PHASE_PRODUCTION_SERVER,
+} from "next/constants.js";
+import nextConfig from "../../next.config.ts";
+import { validateRuntimeEnv } from "../../src/env.ts";
 
-const valid = {
-  BETTER_AUTH_SECRET: "x".repeat(32),
-  BETTER_AUTH_URL: "http://localhost:3000",
-  DATABASE_URL: "postgresql://app:example@127.0.0.1:5432/starter",
-  GITHUB_CLIENT_ID: "example-id",
-  GITHUB_CLIENT_SECRET: "example-secret",
-  REGISTRATION_MODE: "invitation",
-};
+test("the starter accepts empty settings and checks each supplied field independently", () => {
+  validateRuntimeEnv({});
+  validateRuntimeEnv({ DATABASE_URL: "postgresql://localhost/starter" });
+  throws(() => validateRuntimeEnv({ BETTER_AUTH_SECRET: "" }), /BETTER_AUTH_SECRET/);
 
-test("only the three exact registration modes are accepted", () => {
   for (const mode of ["open", "invitation", "closed"]) {
-    equal(readEnv({ ...valid, REGISTRATION_MODE: mode }).REGISTRATION_MODE, mode);
+    equal(validateRuntimeEnv({ REGISTRATION_MODE: mode }).REGISTRATION_MODE, mode);
   }
 
-  for (const mode of [undefined, "", " ", "Open", "closed ", "unknown"]) {
-    throws(() => readEnv({ ...valid, REGISTRATION_MODE: mode }), /REGISTRATION_MODE/);
+  for (const mode of ["", " ", "Open", "closed ", "unknown"]) {
+    throws(() => validateRuntimeEnv({ REGISTRATION_MODE: mode }), /REGISTRATION_MODE/);
+  }
+});
+
+test("only server phases enforce runtime settings", () => {
+  const original = process.env.REGISTRATION_MODE;
+  try {
+    process.env.REGISTRATION_MODE = "invalid";
+    nextConfig(PHASE_PRODUCTION_BUILD);
+    throws(() => nextConfig(PHASE_DEVELOPMENT_SERVER), /REGISTRATION_MODE/);
+    throws(() => nextConfig(PHASE_PRODUCTION_SERVER), /REGISTRATION_MODE/);
+  } finally {
+    if (original === undefined) delete process.env.REGISTRATION_MODE;
+    else process.env.REGISTRATION_MODE = original;
   }
 });
 
 test("administrator access defaults to nobody and trims the configured IDs", () => {
-  deepStrictEqual(readEnv(valid).ADMIN_USER_IDS, []);
-  deepStrictEqual(readEnv({ ...valid, ADMIN_USER_IDS: "  " }).ADMIN_USER_IDS, []);
-  deepStrictEqual(readEnv({ ...valid, ADMIN_USER_IDS: "a, b, ,c" }).ADMIN_USER_IDS, [
+  deepStrictEqual(validateRuntimeEnv({}).ADMIN_USER_IDS, []);
+  deepStrictEqual(validateRuntimeEnv({ ADMIN_USER_IDS: "  " }).ADMIN_USER_IDS, []);
+  deepStrictEqual(validateRuntimeEnv({ ADMIN_USER_IDS: "a, b, ,c" }).ADMIN_USER_IDS, [
     "a",
     "b",
     "c",
   ]);
-});
-
-test("the application receives only its runtime configuration", () => {
-  const env = readEnv({ ...valid, MIGRATION_DATABASE_URL: "private", OTHER: "private" });
-
-  deepStrictEqual(env, { ...valid, ADMIN_USER_IDS: [] });
 });
 
 test("database URLs need a PostgreSQL host and a database name", () => {
@@ -44,13 +52,13 @@ test("database URLs need a PostgreSQL host and a database name", () => {
     "postgres:///db",
     "postgres://localhost/",
   ]) {
-    throws(() => readEnv({ ...valid, DATABASE_URL: url }), /DATABASE_URL/);
+    throws(() => validateRuntimeEnv({ DATABASE_URL: url }), /DATABASE_URL/);
   }
 });
 
 test("the application origin allows local development and requires HTTPS elsewhere", () => {
   for (const url of ["http://127.0.0.1:3100", "http://[::1]:3000", "https://app.example.com"]) {
-    equal(readEnv({ ...valid, BETTER_AUTH_URL: url }).BETTER_AUTH_URL, url);
+    equal(validateRuntimeEnv({ BETTER_AUTH_URL: url }).BETTER_AUTH_URL, url);
   }
 
   for (const url of [
@@ -60,23 +68,18 @@ test("the application origin allows local development and requires HTTPS elsewhe
     "https://user:pass@example.com",
     "ftp://localhost",
   ]) {
-    throws(() => readEnv({ ...valid, BETTER_AUTH_URL: url }), /BETTER_AUTH_URL/);
+    throws(() => validateRuntimeEnv({ BETTER_AUTH_URL: url }), /BETTER_AUTH_URL/);
   }
 });
 
 test("startup errors report all invalid field names without their values", () => {
+  const secret = "private-marker";
   throws(
-    () =>
-      readEnv({
-        ...valid,
-        BETTER_AUTH_SECRET: "too-short",
-        DATABASE_URL: "invalid-private-value",
-        GITHUB_CLIENT_ID: " ",
-        GITHUB_CLIENT_SECRET: undefined,
-      }),
-    {
-      message:
-        "Invalid or missing environment variables: BETTER_AUTH_SECRET, DATABASE_URL, GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET",
-    },
+    () => validateRuntimeEnv({ BETTER_AUTH_SECRET: secret, DATABASE_URL: secret }),
+    (error) =>
+      error instanceof Error &&
+      error.message.includes("BETTER_AUTH_SECRET") &&
+      error.message.includes("DATABASE_URL") &&
+      !error.message.includes(secret),
   );
 });

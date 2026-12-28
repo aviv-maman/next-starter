@@ -19,7 +19,7 @@ test("invalid registration configuration stops the production server", () => {
     {
       cwd,
       encoding: "utf8",
-      env: { ...process.env, REGISTRATION_MODE: "invalid-mode-sentinel" },
+      env: { ...process.env, DATABASE_URL: undefined, REGISTRATION_MODE: "invalid-mode-sentinel" },
       timeout: 10000,
     },
   );

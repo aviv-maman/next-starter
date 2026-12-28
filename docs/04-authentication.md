@@ -2,6 +2,8 @@
 
 ## Scope
 
+The planned Better Auth packages, Drizzle adapter and auth CLI share the 1.7.32 baseline.
+
 Use [Better Auth inside Next.js](https://better-auth.com/docs/integrations/next) with our own
 unstyled, localized UI. Keep authentication data in our PostgreSQL database. The starter is
 passwordless. Exclude password registration, password sign-in and password resets.

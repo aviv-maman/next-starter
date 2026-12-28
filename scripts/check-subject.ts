@@ -1,14 +1,15 @@
 import { readFileSync } from "node:fs";
 
 const path = process.argv[2];
-if (!path) throw new Error("Expected a commit message file");
-const subject = readFileSync(path, "utf8").split(/\r?\n/, 1)[0] ?? "";
+const subject = path
+  ? (readFileSync(path, "utf8").split(/\r?\n/, 1)[0] ?? "")
+  : (process.env.PR_TITLE ?? "");
 const generated = /^(?:Merge|Revert|fixup!|squash!|amend!) /;
 const format =
   /^(?:feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)\([a-z0-9]+(?:-[a-z0-9]+)*\)!?: [A-Z].*$/u;
 
 if (
-  !generated.test(subject) &&
+  !(path && generated.test(subject)) &&
   (!format.test(subject) ||
     [...subject].length > 100 ||
     subject.trimEnd() !== subject ||

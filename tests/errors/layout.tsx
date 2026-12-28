@@ -2,8 +2,9 @@ import type { ReactElement, ReactNode } from "react";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
+import messages from "../../messages/en.json";
 
-export const metadata: Metadata = { title: "Next.js starter" };
+export const metadata: Metadata = { title: messages.Common.appName };
 
 type LayoutProps = Readonly<{ children: ReactNode }>;
 
