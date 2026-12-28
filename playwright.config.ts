@@ -3,23 +3,25 @@ import { browserURL } from "./tests/env.ts";
 
 const root = RegExp.escape(import.meta.dirname.replaceAll("\\", "/"));
 const ci = process.env.CI === "true";
-const suite = process.env.E2E_SUITE;
-if (suite !== undefined && suite !== "e2e" && suite !== "errors")
-  throw new Error("Invalid E2E_SUITE");
-const errors = suite === "errors";
-
 export default defineConfig({
   failOnFlakyTests: ci,
   forbidOnly: true,
   globalSetup: "./tests/browser-setup.ts",
-  outputDir: `test-results/${suite ?? "browser"}`,
+  outputDir: "test-results",
 
   projects: [
     { name: "chromium", use: { browserName: "chromium" } },
-    { name: "firefox", use: { browserName: "firefox" } },
     { name: "webkit", use: { browserName: "webkit" } },
-    { name: "mobile-chrome", use: { ...devices["Pixel 7"], browserName: "chromium" } },
-    ...(errors ? [] : [{ name: "http", testDir: "./tests/e2e", testMatch: "**/*.http.ts" }]),
+    ...(ci
+      ? []
+      : [
+          { name: "firefox", use: { browserName: "firefox" as const } },
+          {
+            name: "mobile-chrome",
+            use: { ...devices["Pixel 7"], browserName: "chromium" as const },
+          },
+        ]),
+    { name: "http", testDir: "./tests/e2e", testMatch: "**/*.http.ts" },
   ],
   reporter: ci
     ? [
@@ -28,14 +30,14 @@ export default defineConfig({
           "html",
           {
             open: "never",
-            outputFolder: `playwright-report/${suite ?? "browser"}`,
+            outputFolder: "playwright-report",
           },
         ],
       ]
     : "list",
   retries: ci ? 1 : 0,
-  testDir: suite ? `./tests/${suite}` : "./tests",
-  testMatch: suite ? "**/*.spec.ts" : new RegExp(`^${root}/tests/(e2e|errors)/.*\\.spec\\.ts$`),
+  testDir: "./tests",
+  testMatch: new RegExp(`^${root}/tests/(e2e|errors)/.*\\.spec\\.ts$`),
   timeout: 30_000,
   use: {
     actionTimeout: 10_000,

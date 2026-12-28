@@ -53,18 +53,12 @@ test("nested suite names cannot select the wrong test application", () => {
     );
   }
 
-  for (const suite of [undefined, "e2e", "errors"]) {
-    const list = execFileSync(
-      process.execPath,
-      [cli, "test", "--list", "--project=chromium", "--reporter=list"],
-      {
-        cwd,
-        encoding: "utf8",
-        env: { ...browserEnvironment(process.env), E2E_SUITE: suite },
-      },
-    );
-    equal(list.includes("e2e/errors"), suite !== "errors");
-    equal(list.includes("errors/e2e"), suite !== "e2e");
-    equal(list.includes("other/e2e"), false);
-  }
+  const list = execFileSync(
+    process.execPath,
+    [cli, "test", "--list", "--project=chromium", "--reporter=list"],
+    { cwd, encoding: "utf8", env: browserEnvironment(process.env) },
+  );
+  match(list, /e2e\/errors/);
+  match(list, /errors\/e2e/);
+  equal(list.includes("other/e2e"), false);
 });

@@ -1,5 +1,7 @@
 # Database
 
+See [PostgreSQL setup](06-configuration.md#prepare-postgresql) for roles and migrations.
+
 ## Choices
 
 Use PostgreSQL as the only supported database. It can run locally and supports concurrent changes to
@@ -27,11 +29,10 @@ Review the SQL, keep migrations in version control and
 
 ## Compatibility
 
-Use the matching
-[Drizzle release candidates](https://orm.drizzle.team/docs/latest-releases/drizzle-orm-v1rc6) in the
-[dependency baseline](02-technology-stack.md#version-1-dependency-baseline). Pin both versions
-exactly. This exception covers Drizzle ORM and Drizzle Kit. Review changes to migrations, type
-conversions and driver behavior before upgrading.
+Pin Drizzle ORM and Drizzle Kit together at
+[1.0.0-rc.6](https://orm.drizzle.team/docs/latest-releases/drizzle-orm-v1rc6). This exception covers
+Drizzle ORM and Drizzle Kit. Review changes to migrations, type conversions and driver behavior
+before upgrading.
 
 Enable the adapter's `transaction: true` setting for PostgreSQL. Verify the complete
 [invitation transaction](04-authentication.md#invitation-codes) in integration tests. Enabling the

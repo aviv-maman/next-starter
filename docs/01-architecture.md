@@ -51,24 +51,9 @@ Use a single Next.js application. Keep route-specific code
 [beside its route](https://nextjs.org/docs/app/getting-started/project-structure). Extract reusable
 business logic into features. Create directories only when needed.
 
-| Path                        | Responsibility                                                         |
-| --------------------------- | ---------------------------------------------------------------------- |
-| `src/app/`                  | Application setup, global providers, layouts, pages and Route Handlers |
-| `src/components/`           | Reusable UI components shared across features                          |
-| `src/features/`             | Feature-specific components, hooks, providers and logic                |
-| `src/features/auth/`        | Authentication UI and feature logic                                    |
-| `src/db/`, `src/db/schema/` | Database connection and schema definitions                             |
-| `src/i18n/`, `messages/`    | Localization configuration and translations                            |
-| `src/lib/`                  | Shared utilities and integrations                                      |
-| `src/env.ts`                | Centralized Zod environment validation                                 |
-| `drizzle/`                  | SQL migrations                                                         |
-| `scripts/`                  | Operator and development commands                                      |
-| `tests/e2e/`                | Playwright browser tests                                               |
-| `docs/`                     | Project documentation                                                  |
-
-Keep `.env.example`, `AGENTS.md`, `biome.json`, `drizzle.config.ts`, `next.config.ts`,
-`package.json`, `playwright.config.ts` and `tsconfig.json` at the repository root. Avoid mandatory
-service and repository layers for every operation.
+Use `src/app` for routes, `src/i18n` and `messages` for translations and `src/env.ts` for
+validation. Add `src/features` for feature logic and `src/components` or `src/lib` for shared code
+when needed. Keep database access in `src/db` and SQL migrations in `drizzle/`.
 
 ## Deployment
 

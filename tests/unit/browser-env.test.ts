@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 
-test("both test builds exclude local files and shell credentials and use distinct secrets", async () => {
+test("both test builds exclude local files and shell credentials", async () => {
   using project = mkdtempDisposableSync(".browser-");
   const marker = "synthetic-local-setting";
   for (const path of [
@@ -28,7 +28,6 @@ test("both test builds exclude local files and shell credentials and use distinc
   const { prepareBrowserBuild }: typeof import("../env.ts") = await import(
     pathToFileURL(join(project.path, "tests/env.ts")).href
   );
-  const secrets = new Set<string>();
   for (const errors of [false, true]) {
     using app = mkdtempDisposableSync(".browser-");
     const env = prepareBrowserBuild(app.path, errors, {
@@ -44,8 +43,6 @@ test("both test builds exclude local files and shell credentials and use distinc
     ok(!Object.values(env).includes(marker));
     ok(!("MIGRATION_DATABASE_URL" in env));
     equal(env.NODE_ENV, "production");
-    ok(env.BETTER_AUTH_SECRET && env.BETTER_AUTH_SECRET.length >= 32);
-    secrets.add(env.BETTER_AUTH_SECRET);
+    ok(!("BETTER_AUTH_SECRET" in env));
   }
-  equal(secrets.size, 2);
 });

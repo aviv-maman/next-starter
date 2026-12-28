@@ -1,31 +1,12 @@
 # Technology stack
 
-## Application
+Use the Next.js App Router with React, strict TypeScript and unstyled HTML. Use next-intl for
+translations and Zod for runtime validation. Keep private modules behind `server-only`.
 
-| Choice                                                                                  | Purpose                                                                                   |
-| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| [Node.js LTS](https://nodejs.org/en/about/previous-releases)                            | Server runtime                                                                            |
-| [Next.js App Router](https://nextjs.org/docs/app/getting-started/project-structure)     | Full-stack routing and rendering                                                          |
-| [React](https://react.dev/) and [TypeScript](https://www.typescriptlang.org/docs/)      | Components and typed application code                                                     |
-| Native HTML                                                                             | Accessible, unstyled controls. Leave styling and component libraries to each application. |
-| [next-intl](https://next-intl.dev/docs/getting-started/app-router)                      | Localized messages                                                                        |
-| [Zod](https://zod.dev/)                                                                 | Runtime validation of inputs and configuration                                            |
-| [server-only](https://nextjs.org/docs/app/getting-started/server-and-client-components) | Guard private server modules against client imports                                       |
-| [Database stack](03-database.md)                                                        | Persistence and migrations                                                                |
-| [Authentication stack](04-authentication.md)                                            | Passwordless sign-in and sessions                                                         |
-
-## Development
-
-Use Node.js `>=26.15.1 <27`. The [local and CI version](../.node-version) is 26.15.1.
-
-- Use pnpm for a single application. Pin the selected version in the
-  [packageManager field](https://pnpm.io/package_json) of `package.json`. Commit `pnpm-lock.yaml`.
-  Use caret ranges for stable dependencies and development tools. Keep documented release-candidate
-  exceptions [pinned together](03-database.md#compatibility). Apply the eight-hour minimum release
-  age in [pnpm settings](../pnpm-workspace.yaml). Use
-  [`pnpm install --frozen-lockfile`](https://pnpm.io/cli/install) in CI.
-- Use [Biome](https://biomejs.dev/installation/quick-start/) for formatting and linting.
-- Use [Playwright](https://playwright.dev/docs/intro) for browser tests.
+Use the [pinned Node.js release](../.node-version) and pnpm version in
+[package.json](../package.json). Commit the lockfile. Keep stable caret ranges,
+[pair Drizzle versions](03-database.md#compatibility) and retain the
+[eight-hour release delay](../pnpm-workspace.yaml).
 
 Use a single strict TypeScript configuration with `@/*` mapped to `src/*`. Use TypeScript for type
 checking and lightweight automated pre-commit checks. Enforce supported formatting, lint, import and
@@ -65,21 +46,7 @@ same [configuration](../biome.json) governs command-line checks.
   Keep related comments with the statement.
 - Use two spaces, double quotes, semicolons, 100-character lines and LF line endings.
 
-## Version 1 dependency baseline
+## Dependencies
 
-| Purpose            | Selected versions                                                                           |
-| ------------------ | ------------------------------------------------------------------------------------------- |
-| Toolchain          | [Node.js](https://nodejs.org/en/about/previous-releases) 26.15.1 LTS, pnpm 12.31.0          |
-| Web                | `next` 16.5.3, `react` and `react-dom` 19.3.1                                               |
-| Application        | `next-intl` 4.17.5, `zod` 4.6.7, `server-only` 0.0.1                                        |
-| Authentication     | `better-auth`, `@better-auth/drizzle-adapter` and the `auth` CLI 1.7.32                     |
-| Database           | [PostgreSQL](https://www.postgresql.org/support/versioning/) 19, latest supported patch     |
-| ORM and migrations | `drizzle-orm` and `drizzle-kit` 1.0.0-rc.6, pinned together                                 |
-| Types              | `typescript` 7.1.2, `@types/node` 26.6.12, `@types/react` 19.3.4, `@types/react-dom` 19.3.0 |
-| Documentation      | `markdownlint-cli2` 0.25.0, `cspell` 10.7.0                                                 |
-| Quality            | `@biomejs/biome` 2.6.12, `@playwright/test` 1.66.1                                          |
-
-Use the [npm registry](https://registry.npmjs.org/) manifests as the package reference. The selected
-direct packages use MIT or Apache-2.0 licensing. Keep the CLI, migration generator, types and
-quality tools in development dependencies. Check the resolved dependency tree and
-[platform compatibility](05-delivery.md) during setup.
+See [package.json](../package.json) for direct dependencies and the [lockfile](../pnpm-lock.yaml)
+for resolved versions. Check compatibility and advisories before upgrades.

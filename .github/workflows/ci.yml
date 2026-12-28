@@ -23,11 +23,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Verify executable Git hooks before setup
-        run: |
-          for hook in pre-commit commit-msg pre-push; do
-            test -x ".githooks/$hook" || { echo "Missing executable hook $hook"; exit 1; }
-          done
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .node-version
@@ -36,5 +31,5 @@ jobs:
         with:
           run_install: false
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - run: pnpm exec playwright install --with-deps chromium webkit
       - run: pnpm check

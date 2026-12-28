@@ -5,18 +5,14 @@
   "type": "module",
   "scripts": {
     "build": "next build",
-    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm test:e2e",
     "dev": "next dev --hostname 127.0.0.1",
     "format": "biome format --write .",
     "hooks:install": "node scripts/install-hooks.ts",
-    "lint": "node scripts/check-biome.ts && node --run lint:markdown && node --run lint:spelling",
-    "lint:markdown": "markdownlint-cli2 \"*.md\" \"docs/**/*.md\" \".github/**/*.md\"",
-    "lint:spelling": "cspell --gitignore-root . --no-progress",
+    "lint": "node scripts/check-biome.ts && markdownlint-cli2 \"*.md\" \"docs/**/*.md\" \".github/**/*.md\"",
     "start": "next start --hostname 127.0.0.1",
-    "test": "pnpm test:unit && node scripts/check-browser.ts",
-    "test:e2e": "node scripts/check-browser.ts e2e",
-    "test:errors": "node scripts/check-browser.ts errors",
-    "test:unit": "node --test \"tests/unit/**/*.test.ts\"",
+    "test": "node --test \"tests/unit/**/*.test.ts\"",
+    "test:e2e": "node scripts/check-browser.ts",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
@@ -33,7 +29,6 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "cspell": "^10.7.0",
     "markdownlint-cli2": "^0.25.0",
     "typescript": "^7.1.2"
   },

@@ -3,14 +3,14 @@ import { once } from "node:events";
 import { mkdtempDisposableSync, rmSync, writeSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { prepareBrowserBuild, projectRoot } from "./env.ts";
+import { browserURL, prepareBrowserBuild, projectRoot } from "./env.ts";
 
 const cli = fileURLToPath(import.meta.resolve("next/dist/bin/next"));
 
 async function startApplication(errors: boolean, resources: AsyncDisposableStack): Promise<void> {
   const app = resources.use(mkdtempDisposableSync(resolve(projectRoot, ".browser-")));
   const env = prepareBrowserBuild(app.path, errors, process.env);
-  const url = new URL(env.BETTER_AUTH_URL);
+  const url = new URL(browserURL(errors));
   // Start Next directly so disconnect cleanup owns the build process too.
   let child: ChildProcess = spawn(process.execPath, [cli, "build"], {
     cwd: app.path,
@@ -80,8 +80,8 @@ async function startApplication(errors: boolean, resources: AsyncDisposableStack
 export default async function setup(): Promise<() => Promise<void>> {
   const resources = new AsyncDisposableStack();
   try {
-    if (process.env.E2E_SUITE !== "errors") await startApplication(false, resources);
-    if (process.env.E2E_SUITE !== "e2e") await startApplication(true, resources);
+    await startApplication(false, resources);
+    await startApplication(true, resources);
 
     return () => resources.disposeAsync();
   } catch (error) {
