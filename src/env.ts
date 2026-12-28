@@ -1,0 +1,50 @@
+import { z } from "zod";
+
+const schema = z.object({
+  ADMIN_USER_IDS: z
+    .string()
+    .default("")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((id) => id.trim())
+        .filter(Boolean),
+    ),
+  BETTER_AUTH_SECRET: z.string().trim().min(32),
+  BETTER_AUTH_URL: z.string().refine((value) => {
+    const url = URL.parse(value);
+    if (!url || url.origin !== value) return false;
+
+    return (
+      url.protocol === "https:" ||
+      (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
+    );
+  }),
+  DATABASE_URL: z.string().refine((value) => {
+    const url = URL.parse(value);
+
+    return (
+      url !== null &&
+      ["postgres:", "postgresql:"].includes(url.protocol) &&
+      url.hostname !== "" &&
+      url.pathname.length > 1
+    );
+  }),
+  GITHUB_CLIENT_ID: z.string().trim().min(1),
+  GITHUB_CLIENT_SECRET: z.string().trim().min(1),
+  REGISTRATION_MODE: z.enum(["open", "invitation", "closed"]),
+});
+
+type Environment = z.infer<typeof schema>;
+
+export function readEnv(source: Record<string, string | undefined>): Environment {
+  const result = schema.safeParse(source);
+
+  if (!result.success) {
+    const names = result.error.issues.map((issue) => issue.path[0]);
+
+    throw new Error(`Invalid or missing environment variables: ${names.join(", ")}`);
+  }
+
+  return result.data;
+}

@@ -1,0 +1,25 @@
+{
+  "files": ["**/*.{md,ts,tsx,mts,css}", "messages/en.json"],
+  "ignorePaths": [
+    "**/.agents/**",
+    "**/.next*/**",
+    "**/node_modules/**",
+    "**/next-env.d.ts",
+    "**/*.d.json.ts",
+    "**/test-results/**",
+    "**/playwright-report/**",
+    "**/coverage/**"
+  ],
+  "language": "en-US",
+  "overrides": [
+    { "filename": "tests/e2e/not-found.spec.ts", "words": ["domcontentloaded"] },
+    {
+      "filename": "tests/env.ts",
+      "words": ["LOCALAPPDATA", "PATHEXT", "SYSTEMROOT", "WINDIR"]
+    },
+    { "filename": "tests/unit/hooks.test.ts", "words": ["NOSYSTEM"] }
+  ],
+  "useGitignore": true,
+  "version": "0.2",
+  "words": ["conninfo", "geolocation", "nosniff", "passwordless", "unconfigured"]
+}
