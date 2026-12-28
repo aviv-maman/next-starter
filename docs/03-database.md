@@ -14,8 +14,19 @@ competing writes need coordination.
 Use Drizzle ORM for TypeScript schemas and queries. Use the built-in
 [Drizzle Postgres driver](https://orm.drizzle.team/docs/get-started-postgresql) through
 `drizzle-orm/postgres` for Node.js. Keep the connection URL private and reuse a bounded connection
-pool. Set its size from the database connection budget and expected application instances. The
-example pool size in the documentation is not a project setting.
+pool.
+
+## Runtime
+
+Use [getDb](../src/db/client.ts) in Node.js server code. Each process shares one lazy pool. The
+starter allows up to four connections per process and retires idle connections after 30 seconds.
+Budget for all processes and reserve connections for maintenance before scaling. Use a numeric
+loopback address for local development. Other hosts require verified TLS.
+
+Use `await closeDb()` in a script's `finally` block after its work finishes. Keep the pool open
+between requests. To run the [read-only connection check](../scripts/check-db.ts) with an exported
+`DATABASE_URL`, use `node --conditions=react-server scripts/check-db.ts`. The check verifies pool
+reuse and a simple query.
 
 ## Migration ownership
 

@@ -1,8 +1,11 @@
 # Configuration
 
-The public page needs no credentials. At [startup](../next.config.ts) each supplied
-[setting](../src/env.ts) is validated independently. Omit unused settings. Empty secrets fail, blank
-administrator IDs grant nobody access and errors report field names only.
+[Server startup](../next.config.ts) requires a valid `DATABASE_URL`. Builds and type generation need
+no credentials. The [validator](../src/env.ts) checks optional settings independently and reports
+only field names. Leave unused settings out.
+
+Use a PostgreSQL URL with a host and database name. Omit query strings and fragments. The driver
+controls TLS. Keep the migration URL out of the web server environment.
 
 ## Planned integrations
 
@@ -26,7 +29,7 @@ Startup rejects values shorter than 32 characters. Keep migration credentials se
 
 | Variable                                   | Purpose                                                                                                         |
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                             | PostgreSQL URL, required when database access lands                                                             |
+| `DATABASE_URL`                             | Runtime PostgreSQL URL for the application role                                                                 |
 | `MIGRATION_DATABASE_URL`                   | Schema owner's URL, supplied only to migration tooling                                                          |
 | `BETTER_AUTH_URL`                          | Public application origin, for example `http://localhost:3000` locally                                          |
 | `BETTER_AUTH_SECRET`                       | Strong, randomly generated [Better Auth secret](https://better-auth.com/docs/installation) for this environment |
@@ -109,6 +112,9 @@ the provider's controls. The examples assume the default `public` schema.
 4. Start the application with only its runtime credentials.
 
 ## Everyday work
+
+Avoid deleting the entire `.tmp/` folder because it can contain a local database, credentials and
+the active package store.
 
 Use the [development commands](05-delivery.md#development-commands). Before running a database test
 suite, confirm that it targets a fresh disposable instance. Never point tests at a development or

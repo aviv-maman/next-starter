@@ -1,7 +1,8 @@
 # Next.js starter
 
 A full-stack Next.js application with strict TypeScript, server-rendered translations and unstyled
-HTML. The current build serves an English home page. Database access and GitHub sign-in are
+HTML. The current build serves an English home page. The server can connect to PostgreSQL through
+[Drizzle](docs/03-database.md). GitHub sign-in is
 [planned](docs/05-delivery.md#implementation-order).
 
 ## Run locally
@@ -9,10 +10,9 @@ HTML. The current build serves an English home page. Database access and GitHub 
 Use the [Node.js version](.node-version) and [pnpm version](package.json) pinned in the repository.
 
 1. Run `pnpm install --frozen-lockfile`.
-2. Run `pnpm dev` and open [the home page](http://127.0.0.1:3000).
-
-The home page works without credentials. See [configuration](docs/06-configuration.md) when
-connecting services.
+2. Copy `.env.example` to `.env.local` if missing. Set `DATABASE_URL` to the application role's URL.
+   See [configuration](docs/06-configuration.md). The home page opens no database connections.
+3. Run `pnpm dev` and open [the home page](http://127.0.0.1:3000).
 
 Edit [the page](src/app/page.tsx) or [its English messages](messages/en.json). See the
 [starter guide](docs/README.md) for the application structure and conventions.
