@@ -44,5 +44,6 @@ test("both test builds exclude local files and shell credentials", async () => {
     ok(!("MIGRATION_DATABASE_URL" in env));
     equal(env.NODE_ENV, "production");
     ok(!("BETTER_AUTH_SECRET" in env));
+    ok(!("DATABASE_URL" in env));
   }
 });

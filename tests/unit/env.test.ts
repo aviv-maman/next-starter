@@ -8,37 +8,39 @@ import {
 import nextConfig from "../../next.config.ts";
 import { validateRuntimeEnv } from "../../src/env.ts";
 
-test("the starter accepts empty settings and checks each supplied field independently", () => {
-  validateRuntimeEnv({});
-  validateRuntimeEnv({ DATABASE_URL: "postgresql://localhost/starter" });
-  throws(() => validateRuntimeEnv({ BETTER_AUTH_SECRET: "" }), /BETTER_AUTH_SECRET/);
+const database = { DATABASE_URL: "postgresql://localhost/starter" };
+
+test("only the database is required before sign-in launches", () => {
+  throws(() => validateRuntimeEnv({}), /DATABASE_URL/);
+  validateRuntimeEnv(database);
+  throws(() => validateRuntimeEnv({ ...database, BETTER_AUTH_SECRET: "" }), /BETTER_AUTH_SECRET/);
 
   for (const mode of ["open", "invitation", "closed"]) {
-    equal(validateRuntimeEnv({ REGISTRATION_MODE: mode }).REGISTRATION_MODE, mode);
+    equal(validateRuntimeEnv({ ...database, REGISTRATION_MODE: mode }).REGISTRATION_MODE, mode);
   }
 
   for (const mode of ["", " ", "Open", "closed ", "unknown"]) {
-    throws(() => validateRuntimeEnv({ REGISTRATION_MODE: mode }), /REGISTRATION_MODE/);
+    throws(() => validateRuntimeEnv({ ...database, REGISTRATION_MODE: mode }), /REGISTRATION_MODE/);
   }
 });
 
 test("only server phases enforce runtime settings", () => {
-  const original = process.env.REGISTRATION_MODE;
+  const original = process.env.DATABASE_URL;
   try {
-    process.env.REGISTRATION_MODE = "invalid";
+    delete process.env.DATABASE_URL;
     nextConfig(PHASE_PRODUCTION_BUILD);
-    throws(() => nextConfig(PHASE_DEVELOPMENT_SERVER), /REGISTRATION_MODE/);
-    throws(() => nextConfig(PHASE_PRODUCTION_SERVER), /REGISTRATION_MODE/);
+    throws(() => nextConfig(PHASE_DEVELOPMENT_SERVER), /DATABASE_URL/);
+    throws(() => nextConfig(PHASE_PRODUCTION_SERVER), /DATABASE_URL/);
   } finally {
-    if (original === undefined) delete process.env.REGISTRATION_MODE;
-    else process.env.REGISTRATION_MODE = original;
+    if (original === undefined) delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL = original;
   }
 });
 
 test("administrator access defaults to nobody and trims the configured IDs", () => {
-  deepStrictEqual(validateRuntimeEnv({}).ADMIN_USER_IDS, []);
-  deepStrictEqual(validateRuntimeEnv({ ADMIN_USER_IDS: "  " }).ADMIN_USER_IDS, []);
-  deepStrictEqual(validateRuntimeEnv({ ADMIN_USER_IDS: "a, b, ,c" }).ADMIN_USER_IDS, [
+  deepStrictEqual(validateRuntimeEnv(database).ADMIN_USER_IDS, []);
+  deepStrictEqual(validateRuntimeEnv({ ...database, ADMIN_USER_IDS: "  " }).ADMIN_USER_IDS, []);
+  deepStrictEqual(validateRuntimeEnv({ ...database, ADMIN_USER_IDS: "a, b, ,c" }).ADMIN_USER_IDS, [
     "a",
     "b",
     "c",
@@ -46,19 +48,32 @@ test("administrator access defaults to nobody and trims the configured IDs", () 
 });
 
 test("database URLs need a PostgreSQL host and a database name", () => {
+  const encoded = "postgresql://user%40app:p%3F%23%25@localhost:5432/my%20db";
+  equal(validateRuntimeEnv({ DATABASE_URL: encoded }).DATABASE_URL, encoded);
+
   for (const url of [
     "invalid",
     "https://example.com/starter",
+    "postgres://localhost:0/starter",
+    "postgres://user%zz@localhost/starter",
+    "postgres://user:private%2@localhost/starter",
+    "postgres://localhost/starter%FF",
+    "postgres://localhost/starter?",
+    "postgres://localhost/starter#",
     "postgres:///db",
     "postgres://localhost/",
+    "postgres://localhost/app?host=/tmp",
+    "postgres://remote.example/app?sslmode=disable",
   ]) {
-    throws(() => validateRuntimeEnv({ DATABASE_URL: url }), /DATABASE_URL/);
+    throws(() => validateRuntimeEnv({ DATABASE_URL: url }), {
+      message: "Invalid environment variables: DATABASE_URL",
+    });
   }
 });
 
 test("the application origin allows local development and requires HTTPS elsewhere", () => {
   for (const url of ["http://127.0.0.1:3100", "http://[::1]:3000", "https://app.example.com"]) {
-    equal(validateRuntimeEnv({ BETTER_AUTH_URL: url }).BETTER_AUTH_URL, url);
+    equal(validateRuntimeEnv({ ...database, BETTER_AUTH_URL: url }).BETTER_AUTH_URL, url);
   }
 
   for (const url of [
@@ -68,7 +83,7 @@ test("the application origin allows local development and requires HTTPS elsewhe
     "https://user:pass@example.com",
     "ftp://localhost",
   ]) {
-    throws(() => validateRuntimeEnv({ BETTER_AUTH_URL: url }), /BETTER_AUTH_URL/);
+    throws(() => validateRuntimeEnv({ ...database, BETTER_AUTH_URL: url }), /BETTER_AUTH_URL/);
   }
 });
 

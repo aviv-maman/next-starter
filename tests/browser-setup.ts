@@ -34,6 +34,8 @@ async function startApplication(errors: boolean, resources: AsyncDisposableStack
 
   const [code] = await once(child, "close");
   if (code !== 0) throw new Error("Test application build failed");
+  // Only server startup needs a database URL. Builds must work without credentials.
+  env.DATABASE_URL = "postgresql://test@127.0.0.1:1/starter_test";
   if (!errors) {
     execFileSync(process.execPath, ["--test", "tests/startup.test.ts"], {
       cwd: projectRoot,

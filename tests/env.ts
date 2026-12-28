@@ -64,7 +64,6 @@ export function prepareBrowserBuild(
 
   return {
     ...browserEnvironment(source),
-    ...(errors ? {} : { DATABASE_URL: "postgresql://test@127.0.0.1:1/starter_test" }),
     E2E_APP_DIR: resolve(directory),
     NEXT_TELEMETRY_DISABLED: "1",
   };
