@@ -8,7 +8,6 @@
     "source.action.useSortedKeys.biome": "explicit",
     "source.action.useSortedPackageJson.biome": "explicit",
     "source.fixAll.biome": "explicit",
-    "source.fixAll.markdownlint": "never",
     "source.organizeImports.biome": "explicit"
   },
   "js/ts.experimental.useTsgo": true,

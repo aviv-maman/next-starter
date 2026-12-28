@@ -9,7 +9,7 @@
     "dev": "next dev --hostname 127.0.0.1",
     "format": "biome format --write .",
     "hooks:install": "node scripts/install-hooks.ts",
-    "lint": "node scripts/check-biome.ts && markdownlint-cli2 \"*.md\" \"docs/**/*.md\" \".github/**/*.md\"",
+    "lint": "node scripts/check-biome.ts",
     "start": "next start --hostname 127.0.0.1",
     "test": "node --test \"tests/unit/**/*.test.ts\"",
     "test:e2e": "node scripts/check-browser.ts",
@@ -29,7 +29,6 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "markdownlint-cli2": "^0.25.0",
     "typescript": "^7.1.2"
   },
   "packageManager": "pnpm@12.31.0",

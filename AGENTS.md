@@ -8,7 +8,6 @@
 - [Validate PR titles](docs/05-delivery.md#pull-request-titles) before opening and merging.
   Follow the [PR template](.github/pull_request_template.md).
 
-<!-- markdownlint-disable MD013 -->
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
@@ -26,4 +25,3 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
-<!-- markdownlint-enable MD013 -->

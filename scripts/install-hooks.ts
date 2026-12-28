@@ -4,7 +4,7 @@ import { chmodSync } from "node:fs";
 const current = spawnSync("git", ["config", "--get", "core.hooksPath"], { encoding: "utf8" });
 if (current.status !== 1 && current.stdout.trim() !== ".githooks") {
   process.stderr.write(
-    "Check your existing Git hooks path before replacing it. See docs/05-delivery.md#git-hooks.\n",
+    "Git hooks were left unchanged. Run git config --show-origin --get core.hooksPath to see the current setting.\n",
   );
   process.exitCode = 1;
 } else {
