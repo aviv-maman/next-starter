@@ -104,7 +104,7 @@ the provider's controls. The examples assume the default `public` schema.
 
 1. Supply the migration connection only to the migration process. Verify its target with
    `SELECT current_database(), current_user;` and check the host and port.
-2. Apply committed SQL with `pnpm exec drizzle-kit migrate`. Check the migration history.
+2. Apply committed SQL with `bun run drizzle-kit migrate`. Check the migration history.
    [Drizzle Kit](https://orm.drizzle.team/docs/drizzle-kit-migrate) uses the selected configuration.
 3. As the object owner, [grant](https://www.postgresql.org/docs/current/sql-grant.html) the runtime
    role the required table and sequence privileges. Review grants for new objects after each schema
@@ -121,7 +121,7 @@ suite, confirm that it targets a fresh disposable instance. Never point tests at
 production database.
 
 For intentional schema changes, update the [schema](03-database.md#migration-ownership), run
-`pnpm exec drizzle-kit generate`, review the SQL and apply it to a disposable database first. Commit
+`bun run drizzle-kit generate`, review the SQL and apply it to a disposable database first. Commit
 the reviewed migration with the schema change. Test both a clean setup and an upgrade.
 
 ## Troubleshooting

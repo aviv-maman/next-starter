@@ -70,7 +70,7 @@ registration that starts before the mode changes to `closed`.
 
 1. Start with `REGISTRATION_MODE=invitation`. If a fresh installation starts in `closed` mode,
    switch it to `invitation` before registering.
-2. Run `pnpm invite` to generate an invitation code.
+2. Run `bun run invite` to generate an invitation code.
 3. Use the code to register through GitHub.
 4. Optionally set `REGISTRATION_MODE=closed` to block further registrations.
 
@@ -99,10 +99,10 @@ removal. Keep account settings limited to the signed-in user's data.
 
 ### Invitation codes
 
-Server operators use `pnpm invite` to generate an individual code and share it manually. Each code
-is single-use, expires seven days after issuance and can be revoked from the CLI. Store only its
-hash in PostgreSQL. Keep codes out of logs. Invitations are transferable because they are not tied
-to an email address. Version 1 has no invitation administration UI.
+Server operators use `bun run invite` to generate an individual code and share it manually. Each
+code is single-use, expires seven days after issuance and can be revoked from the CLI. Store only
+its hash in PostgreSQL. Keep codes out of logs. Invitations are transferable because they are not
+tied to an email address. Version 1 has no invitation administration UI.
 
 Recheck the invitation before creating the account. Reject a code that expired, was revoked or was
 already used during the GitHub redirect. Consume it only when account creation commits. Canceling

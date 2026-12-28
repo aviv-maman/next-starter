@@ -3,10 +3,14 @@
 Use the Next.js App Router with React, strict TypeScript and unstyled HTML. Use next-intl for
 translations and Zod for runtime validation. Keep private modules behind `server-only`.
 
-Use the [pinned Node.js release](../.node-version) and pnpm version in
-[package.json](../package.json). Commit the lockfile. Keep stable caret ranges,
-[pair Drizzle versions](03-database.md#compatibility) and retain the
-[eight-hour release delay](../pnpm-workspace.yaml).
+Use [Node.js](../.node-version) for the application and tests. Use [Bun](../package.json) to install
+dependencies and run package scripts. Commit [bun.lock](../bun.lock) and use frozen installs in CI.
+Keep stable caret ranges and [pair Drizzle versions](03-database.md#compatibility). The
+[eight-hour delay](../bunfig.toml) applies to newly resolved versions with a publication time.
+
+Run `bun install --verbose` when resolving dependency changes and review peer warnings and the
+`bun.lock` diff. Use `bun pm untrusted` to inspect blocked scripts. Review each script before
+trusting it.
 
 Use a single strict TypeScript configuration with `@/*` mapped to `src/*`. Use TypeScript for type
 checking and lightweight automated pre-commit checks. Enforce supported formatting, lint, import and
@@ -22,7 +26,7 @@ both Next.js [skill pins](skills.md) against the installed release. Use relative
 [Node-run files](https://nodejs.org/api/typescript.html) because the application alias depends on
 the bundler.
 
-Run `pnpm typecheck` after editing [messages](../messages/en.json) to regenerate the ignored
+Run `bun run typecheck` after editing [messages](../messages/en.json) to regenerate the ignored
 [typed message arguments](https://next-intl.dev/docs/workflows/typescript#messages-arguments). The
 [workspace settings](../.vscode/settings.json) apply Biome formatting and code actions on save. The
 same [configuration](../biome.json) governs command-line checks.
@@ -48,5 +52,5 @@ same [configuration](../biome.json) governs command-line checks.
 
 ## Dependencies
 
-See [package.json](../package.json) for direct dependencies and the [lockfile](../pnpm-lock.yaml)
-for resolved versions. Check compatibility and advisories before upgrades.
+See [package.json](../package.json) for direct dependencies and the [lockfile](../bun.lock) for
+resolved versions. Check compatibility and advisories before upgrades.
