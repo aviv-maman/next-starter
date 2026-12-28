@@ -1,0 +1,2 @@
+#!/bin/sh
+sh .githooks/reminders ORIG_HEAD HEAD || :

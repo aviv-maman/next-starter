@@ -1,0 +1,32 @@
+import { expect, test } from "@playwright/test";
+
+test("a missing page offers a keyboard route home", async ({ page }) => {
+  const response = await page.goto("/missing");
+  expect(response?.status()).toBe(404);
+  await expect(page).toHaveTitle("Page not found · Next.js starter");
+  await expect(page.getByRole("main")).toMatchAriaSnapshot(`
+    - heading "Page not found" [level=1]
+    - paragraph: Check the address or return to the home page.
+    - link "Go to the home page":
+      - /url: /
+  `);
+
+  const link = page.getByRole("link", { name: "Go to the home page" });
+  await page.keyboard.press("Tab");
+  await expect(link).toBeFocused();
+  let loaded = false;
+  page.once("domcontentloaded", () => {
+    loaded = true;
+  });
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL("/");
+  await expect(page).toHaveTitle("Next.js starter");
+  const heading = page.getByRole("heading", { level: 1, name: "Next.js starter" });
+  await expect(heading).toBeVisible();
+
+  // A full navigation exposes the new title. A client transition needs a destination cue.
+  if (!loaded) {
+    const announcement = page.getByRole("alert").filter({ hasText: "Next.js starter" });
+    await expect(announcement.or(heading.and(page.locator(":focus"))).first()).toBeAttached();
+  }
+});

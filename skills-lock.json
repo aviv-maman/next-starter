@@ -1,0 +1,124 @@
+{
+  "skills": {
+    "diagnosing-bugs": {
+      "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "computedHash": "87c78ae966e591f9ceb177789cc5cc9de69277cd26679ffd36ca5300f430d513",
+      "ref": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "skillPath": "skills/engineering/diagnosing-bugs/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
+    "next-bundle-optimizer": {
+      "commit": "975316f40fa35190800c810527eeeeba42f09310",
+      "computedHash": "2a2d38e9ba5476f6eef7a86cc1531801b454fdcd5ee8b96745973e01b5d25397",
+      "ref": "v16.5.3",
+      "skillPath": "skills/next-bundle-optimizer/SKILL.md",
+      "source": "vercel/next.js",
+      "sourceType": "github"
+    },
+    "next-dev-loop": {
+      "commit": "975316f40fa35190800c810527eeeeba42f09310",
+      "computedHash": "b017504d5638aed70c9f9be8d2d5719de929144217beccef6a436a1a4df6f604",
+      "ref": "v16.5.3",
+      "skillPath": "skills/next-dev-loop/SKILL.md",
+      "source": "vercel/next.js",
+      "sourceType": "github"
+    },
+    "node": {
+      "commit": "80b0da77af6efaed18e8741d9905cac5b95ead08",
+      "computedHash": "00efdd7392ec937a8db0a33f5562a74af20e67504002ad18c83996b1726596e6",
+      "ref": "80b0da77af6efaed18e8741d9905cac5b95ead08",
+      "skillPath": "skills/node/SKILL.md",
+      "source": "mcollina/skills",
+      "sourceType": "github"
+    },
+    "playwright-cli": {
+      "commit": "9d4d8e9a9070b2cb3438e64477b2f2674f52bce0",
+      "computedHash": "96f6387ae279535deef88f8cb397c60b5bc4a3902c7f987e1b44920f746cd277",
+      "ref": "v0.1.26",
+      "skillPath": "skills/playwright-cli/SKILL.md",
+      "source": "microsoft/playwright-cli",
+      "sourceType": "github"
+    },
+    "ponytail-audit": {
+      "commit": "c01848810e995f356b91dfcf5d1d24fa8c5dda67",
+      "computedHash": "20dca08a5d047285c61702d496317eb84f501bbd573a45f3c8f93fdb3cecde4c",
+      "ref": "c01848810e995f356b91dfcf5d1d24fa8c5dda67",
+      "skillPath": "skills/ponytail-audit/SKILL.md",
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github"
+    },
+    "ponytail-review": {
+      "commit": "c01848810e995f356b91dfcf5d1d24fa8c5dda67",
+      "computedHash": "d3129d8175cfd80911ffae9c0ee8685688a679dbe5c02428fc2bbce6de8e900d",
+      "ref": "c01848810e995f356b91dfcf5d1d24fa8c5dda67",
+      "skillPath": "skills/ponytail-review/SKILL.md",
+      "source": "DietrichGebert/ponytail",
+      "sourceType": "github"
+    },
+    "security-best-practices": {
+      "commit": "49f948faa9258a0c61caceaf225e179651397431",
+      "computedHash": "f3a018deca655724357a5576d36026b78f174a97094d42d3ef5f7ff08c9c1f27",
+      "ref": "49f948faa9258a0c61caceaf225e179651397431",
+      "skillPath": "skills/.curated/security-best-practices/SKILL.md",
+      "source": "openai/skills",
+      "sourceType": "github"
+    },
+    "supabase-postgres-best-practices": {
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+      "computedHash": "3eb972c2d7c818e544e35cc33ea8d7147d4d78ae08142ef40037b0fbac7a2505",
+      "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
+      "source": "supabase/agent-skills",
+      "sourceType": "github"
+    },
+    "typescript-project-setup": {
+      "commit": "35428d815ecb88e60da545d15167c03a9a84d2fd",
+      "computedHash": "28bfd845e93f9453bf7a6e165e86169c0bed2a8a93bcbad0cf6b816e5743f3fa",
+      "ref": "35428d815ecb88e60da545d15167c03a9a84d2fd",
+      "skillPath": "plugins/typescript/skills/typescript-project-setup/SKILL.md",
+      "source": "microsoft/typescript-skills",
+      "sourceType": "github"
+    },
+    "typescript-strict": {
+      "commit": "35428d815ecb88e60da545d15167c03a9a84d2fd",
+      "computedHash": "5e568717133062bb5fb2329547acc86e8acd3162568f1cfa09aa08f2a19ad3df",
+      "ref": "35428d815ecb88e60da545d15167c03a9a84d2fd",
+      "skillPath": "plugins/typescript/skills/typescript-strict/SKILL.md",
+      "source": "microsoft/typescript-skills",
+      "sourceType": "github"
+    },
+    "vercel-composition-patterns": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "b65525acaa709f7565aefd21d5def822cb4169cb1e78cd0e4fef630f084ff088",
+      "ref": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "skillPath": "skills/composition-patterns/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "vercel-react-best-practices": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5b2570ca07db182833ba721f0f2c4482370a91a2d4b494050c3388fb8efe6a05",
+      "ref": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "skillPath": "skills/react-best-practices/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "web-design-guidelines": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "5994e4cfd86144903d2ba750f862b9e36af15e3297aac983679e347b99f6cb71",
+      "ref": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "skillPath": "skills/web-design-guidelines/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "writing-for-agents": {
+      "commit": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "computedHash": "e79a2476b2417b228922453478d9505a6b9af19f3a412e560728ce62ed3555ca",
+      "ref": "688f28b1fffc493a91d0d92f4a41ec1a8a853194",
+      "skillPath": "skills/productivity/writing-for-agents/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

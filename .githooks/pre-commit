@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+if [ "$(git branch --show-current)" = main ]; then
+  echo "Create a branch with git switch -c feature/my-change before committing." >&2
+  exit 1
+fi
+git diff --cached --check
+node scripts/check-index.ts

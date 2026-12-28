@@ -1,0 +1,88 @@
+import { expect, test } from "@playwright/test";
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.install();
+});
+
+for (const target of ["page", "layout", "same title"]) {
+  const sameTitle = target === "same title";
+  const scenario = sameTitle ? "a page error with the same title" : `a ${target} error`;
+  test(`retry recovers from ${scenario} without displaying diagnostics`, async ({
+    baseURL,
+    page,
+  }) => {
+    const url = new URL("/", baseURL).href;
+    await page
+      .context()
+      .addCookies([
+        { name: "failure", url, value: sameTitle ? "page" : target },
+        ...(sameTitle ? [{ name: "inheritTitle", url, value: "true" }] : []),
+      ]);
+    await page.goto("/");
+    const main = page.getByRole("main");
+    await expect(main).toMatchAriaSnapshot(`
+      - heading "Something went wrong" [level=1]
+      - button "Try again"
+    `);
+    await expect(main).not.toContainText("Synthetic failure");
+    if (target === "layout")
+      await expect(page).toHaveTitle("Something went wrong · Next.js starter");
+    if (sameTitle) await expect(page).toHaveTitle("Next.js starter");
+    await page.context().clearCookies({ name: "failure" });
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Try again" })).toBeFocused();
+    const headingFocus = await page.evaluateHandle(() => {
+      const events: string[] = [];
+      document.addEventListener("focusin", (event) => {
+        if (event.target instanceof HTMLHeadingElement) events.push(event.target.textContent);
+      });
+
+      return events;
+    });
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveTitle(sameTitle ? "Next.js starter" : "Recovered");
+    const destination = main.getByRole("heading", { level: 1, name: "Recovered" });
+    await expect(destination).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+    const announcement = page.getByRole("alert").filter({ hasText: /\S/ });
+    const cue = destination.and(page.locator(":focus")).or(announcement);
+    await expect(cue).toHaveCount(1);
+    // A later fallback must not duplicate a route announcement.
+    await page.clock.runFor(200);
+    await expect(cue).toHaveCount(1);
+    if (sameTitle) await expect(destination).toBeFocused();
+    const announced = (await announcement.count()) === 1;
+    if (announced) await expect(announcement).toHaveText("Recovered");
+    expect(await headingFocus.jsonValue()).toEqual(announced ? [] : ["Recovered"]);
+    await headingFocus.dispose();
+
+    await page.keyboard.press("Tab");
+    await expect(main.getByText("Details", { exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(main.getByText("The request succeeded.")).toBeVisible();
+  });
+}
+
+test("retry preserves focus already placed on a recovered control", async ({ baseURL, page }) => {
+  await page
+    .context()
+    .addCookies([{ name: "failure", url: new URL("/", baseURL).href, value: "layout" }]);
+  await page.goto("/");
+  await page.context().clearCookies({ name: "failure" });
+  // Move focus as soon as the new control appears, before any deferred fallback runs.
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const control = document.querySelector("summary");
+      if (!control) return;
+      observer.disconnect();
+      control.focus();
+    });
+    observer.observe(document, { childList: true, subtree: true });
+  });
+  await page.getByRole("button", { name: "Try again" }).click();
+  const control = page.getByText("Details", { exact: true });
+  await expect(control).toBeFocused();
+  await page.clock.runFor(200);
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("The request succeeded.")).toBeVisible();
+});
