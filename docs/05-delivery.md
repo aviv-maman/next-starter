@@ -2,12 +2,13 @@
 
 ## Development commands
 
-Run `pnpm dev` to develop and `pnpm check` before review. Use `pnpm test` for fast Node tests and
-`pnpm test:e2e` for Playwright. Filter by path, for example `pnpm test:e2e tests/errors`.
+Run `bun run dev` to develop and `bun run check` before review. Use `bun run test` for fast Node
+tests and `bun run test:e2e` for Playwright. Filter by path, for example
+`bun run test:e2e tests/errors`.
 
 ## Git hooks
 
-Run `pnpm hooks:install` once per clone. If it detects a conflict, inspect
+Run `bun run hooks:install` once per clone. If it detects a conflict, inspect
 `git config --show-origin --get core.hooksPath`. Keep your existing hooks until you decide how to
 combine them. Commit on a feature branch.
 
@@ -37,11 +38,11 @@ Test important behavior, security boundaries and real regressions. Keep setup sm
 credentials and disposable databases. Verify authorization on the server.
 
 [CI](../.github/workflows/ci.yml) runs lint, type checks, unit tests, production startup, HTTP,
-Chromium and WebKit. Local `pnpm check` also covers Firefox and emulated mobile Chrome.
+Chromium and WebKit. Local `bun run check` also covers Firefox and emulated mobile Chrome.
 
 [Playwright](../playwright.config.ts) builds isolated copies of the app and error fixture. Import
 `test` from the [error fixture](../tests/errors/fixture.ts) in error specs. Both apps start even for
-a filtered run. The pnpm launcher uses ports 3099 and 3100. Direct Playwright and VS Code use 3101
+a filtered run. The Bun launcher uses ports 3099 and 3100. Direct Playwright and VS Code use 3101
 and 3102. Set `E2E_WEB_PORT` to override the first port.
 
 In VS Code, select the starter configuration. When opening a parent folder, enable

@@ -26,7 +26,7 @@ const allowed = new Set([
 ]);
 
 export function browserURL(errors: boolean, source: NodeJS.ProcessEnv = process.env): string {
-  // Keep editor servers on separate ports from the pnpm commands.
+  // Keep editor servers on separate ports from the Bun commands.
   const port = source.E2E_WEB_PORT ?? "3101";
   const offset = errors ? 1 : 0;
   if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) + offset > 65535)
