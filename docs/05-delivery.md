@@ -28,9 +28,7 @@ existing custom hooks until you have reviewed how to combine them.
 - [Commit messages](../scripts/check-subject.ts) follow `type(scope): Description`, for example
   `fix(web): Restore keyboard focus`. Use a lowercase kebab-case scope, an uppercase initial, no
   final period and at most 100 characters. Generated merge, revert and fixup messages are exempt.
-- [Pre-push](../.githooks/pre-push) blocks direct updates to remote `main`. Branch checkouts and
-  merges [flag changes](../.githooks/reminders) to the environment template or either lockfile. They
-  never install tools or change private settings.
+- [Pre-push](../.githooks/pre-push) blocks direct updates to remote `main`.
 
 Use a feature branch, independent review and explicit approval before opening a pull request.
 Include the [skills used and verification results](../.github/pull_request_template.md).
@@ -39,20 +37,40 @@ Use `pnpm test:unit` for configuration, build isolation, Biome and Git hook test
 unit and integration tests. Add serial `test:integration` coverage on disposable PostgreSQL when
 persistence arrives.
 
-Both [browser suites](../scripts/check-browser.ts) build in separate temporary directories. They
-copy application sources and configuration without local environment files. A small
-[allowlist](../tests/env.ts) passes host settings to child processes. Each suite generates one
-synthetic secret for its build and server and omits migration credentials. The regular `pnpm build`
-command remains independent. The test server uses `127.0.0.1:3100` by default. Use `E2E_WEB_PORT` to
-select a different port.
+[Playwright setup](../tests/browser-setup.ts) builds each application in a separate temporary
+directory when tests run. Discovery requires no build or running server. We copy application sources
+and configuration without local environment files. An [allowlist](../tests/env.ts) limits the host
+settings passed to each build and server. Each pair shares its own synthetic secret and receives no
+migration credentials. The editor and direct Playwright commands can still pass host settings to
+test workers. Keep worker inputs synthetic. The regular `pnpm build` command remains independent.
+
+The [browser launcher](../scripts/check-browser.ts) runs both suites together in `pnpm test` and
+`pnpm check`. The normal app runs on `127.0.0.1:3099` and the error fixture on `127.0.0.1:3100`.
+This exercises the same routing as VS Code. Each individual command uses port 3100.
 
 - `pnpm test:e2e` checks invalid startup, runs [HTTP header checks](../tests/e2e/headers.http.ts)
   once and runs browser scenarios in all four projects.
 - `pnpm test:errors` replaces the page and layout with [fixtures](../tests/errors/) only in its
   disposable copy. Synthetic exceptions are expected in server output. Verify keyboard retry,
-  recovery and focus in all four projects. Keep the normal smoke tests to cover the real layout.
+  recovery and focus in all four projects. Import `test` from the
+  [error fixture](../tests/errors/fixture.ts) in error specs so they use the fixture server during
+  combined runs. Keep the normal smoke tests to cover the real layout.
 - Use the scripts to run individual cases too, for example `pnpm test:e2e --project=webkit`. Both
   suites share [one configuration](../playwright.config.ts).
+
+In [VS Code](https://playwright.dev/docs/getting-started-vscode), select a project in the Playwright
+sidebar and use Run Test or Debug Test. Select `http` for the header check.
+
+When you open the starter directly, its [workspace setting](../.vscode/settings.json) reruns setup
+before each run. If you open a parent directory, select the starter configuration and set
+`"playwright.runGlobalSetupOnEachRun": true` in the active
+[workspace or user settings](https://code.visualstudio.com/docs/configure/settings#_workspace-settings).
+Otherwise, the extension can reuse an older build after source edits.
+
+VS Code and direct Playwright runs check startup and start both apps, even for one test. They use
+loopback ports 3101 and 3102 so the editor can keep servers alive between runs without blocking the
+pnpm commands. To change ports, set `E2E_WEB_PORT` to the first free port. A combined run also
+requires the next port. Use `pnpm exec playwright test --list` to check discovery.
 
 Use [ARIA snapshots](https://playwright.dev/docs/aria-snapshots) for the relevant accessible
 structure and names. Check focus and activation separately. Record actual screen-reader behavior
@@ -100,11 +118,10 @@ After publication approval, have the owner initialize the remote with a README o
 first feature branch from that commit in a clean clone and bring over the reviewed project files.
 Keep private settings and generated files out of the commit.
 
-On Windows, explicitly [stage executable modes](https://git-scm.com/docs/git-add) for the five hooks
-when preparing the initial commit. Run `git add --chmod=+x` with the paths for `pre-commit`,
-`commit-msg`, `pre-push`, `post-checkout` and `post-merge` under `.githooks/`. Verify mode `100755`
-with `git ls-files --stage .githooks`. The reminders helper runs through `sh`. Publish only the
-feature branch for the approved pull request.
+On Windows, explicitly [stage executable modes](https://git-scm.com/docs/git-add) for the three
+hooks when preparing the initial commit. Run `git add --chmod=+x` with the paths for `pre-commit`,
+`commit-msg` and `pre-push` under `.githooks/`. Verify mode `100755` with
+`git ls-files --stage .githooks`. Publish only the feature branch for the approved pull request.
 
 ## Continuous integration
 

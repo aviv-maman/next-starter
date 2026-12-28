@@ -6,7 +6,7 @@ if (current.status !== 1 && current.stdout.trim() !== ".githooks") {
   process.stderr.write("Check your existing Git hooks path before replacing it. See README.md.\n");
   process.exitCode = 1;
 } else {
-  for (const name of ["pre-commit", "commit-msg", "pre-push", "post-checkout", "post-merge"]) {
+  for (const name of ["pre-commit", "commit-msg", "pre-push"]) {
     chmodSync(`.githooks/${name}`, 0o755);
   }
   execFileSync("git", ["config", "--local", "core.hooksPath", ".githooks"]);

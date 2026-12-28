@@ -13,10 +13,10 @@
     "lint:markdown": "markdownlint-cli2 \"*.md\" \"docs/**/*.md\" \".github/**/*.md\"",
     "lint:spelling": "cspell --gitignore-root . --no-progress",
     "start": "next start --hostname 127.0.0.1",
-    "test": "pnpm test:unit && pnpm test:e2e && pnpm test:errors",
-    "test:e2e": "node scripts/check-browser.ts",
-    "test:errors": "node scripts/check-browser.ts --errors",
-    "test:unit": "node --test \"tests/unit/*.test.ts\"",
+    "test": "pnpm test:unit && node scripts/check-browser.ts",
+    "test:e2e": "node scripts/check-browser.ts e2e",
+    "test:errors": "node scripts/check-browser.ts errors",
+    "test:unit": "node --test \"tests/unit/**/*.test.ts\"",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

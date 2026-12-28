@@ -25,7 +25,7 @@ jobs:
           persist-credentials: false
       - name: Verify executable Git hooks before setup
         run: |
-          for hook in pre-commit commit-msg pre-push post-checkout post-merge; do
+          for hook in pre-commit commit-msg pre-push; do
             test -x ".githooks/$hook" || { echo "Missing executable hook $hook"; exit 1; }
           done
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

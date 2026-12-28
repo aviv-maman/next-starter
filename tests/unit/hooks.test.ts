@@ -1,12 +1,6 @@
 import { equal, match, notEqual } from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import {
-  appendFileSync,
-  cpSync,
-  mkdtempDisposableSync,
-  readFileSync,
-  writeFileSync,
-} from "node:fs";
+import { cpSync, mkdtempDisposableSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 
@@ -26,7 +20,6 @@ function initFixture(cwd: string, branch: string): Fixture {
   env.GIT_CONFIG_GLOBAL = resolve(cwd, ".git", "fixture-global.config");
   const options = { cwd, encoding: "utf8", env } as const;
   execFileSync("git", ["init", "-q", `--initial-branch=${branch}`], options);
-  writeFileSync(env.GIT_CONFIG_GLOBAL, "[user]\n  name = Test\n  email = test@example.invalid\n");
   cpSync(".githooks", join(cwd, ".githooks"), { recursive: true });
   cpSync("scripts/install-hooks.ts", join(cwd, "scripts/install-hooks.ts"));
 
@@ -55,17 +48,15 @@ test("hooks check the index, including Info diagnostics, without changing local 
     "README.md",
     "scripts/check-biome.ts",
     "scripts/check-index.ts",
-    "tests/env.ts",
     "tsconfig.json",
   ]) {
-    cpSync(file, join(cwd, file), { recursive: true });
+    cpSync(file, join(cwd, file));
   }
   execFileSync(process.execPath, ["scripts/install-hooks.ts"], options);
   const file = "src/app/page.tsx";
   const valid = 'export default function HomePage(): string {\n  return "Home";\n}\n';
   const info = 'const label = "name";\nexport const title = "First " + label;\n';
   const page = join(cwd, file);
-  cpSync("src/app/page.tsx", page);
   writeFileSync(page, valid);
   git("add", ".");
   writeFileSync(page, info);
@@ -134,43 +125,12 @@ test("Git hooks validate commit subjects and protect main without contacting a r
   match(run("--to-stdin=refs", "pre-push").stderr, /updating main/);
 });
 
-test("checkout and merge reminders report changes without modifying the checkout", () => {
-  using repo = mkdtempDisposableSync(".hooks-");
-  const options = initFixture(repo.path, "main");
-  const { cwd } = options;
-  const git = (...args: string[]): string => execFileSync("git", args, options);
-  execFileSync(process.execPath, ["scripts/install-hooks.ts"], options);
-  cpSync(".gitattributes", join(cwd, ".gitattributes"));
-  git("commit", "--no-verify", "--allow-empty", "-qm", "Fixture base");
-  const before = git("rev-parse", "HEAD").trim();
-  for (const path of [".env.example", "skills-lock.json", "pnpm-lock.yaml"]) {
-    writeFileSync(join(cwd, path), "{}\n");
-    git("add", path);
-  }
-  git("commit", "--no-verify", "-qm", "Fixture updates");
-  git("update-ref", "ORIG_HEAD", before);
-  const status = git("status", "--porcelain");
-  const run = (hook: string, ...args: string[]): string => {
-    const result = spawnSync("git", ["hook", "run", hook, "--", ...args], options);
-    equal(result.status, 0);
-
-    return result.stdout + result.stderr;
-  };
-  equal(run("post-checkout", before, "HEAD", "0"), "");
-  for (const output of [run("post-checkout", before, "HEAD", "1"), run("post-merge", "0")]) {
-    match(output, /\.env\.example/);
-    match(output, /skills\.md/);
-    match(output, /frozen-lockfile/);
-  }
-  equal(git("status", "--porcelain"), status);
-});
-
 test("the installer preserves a conflicting global hooks path without a local override", () => {
   using repo = mkdtempDisposableSync(".hooks-");
   const options = initFixture(repo.path, "main");
   const git = (...args: string[]): string => execFileSync("git", args, options);
   const config = join(repo.path, ".git", "fixture-global.config");
-  appendFileSync(config, "[core]\n  hooksPath = custom-hooks\n");
+  writeFileSync(config, "[core]\n  hooksPath = custom-hooks\n");
   const original = readFileSync(config, "utf8");
   const before = git("config", "--show-origin", "--get", "core.hooksPath");
 

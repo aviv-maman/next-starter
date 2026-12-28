@@ -1,4 +1,8 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import messages from "../../messages/en.json" with { type: "json" };
+import { test } from "./fixture.ts";
+
+const { appName } = messages.Common;
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install();
@@ -25,9 +29,8 @@ for (const target of ["page", "layout", "same title"]) {
       - button "Try again"
     `);
     await expect(main).not.toContainText("Synthetic failure");
-    if (target === "layout")
-      await expect(page).toHaveTitle("Something went wrong · Next.js starter");
-    if (sameTitle) await expect(page).toHaveTitle("Next.js starter");
+    if (target === "layout") await expect(page).toHaveTitle(`Something went wrong · ${appName}`);
+    if (sameTitle) await expect(page).toHaveTitle(appName);
     await page.context().clearCookies({ name: "failure" });
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Try again" })).toBeFocused();
@@ -40,7 +43,7 @@ for (const target of ["page", "layout", "same title"]) {
       return events;
     });
     await page.keyboard.press("Enter");
-    await expect(page).toHaveTitle(sameTitle ? "Next.js starter" : "Recovered");
+    await expect(page).toHaveTitle(sameTitle ? appName : "Recovered");
     const destination = main.getByRole("heading", { level: 1, name: "Recovered" });
     await expect(destination).toBeVisible();
     await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
