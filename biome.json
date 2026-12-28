@@ -108,10 +108,22 @@
       "proseWrap": "always"
     },
     "linter": {
-      "enabled": false
+      "enabled": true
     }
   },
   "overrides": [
+    {
+      "includes": ["**/*.md"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "useConsistentHeadingLevel": "error",
+            "useFencedCodeLanguage": "error"
+          },
+          "preset": "none"
+        }
+      }
+    },
     {
       "includes": [
         "src/**/*.{ts,tsx,mts}",
