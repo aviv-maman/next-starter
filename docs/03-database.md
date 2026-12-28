@@ -34,6 +34,13 @@ Use the [Better Auth Drizzle adapter](https://better-auth.com/docs/adapters/driz
 authentication with the application database. Generate the authentication schema from the enabled
 features and review it alongside the application schema.
 
+Keep [Better Auth's four core tables](../src/db/schema/auth.ts) separate from application tables.
+Add application tables by feature in the same directory, for example `src/db/schema/invitations.ts`.
+
+When regenerating with the locked auth CLI, omit the legacy `relations()` helpers and their import.
+Keep the foreign keys, the user ID index and our unique constraint on `(providerId, accountId)`. The
+constraint prevents two users from linking the same provider identity, even concurrently.
+
 Use Drizzle Kit to [generate SQL migrations](https://orm.drizzle.team/docs/drizzle-kit-generate).
 Review the SQL, keep migrations in version control and
 [apply them](https://orm.drizzle.team/docs/drizzle-kit-migrate) through one migration process.
