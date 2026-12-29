@@ -6,12 +6,14 @@ import {
   type Browser,
   chromium,
   expect,
+  type Locator,
   type Page,
   type Response,
   type Route,
   webkit,
 } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
+import shared from "../messages/en-shared.json" with { type: "json" };
 import { buildApplication, signInDirectly } from "./browser-setup.ts";
 import { browserURL } from "./env.ts";
 import { startPostgres } from "./postgres.ts";
@@ -24,6 +26,10 @@ const sessionURL = `${origin}/api/auth/get-session`;
 const ageSession = `UPDATE session SET created_at = created_at - interval '2 days',
   updated_at = updated_at - interval '2 days', expires_at = expires_at - interval '2 days'
   WHERE expires_at > CURRENT_TIMESTAMP AT TIME ZONE 'UTC'`;
+
+function displayName(page: Page): Locator {
+  return page.getByRole("textbox", { name: messages.Account.name });
+}
 
 async function checkSessionTabs(browser: Browser, ip: string, homeURL = "/"): Promise<void> {
   await using context = await browser.newContext({
@@ -54,7 +60,7 @@ async function checkSessionTabs(browser: Browser, ip: string, homeURL = "/"): Pr
 
   const second = await checkAccountSwitch(first);
   await checkBrowserSession(first, () => first.goto("/account"));
-  await expect(first.getByText("Sam", { exact: true })).toBeVisible();
+  await expect(displayName(first)).toHaveValue("Sam");
   await first.bringToFront();
   await first.getByRole("button", { name: messages.Account.signOut }).click();
   await expect(first).toHaveURL("/");
@@ -192,9 +198,9 @@ async function checkBrowserSession(page: Page, navigate: () => Promise<unknown>)
 async function checkAccountSwitch(first: Page): Promise<Page> {
   const second = await first.context().newPage();
   await checkBrowserSession(second, () => signInDirectly(second, "sam"));
-  await expect(second.getByText("Sam", { exact: true })).toBeVisible();
+  await expect(displayName(second)).toHaveValue("Sam");
   await expect(first).toHaveURL("/");
-  await expect(first.getByText("Alex", { exact: true })).toHaveCount(0);
+  await expect(displayName(first)).toHaveCount(0);
 
   return second;
 }
@@ -204,11 +210,11 @@ async function deliverLateCheck(page: Page, response: APIResponse): Promise<void
   await page.route(sessionURL, (route) => route.fulfill({ response }), { times: 1 });
   ok(await page.evaluate(async (url) => (await fetch(url)).ok, sessionURL));
   await page.reload();
-  await expect(page.getByText("Sam", { exact: true })).toBeVisible();
+  await expect(displayName(page)).toHaveValue("Sam");
   ok(!response.headers()["set-cookie"], "A delayed GET must not change the current cookie");
 }
 
-test("GitHub OAuth, session lifecycle and registration policy", async () => {
+test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
   await using resources = new AsyncDisposableStack();
   const { runtime, sql } = await startPostgres(resources);
   const start = await buildApplication(false, resources, runtime);
@@ -250,7 +256,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async () => {
     cancel = false;
     await checkBrowserSession(page, () => button.click());
     await expect(account).toBeVisible();
-    await expect(page.getByText("Alex", { exact: true })).toBeVisible();
+    await expect(displayName(page)).toHaveValue("Alex");
     await expect(
       page.getByText("alexander.reallylongaddress.for.testing.reflow@example.com"),
     ).toBeVisible();
@@ -449,7 +455,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async () => {
   await using server = new AsyncDisposableStack();
   await start(server, "closed");
   await checkBrowserSession(page, () => page.goto("/account"));
-  await expect(page.getByText("Alex", { exact: true })).toBeVisible();
+  await expect(displayName(page)).toHaveValue("Alex");
   sql("starter", ageSession);
   const renewal = await request.post(sessionURL, { headers: { origin } });
   equal(renewal.status(), 200);
@@ -481,12 +487,163 @@ test("GitHub OAuth, session lifecycle and registration policy", async () => {
   sql("starter", `SET ROLE starter_app; SET TIME ZONE 'America/Los_Angeles';\n${cleanup}`);
   equal(sql("starter", "SELECT count(*) FROM session"), "2");
   await page.goto("/account");
-  await expect(page.getByText("Sam", { exact: true })).toBeVisible();
+  await expect(displayName(page)).toHaveValue("Sam");
   await independent.reload();
-  await expect(independent.getByText("Alex", { exact: true })).toBeVisible();
+  await expect(displayName(independent)).toHaveValue("Alex");
   await checkSessionTabs(browser, "192.0.2.4", "/?error=access_denied");
   await checkOverlappingSignIns(browser);
   await checkDelayedSessionRead(browser);
   await using webkitBrowser = await webkit.launch();
   await checkSessionTabs(webkitBrowser, "192.0.2.5");
+
+  const labels = messages.Account;
+  // One supplementary character occupies two UTF-16 units but one Unicode code point.
+  const nameAtLimit = `𠮷${"a".repeat(98)}Z`;
+  const savedName = (id: string): string =>
+    sql("starter", `SELECT name FROM "user" WHERE id = '${id}'`);
+  await t.test("a stale account form cannot rename the next signed-in user", async () => {
+    // Keep Sam's form open while the other tab signs in as Alex.
+    await page.route(sessionURL, (route) => route.abort());
+    await displayName(page).fill("Sam's draft");
+    const other = await context.newPage();
+    await other.setExtraHTTPHeaders({ "x-forwarded-for": "192.0.2.8" });
+    await checkBrowserSession(other, () => signInDirectly(other, "alex"));
+    await expect(displayName(other)).toHaveValue("Alex");
+    await page.getByRole("button", { name: labels.save }).click();
+    await expect(page).toHaveURL("/");
+    equal(savedName(userId), "Alex");
+    equal(savedName(samId), "Sam");
+  });
+
+  await t.test(
+    "display names survive validation, a failed save and a new GitHub sign-in",
+    async () => {
+      const name = displayName(independent);
+      const save = independent.getByRole("button", { name: labels.save });
+      const status = (text: string) => independent.getByRole("status").filter({ hasText: text });
+      const submitted = (): Promise<Response> =>
+        independent.waitForResponse(
+          (r) => r.url() === `${origin}/account` && r.request().method() === "POST",
+          { timeout: 10_000 },
+        );
+      await name.fill("   ");
+      await save.click();
+      await expect(name).toBeFocused();
+      await expect(name).toHaveAttribute("aria-invalid", "true");
+      await expect(name).toHaveAccessibleDescription(labels.invalidName);
+      await name.fill(`${nameAtLimit}!`);
+      await expect(status(labels.invalidName)).toHaveCount(0);
+      await save.click();
+      await expect(status(labels.invalidName)).toBeVisible();
+      await expect(name).toHaveValue(`${nameAtLimit}!`);
+      equal(savedName(userId), "Alex");
+
+      const draft = "  רוני O’Neil  ";
+      await name.fill(draft);
+      for (const privilege of ["SELECT ON session", 'UPDATE ON "user"']) {
+        sql("starter", `REVOKE ${privilege} FROM starter_app`);
+        try {
+          await Promise.all([submitted(), save.click()]);
+          await expect(status(labels.nameFailed)).toBeVisible();
+          await expect(name).toHaveValue(draft);
+          equal(savedName(userId), "Alex");
+        } finally {
+          sql("starter", `GRANT ${privilege} TO starter_app`);
+        }
+      }
+
+      let held: Route | undefined;
+      await independent.route(
+        `${origin}/account`,
+        (route) => {
+          held = route;
+        },
+        { times: 1 },
+      );
+      await name.press("Enter");
+      await expect.poll(() => Boolean(held)).toBe(true);
+      ok(held);
+      await expect(status(labels.saving)).toBeVisible();
+      await expect(save).toBeDisabled();
+      await expect(name).not.toBeEditable();
+      const [response] = await Promise.all([submitted(), held.continue()]);
+      ok(!(await response.headerValue("set-cookie")));
+      await expect(status(labels.nameSaved)).toBeVisible();
+      await expect(name).toHaveValue(draft.trim());
+      equal(savedName(userId), draft.trim());
+      await checkBrowserSession(independent, () => signInDirectly(independent, "alex"));
+      await expect(name).toHaveValue(draft.trim());
+      await expect(independent.locator("code")).toHaveText(userId);
+
+      await name.fill(nameAtLimit);
+      await save.click();
+      await expect(status(labels.nameSaved)).toBeVisible();
+      await expect(name).toHaveValue(nameAtLimit);
+      equal(savedName(userId), nameAtLimit);
+    },
+  );
+
+  await t.test("a native submission renders the saved name without JavaScript", async () => {
+    await using native = await browser.newContext({
+      baseURL: origin,
+      extraHTTPHeaders: { "x-forwarded-for": "192.0.2.9" },
+      javaScriptEnabled: false,
+    });
+    const profile = await native.newPage();
+    await signInDirectly(profile, "sam");
+    const save = profile.getByRole("button", { name: labels.save });
+    await displayName(profile).fill(`${nameAtLimit}!`);
+    await save.click({ timeout: 10_000 });
+    await expect(profile.getByText(labels.invalidName)).toBeVisible();
+    await expect(displayName(profile)).toHaveValue(`${nameAtLimit}!`);
+    equal(savedName(samId), "Sam");
+
+    await displayName(profile).fill(nameAtLimit);
+    await save.click({ timeout: 10_000 });
+    await expect(profile.getByText(labels.nameSaved)).toBeVisible();
+    await expect(displayName(profile)).toHaveValue(nameAtLimit);
+    equal(savedName(samId), nameAtLimit);
+  });
+
+  await t.test(
+    "a native session read failure hides the profile and offers a safe retry",
+    async () => {
+      await using native = await browser.newContext({
+        baseURL: origin,
+        extraHTTPHeaders: { "x-forwarded-for": "192.0.2.10" },
+        javaScriptEnabled: false,
+      });
+      const profile = await native.newPage();
+      await signInDirectly(profile, "sam");
+      const original = savedName(samId);
+      await displayName(profile).fill("Unsaved name");
+      sql("starter", "REVOKE SELECT ON session FROM starter_app");
+      try {
+        const [response] = await Promise.all([
+          profile.waitForResponse((r) => r.request().method() === "POST"),
+          profile.getByRole("button", { name: labels.save }).click({ timeout: 10_000 }),
+        ]);
+        equal(response.status(), 200);
+        await expect(profile.getByText(labels.unavailable)).toBeVisible();
+        await expect(displayName(profile)).toHaveCount(0);
+        const html = await response.text();
+        ok(!html.includes(samId) && !html.includes("sam@example.com") && !html.includes(original));
+      } finally {
+        sql("starter", "GRANT SELECT ON session TO starter_app");
+      }
+      await profile.getByRole("link", { name: shared.Errors.retry }).click();
+      await expect(displayName(profile)).toHaveValue(original);
+      equal(savedName(samId), original);
+    },
+  );
+
+  await t.test("an expired session cannot save a display name", async () => {
+    await independent.goto("/account");
+    const original = savedName(userId);
+    await displayName(independent).fill("Expired draft");
+    sql("starter", "UPDATE session SET expires_at = created_at - interval '1 minute'");
+    await independent.getByRole("button", { name: labels.save }).click();
+    await expect(independent).toHaveURL("/");
+    equal(savedName(userId), original);
+  });
 });

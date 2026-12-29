@@ -12,9 +12,12 @@ Use synthetic credentials for automated checks. Review generated files before co
 GitHub sends a temporary authorization code and state in the OAuth callback URL. The
 [Next.js request filter](../next.config.ts) omits callback paths from the
 [development request log](https://nextjs.org/docs/app/api-reference/config/next-config-js/logging).
-Directory searches can contain names or emails. The development filter also omits `/admin`. Exclude
-these URLs and moderation form data from production proxy logs and monitoring tools. Search terms
-can remain in browser history. Use an administrator's own browser profile.
+Directory searches can contain names or emails. The development filter also omits `/admin`. Server
+Function logging is disabled because
+[`useActionState`](https://react.dev/reference/react/useActionState) passes the previous result,
+including failed form drafts, into the next submission. Exclude these URLs and account and
+moderation form data from production proxy logs and monitoring tools. Search terms can remain in
+browser history. Use an administrator's own browser profile.
 
 Check the verified session and permissions on the server at every protected read and write. Use the
 session's identity to scope access. Treat client-supplied account IDs and OAuth callback data as

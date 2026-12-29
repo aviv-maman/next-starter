@@ -14,9 +14,9 @@ provider integration. Keep provider-specific behavior out of application permiss
 
 ## Version 1
 
-The current build supports GitHub sign-in, sign-out, a read-only
-[account page](../src/app/account/page.tsx), [registration controls](#registration) and
-[administration](#administrators). Account editing is planned.
+The current build supports GitHub sign-in, sign-out, an [account page](../src/app/account/page.tsx)
+with [display name editing](#display-name), [registration controls](#registration) and
+[administration](#administrators).
 
 The [auth routes](../src/app/api/auth/[...all]/route.ts) accept only social sign-in, the GitHub
 callback, session checks, renewal and sign-out. The [forms](../src/features/auth/auth-form.tsx) use
@@ -31,6 +31,30 @@ session can continue during an outage if the application needs no other external
 
 Include sign-in, session handling, sign-out, a protected page, basic account settings, error
 handling, rate limiting and browser tests.
+
+### Display name
+
+Open **My account**, edit **Display name** and select **Save display name**. The name applies to
+this application only. GitHub supplies the initial name. Later sign-ins preserve local edits because
+[`overrideUserInfoOnSignIn`](https://better-auth.com/docs/reference/options) stays disabled.
+
+The [Server Action](../src/app/account/actions.ts) checks the database session again. If the session
+has expired or another account has signed in, it redirects home without saving. The action trims the
+name and accepts a single line of 1 to 100 [Unicode code points](https://zod.dev/api#strings). The
+server enforces this limit because
+[HTML maxlength](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/maxlength)
+counts some characters twice. The action passes only the name to
+[Better Auth's `updateUser`](https://better-auth.com/docs/concepts/users-accounts). Better Auth uses
+the request's session to identify the user. The public `/api/auth/update-user` route stays closed,
+and the action leaves the browser's session cookie alone.
+
+The [form](../src/app/account/display-name-form.tsx) keeps the draft after validation or save errors
+while the account is available. Saving works before JavaScript loads. If the server cannot verify
+the session when rendering the page, it hides the profile and form. **Try again** loads the saved
+profile without repeating the submission. You may need to re-enter the draft.
+
+A successful save refreshes the account page. Other open tabs show the new name on their next page
+load.
 
 ### Access and recovery
 
