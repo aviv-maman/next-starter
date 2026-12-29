@@ -31,6 +31,10 @@ function displayName(page: Page): Locator {
   return page.getByRole("textbox", { name: messages.Account.name });
 }
 
+function currentSignIn(page: Page): Locator {
+  return page.getByRole("region", { name: messages.Account.session }).locator("time");
+}
+
 async function checkSessionTabs(browser: Browser, ip: string, homeURL = "/"): Promise<void> {
   await using context = await browser.newContext({
     baseURL: origin,
@@ -48,21 +52,21 @@ async function checkSessionTabs(browser: Browser, ip: string, homeURL = "/"): Pr
   await expect(signInButton).toHaveCount(0);
   await expect(home.getByText(messages.Home.switchFailed)).toHaveCount(0);
 
-  const signedIn = first.locator("time");
+  const signedIn = currentSignIn(first);
   const previous = await signedIn.getAttribute("datetime");
   ok(previous);
   await checkBrowserSession(home, () => signInDirectly(home, "alex"));
-  const current = await home.locator("time").getAttribute("datetime");
+  const current = await currentSignIn(home).getAttribute("datetime");
   ok(current && current !== previous);
   await expect(signedIn).toHaveAttribute("datetime", current);
-  await expect(signedIn).toHaveText(await home.locator("time").innerText());
+  await expect(signedIn).toHaveText(await currentSignIn(home).innerText());
   await home.close();
 
   const second = await checkAccountSwitch(first);
   await checkBrowserSession(first, () => first.goto("/account"));
   await expect(displayName(first)).toHaveValue("Sam");
   await first.bringToFront();
-  await first.getByRole("button", { name: messages.Account.signOut }).click();
+  await first.getByRole("button", { exact: true, name: messages.Account.signOut }).click();
   await expect(first).toHaveURL("/");
   await second.bringToFront();
   await expect(second).toHaveURL("/");
@@ -97,11 +101,11 @@ async function checkDelayedSessionRead(browser: Browser): Promise<void> {
 
   // Navigate with the first sign-in still cached and the second already on the server.
   const check = await holdSignInRequest(page, sessionURL, other);
-  const second = await other.locator("time").getAttribute("datetime");
+  const second = await currentSignIn(other).getAttribute("datetime");
   ok(second);
   const link = page.getByRole("link", { name: messages.Account.title });
   await link.click();
-  const time = page.locator("time");
+  const time = currentSignIn(page);
   await expect(time).toHaveAttribute("datetime", second);
 
   // Better Auth cancels the superseded browser check when the third sign-in starts a new one.
@@ -114,7 +118,7 @@ async function checkDelayedSessionRead(browser: Browser): Promise<void> {
     checkBrowserSession(other, () => signInDirectly(other, "alex")),
   ]);
   expect(cancelled.failure()?.errorText).toMatch(/aborted|cancelled/i);
-  const third = await other.locator("time").getAttribute("datetime");
+  const third = await currentSignIn(other).getAttribute("datetime");
   ok(third && third !== second);
   equal((await latest.json()).session.createdAt, third);
   await expect(time).toHaveAttribute("datetime", third);
@@ -152,7 +156,7 @@ async function checkOverlappingSignIns(browser: Browser): Promise<void> {
   const other = await context.newPage();
   const refresh = await holdSignInRequest(account, `${origin}/account`, other);
   const delayed = await refresh.fetch();
-  const second = await other.locator("time").getAttribute("datetime");
+  const second = await currentSignIn(other).getAttribute("datetime");
   ok(second && (await delayed.text()).includes(second));
 
   // Only the effect that observed the third sign-in can request this next refresh.
@@ -160,12 +164,12 @@ async function checkOverlappingSignIns(browser: Browser): Promise<void> {
     account.waitForResponse(sessionURL),
     holdSignInRequest(account, `${origin}/account`, other),
   ]);
-  const third = await other.locator("time").getAttribute("datetime");
+  const third = await currentSignIn(other).getAttribute("datetime");
   ok(third && third !== second);
   equal((await latest.json()).session.createdAt, third);
   await refresh.fulfill({ response: delayed });
   await nextRefresh.continue();
-  await expect(account.locator("time")).toHaveAttribute("datetime", third);
+  await expect(currentSignIn(account)).toHaveAttribute("datetime", third);
   await expect(home).toHaveURL("/");
   await expect(failure).toHaveCount(0);
 }
@@ -310,7 +314,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
     await expect(page.getByRole("link", { name: messages.Account.title })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(account).toBeVisible();
-    const logout = page.getByRole("button", { name: messages.Account.signOut });
+    const logout = page.getByRole("button", { exact: true, name: messages.Account.signOut });
     sql("starter", "REVOKE DELETE ON session FROM starter_app");
     try {
       const [denied] = await Promise.all([page.waitForResponse(origin + signOut), logout.click()]);
@@ -334,6 +338,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
     await expect(page).toHaveURL("/");
     await context.clearCookies();
 
+    equal((await request.get("/api/auth/list-sessions")).status(), 404);
     for (const path of [
       "sign-up/email",
       "sign-in/email",
@@ -341,6 +346,8 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
       "update-user",
       "delete-user",
       "revoke-session",
+      "revoke-sessions",
+      "revoke-other-sessions",
     ]) {
       equal((await request.post(`/api/auth/${path}`)).status(), 404);
     }

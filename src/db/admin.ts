@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gt, gte, ilike, not, or, type SQL, sql } from "drizzle-orm";
+import { and, eq, gt, gte, ilike, not, or, type SQL, sql } from "drizzle-orm";
 import { getDb } from "./client.ts";
 import { session, user } from "./schema/auth.ts";
 
@@ -8,7 +8,6 @@ const summary = { email: user.email, id: user.id, name: user.name };
 type UserSummary = Pick<typeof user.$inferSelect, "email" | "id" | "name"> & { banned: boolean };
 export type UserProfile = UserSummary &
   Pick<typeof user.$inferSelect, "createdAt" | "banExpires" | "banReason" | "banRevision">;
-export type ActiveSession = Pick<typeof session.$inferSelect, "id" | "createdAt" | "expiresAt">;
 export type Directory = { users: UserSummary[]; hasNext: boolean };
 type UserFilter = Readonly<{ page: number; search: string; status: "all" | "active" | "banned" }>;
 
@@ -51,14 +50,6 @@ export async function findUser(id: string): Promise<UserProfile | undefined> {
     .where(eq(user.id, id));
 
   return profile;
-}
-
-export async function listActiveSessions(id: string): Promise<ActiveSession[]> {
-  return getDb()
-    .select({ createdAt: session.createdAt, expiresAt: session.expiresAt, id: session.id })
-    .from(session)
-    .where(and(eq(session.userId, id), gt(session.expiresAt, new Date())))
-    .orderBy(desc(session.createdAt), session.id);
 }
 
 export async function banUser(id: string, reason: string, expires: Date | null): Promise<boolean> {
