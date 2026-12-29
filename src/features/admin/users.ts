@@ -1,14 +1,8 @@
 import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
-import {
-  type ActiveSession,
-  type Directory,
-  findUser,
-  listActiveSessions,
-  listUsers,
-  type UserProfile,
-} from "@/db/admin";
+import { type Directory, findUser, listUsers, type UserProfile } from "@/db/admin";
+import { type ActiveSession, listActiveSessions } from "@/db/sessions";
 import { getSession, type Session } from "@/features/auth/session";
 import { permissions } from "@/lib/permissions";
 

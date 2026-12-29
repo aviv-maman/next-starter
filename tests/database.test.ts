@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { revokeSessions } from "../src/db/admin.ts";
 import { closeDb, getDb } from "../src/db/client.ts";
+import { revokeOtherSessions } from "../src/db/sessions.ts";
 import { authEnvironment, projectRoot, testEnvironment } from "./env.ts";
 import { startPostgres } from "./postgres.ts";
 
@@ -78,6 +79,35 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
     equal(await revokeSessions("other", "session"), true);
     equal(await revokeSessions("other", "session"), false);
   });
+
+  await t.test(
+    "personal revocation needs a live owner session and deletes atomically",
+    async (t) => {
+      sql(
+        "starter",
+        `INSERT INTO session (id, token, user_id, expires_at, updated_at)
+       SELECT id, 'synthetic-' || id, owner, (now() AT TIME ZONE 'UTC') + duration, now()
+       FROM (VALUES ('current', 'test', interval '1 day'), ('first', 'test', interval '1 day'),
+         ('second', 'test', interval '1 day'), ('expired', 'test', interval '-1 day'),
+         ('foreign', 'other', interval '1 day')) AS sessions(id, owner, duration)`,
+      );
+      for (const sessionId of ["current", "foreign", "expired"]) {
+        equal(await revokeOtherSessions("current", { scope: "one", sessionId }), false);
+      }
+      equal(await revokeOtherSessions("expired", { scope: "all" }), false);
+      // A replacement committed between the auth check and the DELETE.
+      sql("starter", "UPDATE session SET id = 'replacement' WHERE id = 'current'");
+      equal(await revokeOtherSessions("current", { scope: "all" }), false);
+      const { mock } = t.mock.method(getDb().$client, "query");
+      equal(await revokeOtherSessions("replacement", { scope: "all" }), true);
+      equal(mock.callCount(), 1);
+      match(mock.calls[0]?.arguments[0] ?? "", /^\s*delete\b/i);
+      equal(
+        sql("starter", "SELECT string_agg(id, ',' ORDER BY id) FROM session"),
+        "expired,foreign,replacement",
+      );
+    },
+  );
 
   const runtimeArgs = ["--conditions=react-server", "scripts/check-db.ts"];
   execFileSync(process.execPath, runtimeArgs, {

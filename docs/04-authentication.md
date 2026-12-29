@@ -15,14 +15,15 @@ provider integration. Keep provider-specific behavior out of application permiss
 ## Version 1
 
 The current build supports GitHub sign-in, sign-out, an [account page](../src/app/account/page.tsx)
-with [display name editing](#display-name), [registration controls](#registration) and
-[administration](#administrators).
+with [display name editing](#display-name) and [personal session controls](#personal-sessions),
+[registration controls](#registration) and [administration](#administrators).
 
 The [auth routes](../src/app/api/auth/[...all]/route.ts) accept only social sign-in, the GitHub
 callback, session checks, renewal and sign-out. The [forms](../src/features/auth/auth-form.tsx) use
 the Better Auth browser client and require JavaScript. On each request,
-[`getSession()`](../src/features/auth/session.ts) checks the database session before returning the
-user ID, name, email, session creation time and administrator status to Server Components.
+[the session helper](../src/features/auth/session.ts) checks the database session before returning
+the user ID, name, email, administrator status, session ID, creation time and freshness to Server
+Components.
 
 Use [GitHub OAuth](https://better-auth.com/docs/authentication/github) as the only sign-in method.
 This lets the starter ship without setting up email delivery. Each deployment needs GitHub OAuth
@@ -55,6 +56,47 @@ profile without repeating the submission. You may need to re-enter the draft.
 
 A successful save refreshes the account page. Other open tabs show the new name on their next page
 load.
+
+### Personal sessions
+
+Under **My account**, **Current session** shows when you signed in. **Sign out** ends this session.
+**Other active sessions** shows the sign-in time and current expiry in UTC for each other session.
+Expiry can change on renewal. Confirm **Sign out this session** to end one, or **Sign out all other
+sessions** to end every other active session at submission time. These
+[forms](../src/app/account/session-forms.tsx) work before JavaScript loads.
+
+Select **Save display name** before signing out other sessions or continuing to GitHub. While
+JavaScript is loading or disabled, the browser can submit the form and reload the page. A full
+reload or a trip to GitHub discards unsaved edits. Once React handles the form, signing out other
+sessions keeps your draft. JavaScript is required to sign in again or sign out of the current
+session.
+
+The Server Action uses
+[`Sec-Fetch-Mode`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Fetch-Mode)
+only to select the response format. A native form submission ends with a
+[303 redirect](https://nextjs.org/docs/app/api-reference/functions/redirect), including on failure.
+Reloading the resulting GET refreshes the list without submitting the old confirmation again. The
+redirect carries a fixed feedback code. The server reads the active sessions again before displaying
+the result. Display name drafts and session identifiers stay out of the URL.
+
+Viewing and ending other sessions requires a sign-in less than 24 hours old. The page and the
+[Server Action](../src/app/account/actions.ts) use Better Auth's
+[`freshAge`](https://better-auth.com/docs/concepts/session-management#session-freshness). Renewal
+leaves the original sign-in time unchanged. **Sign in again with GitHub** starts a new OAuth flow.
+GitHub may reuse an existing login. Check the account and confirm the action again after returning.
+You can still edit your display name or sign out of the current session without signing in again.
+
+The server checks the request's session against the one that rendered the form. A new sign-in, even
+by the same user, invalidates the old form. The browser receives session row IDs and timestamps for
+these controls. Tokens, IP addresses and user agents stay out of the list. The public session
+listing and revocation routes stay closed.
+
+Better Auth 1.7.32 deletes other sessions individually. The
+[database operation](../src/db/sessions.ts) uses one
+[PostgreSQL DELETE](https://www.postgresql.org/docs/current/sql-delete.html) for both single and
+bulk sign-out. It derives the owner from the still-active current session and excludes that session
+from deletion. A revoked browser loses access on its next server check. An open page can remain
+visible until a session check or navigation. Reload to see sessions opened elsewhere.
 
 ### Access and recovery
 

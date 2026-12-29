@@ -67,6 +67,17 @@ failed session read hides the profile and offers a fresh page load. A stale form
 second tab signs in as another user. Submitting that form must leave both names unchanged. An
 expired session must also prevent a save. Run the suite separately from editor tests on port 3101.
 
+The [personal session suite](../tests/sessions.test.ts) checks individual and bulk sign-out,
+keyboard focus, profile drafts and browser response privacy in Chromium, WebKit and locally in
+Firefox. Each browser also delays application scripts with JavaScript enabled and checks that the
+save-first warning appears before a native sign-out. With JavaScript disabled, each browser saves a
+name and submits a bulk sign-out. After both success and denied deletion, a new session must survive
+reloading the result. Each browser also checks the exact 24-hour limit and saving a name before
+returning to GitHub. Chromium checks retries after denied session reads and deletes and native
+submissions across account changes. The database suite verifies that a single delete preserves the
+current session, expired rows and other users' sessions, even when a sign-in replaces the request's
+session between authorization and deletion.
+
 The same command runs [invitation tests](../tests/invitations.test.ts) separately on that port. They
 check issuance and revocation with the operator role, registration mode changes during GitHub
 authorization, expiry, cancellation, concurrent claims, rollback and retry after a session failure.

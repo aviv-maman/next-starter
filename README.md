@@ -1,8 +1,8 @@
 # Next.js starter
 
 A full-stack Next.js application with strict TypeScript, server-rendered translations and unstyled
-HTML. Sign in with GitHub to view your account, edit your
-[display name](docs/04-authentication.md#display-name) and sign out. Better Auth stores sessions in
+HTML. Sign in with GitHub to edit your [display name](docs/04-authentication.md#display-name) and
+[manage your sessions](docs/04-authentication.md#personal-sessions). Better Auth stores sessions in
 [PostgreSQL](docs/03-database.md). New accounts require an
 [invitation](docs/04-authentication.md#invitation-codes) with the example configuration. Keep the
 build private until the [release checks](docs/07-security.md#release-checks) pass.
