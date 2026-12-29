@@ -1,0 +1,421 @@
+import { equal, ok } from "node:assert/strict";
+import { test } from "node:test";
+import { chromium, expect } from "@playwright/test";
+import { connect } from "drizzle-orm/postgres";
+import messages from "../messages/en.json" with { type: "json" };
+import { buildApplication, signInDirectly } from "./browser-setup.ts";
+import { browserURL } from "./env.ts";
+import { startPostgres } from "./postgres.ts";
+
+const baseURL = browserURL(false);
+const labels = messages.Admin;
+
+test("operator-assigned administration", async (t) => {
+  await using resources = new AsyncDisposableStack();
+  const { migration, runtime, sql } = await startPostgres(resources);
+  const query = (statement: string): string => sql("starter", statement);
+  const start = await buildApplication(false, resources, runtime);
+  await using browser = await chromium.launch();
+  const context = await browser.newContext({ baseURL, viewport: { height: 640, width: 320 } });
+  const admin = await context.newPage();
+  const member = await browser.newPage({ baseURL });
+  const directory = admin.getByRole("link", { name: labels.title });
+  const button = (name: string) => admin.getByRole("button", { exact: true, name });
+  const status = (message: string) => admin.getByRole("status").filter({ hasText: message });
+  const missing = messages.NotFound.missing;
+  const reason = "Synthetic moderation reason";
+  const ban = async (duration = "1", explanation = reason): Promise<void> => {
+    await admin.getByLabel(labels.reason).fill(explanation);
+    await admin.getByLabel(labels.duration).selectOption(duration);
+    await admin.getByLabel(labels.confirmBan).check();
+    await button(labels.ban).click();
+  };
+  const noOverflow = async (): Promise<void> => {
+    ok(
+      await admin.evaluate(
+        () => document.documentElement.scrollWidth <= document.documentElement.clientWidth,
+      ),
+    );
+  };
+
+  {
+    await using server = new AsyncDisposableStack();
+    await start(server, "open");
+    await admin.goto("/admin");
+    await expect(admin).toHaveURL("/");
+    await signInDirectly(admin, "alex");
+    await expect(directory).toHaveCount(0);
+    await signInDirectly(member, "sam");
+    await expect(member).toHaveURL("/account");
+  }
+
+  const alex = query(`SELECT id FROM "user" WHERE name = 'Alex'`);
+  const sam = query(`SELECT id FROM "user" WHERE name = 'Sam'`);
+  ok(alex && sam);
+  const details = `/admin/${sam}`;
+  const sessions = `FROM session WHERE user_id = '${sam}'`;
+  const samRow = `FROM "user" WHERE id = '${sam}'`;
+  query(`UPDATE "user" SET role = 'admin';
+    INSERT INTO "user" (id, name, email) VALUES ('peer', 'Peer', 'peer@example.com');
+    INSERT INTO "user" (id, name, email)
+      SELECT 'test-' || i, 'Test ' || i, i || '@example.org' FROM generate_series(1, 20) AS i`);
+
+  {
+    await using server = new AsyncDisposableStack();
+    await start(server, "closed", { adminIds: [alex, "peer"] });
+
+    await t.test("stored roles grant no access and raw admin routes stay closed", async () => {
+      for (const path of ["/admin", details]) {
+        await member.goto(path);
+        await expect(member.getByRole("heading", { name: missing })).toBeVisible();
+      }
+      await admin.reload();
+      await expect(directory).toBeVisible();
+      for (const path of ["get-user", "list-users"]) {
+        equal((await admin.request.get(`/api/auth/admin/${path}`)).status(), 404);
+      }
+      for (const path of [
+        "set-role",
+        "create-user",
+        "update-user",
+        "list-user-sessions",
+        "ban-user",
+        "unban-user",
+        "impersonate-user",
+        "stop-impersonating",
+        "revoke-user-session",
+        "revoke-user-sessions",
+        "remove-user",
+        "set-user-password",
+        "has-permission",
+      ]) {
+        equal((await admin.request.post(`/api/auth/admin/${path}`)).status(), 404);
+      }
+    });
+
+    await t.test("directory pagination, search, status and protected administrators", async () => {
+      await directory.click();
+      await expect(admin.getByRole("listitem")).toHaveCount(20);
+      await noOverflow();
+      await admin.getByRole("link", { name: labels.next }).click();
+      await expect(admin.getByRole("listitem")).toHaveCount(3);
+      await admin.getByLabel(labels.search).fill("SAM@");
+      await admin.getByLabel(labels.status).selectOption("active");
+      await button(labels.apply).click();
+      await expect(admin.getByRole("listitem")).toHaveCount(1);
+      await admin.getByRole("link", { name: /sam@example.com/ }).click();
+      await expect(admin).toHaveURL(details);
+      for (const id of [alex, "peer"]) {
+        await admin.goto(`/admin/${id}`);
+        await expect(admin.getByText(labels.protected)).toBeVisible();
+        await expect(admin.locator("form")).toHaveCount(0);
+      }
+    });
+
+    await t.test("an old unban form cannot lift a replacement ban", async () => {
+      const profile = "/admin/test-1";
+      await admin.goto(profile);
+      await ban("permanent");
+      await expect(button(labels.unban)).toBeVisible();
+      const original = await context.newPage();
+      await original.goto(profile);
+      await original.getByLabel(labels.confirmUnban).check();
+
+      await admin.getByLabel(labels.confirmUnban).check();
+      await button(labels.unban).click();
+      await expect(button(labels.ban)).toBeVisible();
+      await ban("7", "New restriction");
+      await expect(admin.getByText("New restriction")).toBeVisible();
+
+      await original.getByRole("button", { name: labels.unban }).click();
+      await expect(original.getByText(labels.stale)).toBeVisible();
+      await expect(original.getByText("New restriction")).toBeVisible();
+      await expect(original.getByLabel(labels.confirmUnban)).not.toBeChecked();
+      equal(
+        query(`SELECT banned AND ban_reason = 'New restriction' AND ban_expires IS NOT NULL
+          FROM "user" WHERE id = 'test-1'`),
+        "t",
+      );
+      await original.close();
+      await admin.getByLabel(labels.confirmUnban).check();
+      await button(labels.unban).click();
+      await expect(button(labels.ban)).toBeVisible();
+    });
+
+    await t.test("clearing the directory resets both filters and the next search", async () => {
+      await admin.goto("/admin");
+      await admin.getByLabel(labels.status).selectOption("banned");
+      await admin.getByLabel(labels.search).fill("Sam");
+      await admin.getByRole("link", { name: labels.clear }).click();
+      await expect(admin.getByLabel(labels.status)).toHaveValue("all");
+      await expect(admin.getByLabel(labels.search)).toHaveValue("");
+      await admin.goto("/admin?search=Sam&status=banned");
+      await expect(admin.getByText(labels.empty)).toBeVisible();
+      await admin.getByRole("link", { name: labels.clear }).click();
+      await expect(admin).toHaveURL("/admin");
+      await expect(admin.getByRole("listitem")).toHaveCount(20);
+      await expect(admin.getByLabel(labels.status)).toHaveValue("all");
+      await expect(admin.getByLabel(labels.search)).toHaveValue("");
+      await button(labels.apply).click();
+      await expect(admin).toHaveURL("/admin?search=&status=all");
+      await expect(admin.getByRole("listitem")).toHaveCount(20);
+    });
+
+    await t.test(
+      "active sessions are private and revocation is scoped to the selected user",
+      async () => {
+        const other = await browser.newPage({ baseURL });
+        await signInDirectly(other, "sam");
+        query(`INSERT INTO session (id, token, user_id, expires_at, updated_at)
+        VALUES ('expired', 'expired-secret', '${sam}',
+          (now() AT TIME ZONE 'UTC') - interval '1 hour', now())`);
+        const response = await admin.goto(details);
+        ok(response);
+        const html = await response.text();
+        for (const token of query("SELECT token FROM session").split(/\r?\n/)) {
+          ok(!html.includes(token), "The admin page must not serialize tokens");
+        }
+        await expect(admin.getByRole("listitem")).toHaveCount(2);
+        await noOverflow();
+        const select = admin.getByLabel(labels.session);
+        await select.selectOption({ label: "1" });
+        await button(labels.revoke).click();
+        await expect(admin.getByLabel(labels.confirmRevoke)).toBeFocused();
+        await admin.keyboard.press("Space");
+        await admin.keyboard.press("Tab");
+        await expect(button(labels.revoke)).toBeFocused();
+        await admin.keyboard.press("Enter");
+        await expect(admin.getByRole("listitem")).toHaveCount(1);
+        await expect(status(labels.success)).toBeFocused();
+        await other.goto("/account");
+        await expect(other).toHaveURL("/");
+        await member.goto("/account");
+        await expect(member).toHaveURL("/account");
+        await other.close();
+
+        await admin.getByLabel(labels.confirmAll).check();
+        await button(labels.revokeAll).click();
+        await expect(admin.getByText(labels.noSessions)).toBeVisible();
+        await member.reload();
+        await expect(member).toHaveURL("/");
+        equal(query(`SELECT count(*) ${sessions}`), "1");
+        equal(query(`SELECT count(*) FROM session WHERE user_id = '${alex}'`), "1");
+      },
+    );
+
+    const submitBanWithDeletionDenied = async (): Promise<void> => {
+      query("REVOKE DELETE ON session FROM starter_app");
+      try {
+        await ban("30");
+        await expect(status(labels.failed)).toBeVisible();
+      } finally {
+        query("GRANT DELETE ON session TO starter_app");
+      }
+      await expect(admin.getByLabel(labels.reason)).toHaveValue(reason);
+      await expect(admin.getByLabel(labels.duration)).toHaveValue("30");
+      await expect(admin.getByLabel(labels.confirmBan)).not.toBeChecked();
+    };
+
+    await t.test(
+      "a failed revocation rolls back a ban and a successful ban blocks sign-in",
+      async () => {
+        await signInDirectly(member, "sam");
+        await expect(member).toHaveURL("/account");
+        await admin.goto(details);
+        await submitBanWithDeletionDenied();
+        equal(query(`SELECT banned ${samRow}`), "f");
+        await member.reload();
+        await expect(member).toHaveURL("/account");
+        await admin.getByLabel(labels.confirmBan).check();
+        await button(labels.ban).click();
+        await expect(button(labels.unban)).toBeVisible();
+        await expect(admin.getByText(reason)).toBeVisible();
+        equal(query(`SELECT count(*) ${sessions}`), "0");
+        equal(
+          query(`SELECT ban_expires > (now() AT TIME ZONE 'UTC') + interval '29 days' ${samRow}`),
+          "t",
+        );
+        await member.reload();
+        await expect(member).toHaveURL("/");
+        await signInDirectly(member, "sam");
+        await expect(member.getByText(messages.Home.banned)).toBeVisible();
+        ok(!(await member.content()).includes(reason));
+        ok(!decodeURIComponent(member.url()).includes(reason));
+        await admin.goto("/admin?status=banned");
+        await expect(admin.getByRole("listitem")).toHaveCount(1);
+        await expect(admin.getByText(/sam@example.com/)).toBeVisible();
+      },
+    );
+
+    // Keep the next OAuth flows within the per-client sign-in limit.
+    const returning = await browser.newPage({
+      baseURL,
+      extraHTTPHeaders: { "x-forwarded-for": "192.0.2.21" },
+    });
+    await t.test("expired bans and explicit unbans allow a fresh sign-in", async () => {
+      query(`UPDATE "user" SET ban_expires = (now() AT TIME ZONE 'UTC') - interval '1 minute'
+        WHERE id = '${sam}'`);
+      await admin.goto("/admin?status=banned");
+      await expect(admin.getByText(labels.empty)).toBeVisible();
+      await signInDirectly(returning, "sam");
+      await expect(returning).toHaveURL("/account");
+      equal(query(`SELECT NOT banned AND ban_reason IS NULL ${samRow}`), "t");
+      await admin.goto(details);
+      await ban("permanent");
+      await expect(button(labels.unban)).toBeVisible();
+      equal(query(`SELECT banned AND ban_expires IS NULL ${samRow}`), "t");
+      await admin.getByLabel(labels.confirmUnban).check();
+      await button(labels.unban).click();
+      await expect(button(labels.ban)).toBeVisible();
+      equal(query(`SELECT NOT banned AND ban_reason IS NULL ${samRow}`), "t");
+      await returning.goto("/account");
+      await expect(returning).toHaveURL("/");
+      await signInDirectly(returning, "sam");
+      await expect(returning).toHaveURL("/account");
+    });
+
+    for (const edit of [false, true]) {
+      const id = edit ? "test-3" : "test-2";
+      const expected = edit ? "Edited moderation reason" : reason;
+      const draft = edit ? "an edited" : "an untouched";
+      await t.test(`revoking sessions preserves ${draft} ban draft after a failure`, async () => {
+        query(`INSERT INTO session (id, token, user_id, expires_at, updated_at)
+          VALUES ('${id}', 'synthetic-${id}', '${id}', now() + interval '1 day', now())`);
+        await admin.goto(`/admin/${id}`);
+        await submitBanWithDeletionDenied();
+        if (edit) await admin.getByLabel(labels.reason).fill(expected);
+        await admin.getByLabel(labels.confirmAll).check();
+        await button(labels.revokeAll).click();
+        await expect(admin.getByText(labels.noSessions)).toBeVisible();
+        await expect(admin.getByLabel(labels.confirmBan)).not.toBeChecked();
+        await expect(admin.getByLabel(labels.reason)).toHaveValue(expected);
+        await expect(admin.getByLabel(labels.duration)).toHaveValue("30");
+
+        await admin.getByLabel(labels.confirmBan).check();
+        await button(labels.ban).click();
+        await expect(button(labels.unban)).toBeVisible();
+        equal(query(`SELECT ban_reason FROM "user" WHERE id = '${id}'`), expected);
+        equal(
+          query(`SELECT ban_expires - updated_at BETWEEN interval '29 days 23 hours 59 minutes'
+          AND interval '30 days' FROM "user" WHERE id = '${id}'`),
+          "t",
+        );
+      });
+    }
+
+    const owner = await connect({ ssl: false, url: migration });
+    server.defer(() => owner.end());
+    for (const expired of [false, true]) {
+      const name = expired
+        ? "clearing an expired ban cannot remove a newer ban"
+        : "a concurrent ban wins even after the initial sign-in check";
+      await t.test(name, async () => {
+        if (expired)
+          query(`UPDATE "user" SET ban_expires = (now() AT TIME ZONE 'UTC') - interval '1 minute'
+          WHERE id = '${sam}'`);
+        const client = await browser.newPage({
+          baseURL,
+          extraHTTPHeaders: { "x-forwarded-for": "192.0.2.22" },
+        });
+        const { pending } = await owner.transaction(async (tx) => {
+          const result = await tx.query(
+            'UPDATE "user" SET banned = true, ban_expires = NULL WHERE id = $1 RETURNING pg_backend_pid()',
+            [sam],
+          );
+          const holder = result.rows[0]?.[0];
+          ok(typeof holder === "number");
+          await tx.query("DELETE FROM session WHERE user_id = $1", [sam]);
+          const pending = signInDirectly(client, "sam");
+          const blocked = `SELECT EXISTS (
+            SELECT FROM pg_stat_activity WHERE usename = 'starter_app'
+              AND query ILIKE '${expired ? "%update%user%" : "%for share%"}'
+              AND ${holder} = ANY(pg_blocking_pids(pid))
+          )`;
+          await expect.poll(() => query(blocked)).toBe("t");
+
+          return { pending };
+        });
+        await pending;
+        await expect(client.getByText(messages.Home.banned)).toBeVisible();
+        equal(query(`SELECT banned AND ban_expires IS NULL ${samRow}`), "t");
+        equal(query(`SELECT count(*) ${sessions}`), "0");
+        await client.close();
+      });
+    }
+
+    // Leave a real form open while the operator changes the administrator list.
+    await admin.goto(details);
+    await admin.getByLabel(labels.confirmUnban).check();
+  }
+
+  // WebKit can reuse a dead connection after a restart. Confirm the same login with a
+  // read-only request from the open page before submitting the form exactly once.
+  const submitAfterRestart = async (): Promise<void> => {
+    await expect
+      .poll(() =>
+        admin.evaluate(async () => {
+          const response = await fetch("/api/auth/get-session").catch(() => null);
+          return response?.ok ? (await response.json())?.user.id : null;
+        }),
+      )
+      .toBe(alex);
+    await button(labels.unban).click();
+  };
+
+  await t.test("an open form cannot moderate a newly protected administrator", async () => {
+    await using server = new AsyncDisposableStack();
+    await start(server, "closed", { adminIds: [alex, sam] });
+    await submitAfterRestart();
+    await expect(status(labels.denied)).toBeVisible();
+    equal(query(`SELECT banned ${samRow}`), "t");
+    await admin.getByLabel(labels.confirmUnban).check();
+  });
+
+  await t.test(
+    "removing the admin ID invalidates an open form and leaves the account signed in",
+    async () => {
+      await using server = new AsyncDisposableStack();
+      await start(server, "closed");
+      await submitAfterRestart();
+      await expect(admin.getByRole("heading", { name: missing })).toBeVisible();
+      equal(query(`SELECT banned ${samRow}`), "t");
+      await admin.goto("/admin");
+      await expect(admin.getByRole("heading", { name: missing })).toBeVisible();
+      await admin.goto("/account");
+      await expect(admin.locator("code")).toHaveText(alex);
+      await expect(directory).toHaveCount(0);
+    },
+  );
+
+  await t.test("the directory, moderation and sign-in share the same expiry boundary", async () => {
+    await using server = new AsyncDisposableStack();
+    await start(server, "closed", { adminIds: [alex], clockLagMs: 10_000 });
+    const client = await browser.newPage({ baseURL });
+    await admin.goto(details);
+    await admin.getByLabel(labels.confirmUnban).check();
+    await button(labels.unban).click();
+    await expect(button(labels.ban)).toBeVisible();
+    await ban();
+    await expect(button(labels.unban)).toBeVisible();
+
+    // The fixture freezes Date. Subtract the one-day duration to reach exactly that instant.
+    query(`UPDATE "user" SET ban_expires = ban_expires - interval '1 day' WHERE id = '${sam}'`);
+    equal(query(`SELECT ban_expires < (now() AT TIME ZONE 'UTC') ${samRow}`), "t");
+    await admin.goto("/admin?status=banned");
+    await expect(admin.getByText(/sam@example.com/)).toBeVisible();
+    await admin.goto(details);
+    await expect(button(labels.unban)).toBeVisible();
+    await signInDirectly(client, "sam");
+    await expect(client.getByText(messages.Home.banned)).toBeVisible();
+
+    query(
+      `UPDATE "user" SET ban_expires = ban_expires - interval '1 millisecond' WHERE id = '${sam}'`,
+    );
+    await admin.goto("/admin?status=active&search=Sam");
+    await expect(admin.getByText(/sam@example.com/)).toBeVisible();
+    await admin.goto(details);
+    await expect(button(labels.ban)).toBeVisible();
+    await signInDirectly(client, "sam");
+    await expect(client).toHaveURL("/account");
+  });
+});

@@ -11,12 +11,26 @@ import {
 } from "better-auth/api";
 import { deleteSessionCookie } from "better-auth/cookies";
 import { betterAuth } from "better-auth/minimal";
+import { admin } from "better-auth/plugins/admin";
+import { userAc } from "better-auth/plugins/admin/access";
+import { eq } from "drizzle-orm";
 import { getDb } from "../db/client.ts";
 import { findInvitationId, redeemInvitation } from "../db/invitations.ts";
 import * as schema from "../db/schema/auth.ts";
 import { validateRuntimeEnv } from "../env.ts";
 
 const env = validateRuntimeEnv(process.env);
+const adminPlugin = admin({
+  adminRoles: [],
+  adminUserIds: env.ADMIN_USER_IDS,
+  bannedUserMessage: "",
+  roles: { user: userAc },
+});
+
+export function isAdmin(userId: string): boolean {
+  return env.ADMIN_USER_IDS.includes(userId);
+}
+
 const githubCallback = new AsyncLocalStorage<{
   headers: Headers;
   redeem?: () => Promise<boolean>;
@@ -57,24 +71,48 @@ const authDatabase: typeof database = (options) => {
     });
   };
 
+  const update = adapter.update;
+  adapter.update = (input) => {
+    // The plugin clears an expired ban during sign-in. Never clear a newer ban.
+    if (input.model !== "user" || input.update.banned !== false || !githubCallback.getStore())
+      return update(input);
+
+    return update({
+      ...input,
+      where: [...input.where, { field: "banExpires", operator: "lt", value: new Date() }],
+    });
+  };
+
   const create = adapter.create;
   adapter.create = async (input) => {
     const headers = githubCallback.getStore()?.headers;
     if (input.model !== "session" || !headers) return create(input);
     try {
+      const userId: unknown = input.data.userId;
+      if (typeof userId !== "string") throw new Error("Missing session user");
       const current = await getStoredSession(headers);
-      if (!current) return await create(input);
 
-      return await transaction(async (tx) => {
-        const removed = await tx.consumeOne({
-          model: "session",
-          where: [{ field: "id", value: current.id }],
-        });
-        if (!removed) throw new Error("Session changed during sign-in");
+      return await getDb().transaction(async (tx) => {
+        // Serialize session issuance with a ban, which updates this row before revoking sessions.
+        const [owner] = await tx
+          .select({ banned: schema.user.banned })
+          .from(schema.user)
+          .where(eq(schema.user.id, userId))
+          .for("share");
+        if (owner?.banned) throw new APIError("FORBIDDEN", { code: "BANNED_USER" });
+        const authTx = drizzleAdapter(tx, adapterConfig)(options);
+        if (current) {
+          const removed = await authTx.consumeOne({
+            model: "session",
+            where: [{ field: "id", value: current.id }],
+          });
+          if (!removed) throw new Error("Session changed during sign-in");
+        }
 
-        return tx.create(input);
+        return authTx.create(input);
       });
-    } catch {
+    } catch (error) {
+      if (isAPIError(error) && error.body?.code === "BANNED_USER") throw error;
       process.stderr.write("Could not create the sign-in session.\n");
       throw new APIError("SERVICE_UNAVAILABLE", { code: "SESSION_CREATION_FAILED" });
     }
@@ -159,6 +197,9 @@ export const auth = betterAuth({
   },
   logger: { disabled: true },
   onAPIError: { errorURL: env.BETTER_AUTH_URL },
+  // Keep the schema and sign-in hooks. Configured IDs would have every plugin permission.
+  // Only the application's server-side operations are available.
+  plugins: [{ ...adminPlugin, endpoints: {} }],
   rateLimit: { enabled: true },
   secret: env.BETTER_AUTH_SECRET,
   session: {

@@ -15,14 +15,14 @@ provider integration. Keep provider-specific behavior out of application permiss
 ## Version 1
 
 The current build supports GitHub sign-in, sign-out, a read-only
-[account page](../src/app/account/page.tsx) and [registration controls](#registration).
-Administration and account editing are planned.
+[account page](../src/app/account/page.tsx), [registration controls](#registration) and
+[administration](#administrators). Account editing is planned.
 
 The [auth routes](../src/app/api/auth/[...all]/route.ts) accept only social sign-in, the GitHub
 callback, session checks, renewal and sign-out. The [forms](../src/features/auth/auth-form.tsx) use
 the Better Auth browser client and require JavaScript. On each request,
 [`getSession()`](../src/features/auth/session.ts) checks the database session before returning the
-user ID, name, email and session creation time used by the pages.
+user ID, name, email, session creation time and administrator status to Server Components.
 
 Use [GitHub OAuth](https://better-auth.com/docs/authentication/github) as the only sign-in method.
 This lets the starter ship without setting up email delivery. Each deployment needs GitHub OAuth
@@ -62,7 +62,7 @@ These durations are starter policy. Keep them explicit across dependency updates
 
 [Server Components cannot set cookies](https://better-auth.com/docs/integrations/next). Use
 [`deferSessionRefresh`](https://better-auth.com/docs/concepts/session-management#defer-session-refresh)
-to keep database writes out of rendering. On the home and account pages,
+to keep database writes out of rendering. On the home, account and administration pages,
 [`SessionStatus`](../src/features/auth/session-status.tsx) uses Better Auth's `useSession()` to
 check the session in the browser. This adds a GET on initial load, including for signed-out
 visitors. Better Auth sends a POST only when renewal is due. An
@@ -152,23 +152,56 @@ administrator privileges. There is no separate setup wizard.
 
 ### Administrators
 
-Enable the [Better Auth Admin plugin](https://better-auth.com/docs/plugins/admin) in version 1 and
-include its schema changes in the Drizzle migrations. Leave dashboard design to each application. A
-deployment can have zero, one or several administrators.
+Only the operator assigns administrators. The default list is empty.
 
 1. Register normally through GitHub.
-2. Copy your internal Better Auth user ID from account settings. GitHub usernames, provider IDs and
-   email addresses are separate identifiers.
+2. Copy the internal **User ID** from **My account**. GitHub usernames, provider IDs and email
+   addresses are separate identifiers.
 3. Set the server-only `ADMIN_USER_IDS` to a comma-separated list of internal IDs and restart the
-   application. Parse the list with Zod in `src/env.ts` and pass it to `adminUserIds`. An
-   unconfigured list grants no administrator access through this setting.
+   application. Open **My account** and follow **Administration** to `/admin`.
+4. To remove access, remove the ID and restart. The next request checks the new list, even from an
+   existing session or a form opened before the restart. A stored `admin` role grants no access.
 
-Keep administrator assignment under operator control. Better Auth also recognizes the stored `admin`
-role. Verify that removing an ID and restarting revokes access even for an existing session. Check
-the plugin's [HTTP routes](https://better-auth.com/docs/reference/options#disabledpaths) directly so
-they cannot bypass registration, passwordless sign-in or account restrictions. Disable unused admin
-endpoints, including account creation, role changes, password assignment, impersonation and account
-removal. Keep account settings limited to the signed-in user's data.
+The [directory](../src/app/admin/page.tsx) lists 20 users per page. Search by name or email and
+filter by active or banned status. The [user page](../src/app/admin/[userId]/page.tsx) shows
+registration details and active sessions. Confirm each action. Administrators cannot moderate
+themselves or each other. Revoke one session or all sessions to require a fresh sign-in. A ban also
+blocks sign-in for 1, 7 or 30 days, or until explicitly lifted. Keep reasons short and free of
+sensitive information. Only administrators see them. Unbanning never restores old sessions.
+
+If a ban fails to save, the form keeps the reason and duration while you stay on the user page, even
+if you revoke sessions. Check the details and confirm again before retrying. An unban applies only
+to the revision shown when the form was opened. PostgreSQL
+[checks that revision during the update](https://www.postgresql.org/docs/current/transaction-iso.html#XACT-READ-COMMITTED).
+If another administrator has replaced the ban, review the new details before acting.
+
+Temporary bans follow Better Auth's application clock. At the exact expiry instant the ban is still
+active. The directory, moderation commands and GitHub sign-in treat it as expired once the
+application clock passes that instant. Keep the host clock synchronized.
+
+Configure the [server permissions](../src/lib/permissions.ts) and rebuild to change the operations
+available to all administrators. Disabling `listUsers` hides the directory and its link. Disabling
+`getUser` blocks the detail page and all moderation. Disabling `listSessions` also prevents
+single-session revocation. The remaining controls are independent. Account creation, profile
+editing, role changes, impersonation, deletion and password assignment have no admin operations.
+
+The [Better Auth Admin plugin](https://better-auth.com/docs/plugins/admin) supplies the schema,
+default role and sign-in hooks. Better Auth gives
+[listed IDs](https://better-auth.com/docs/plugins/admin#admin-userids) every plugin permission. The
+[auth configuration](../src/lib/auth.ts) registers no plugin endpoints and the HTTP allowlist stays
+closed to admin requests. The [server reads](../src/features/admin/users.ts) and
+[Server Action](../src/features/admin/actions.ts) verify the database session and permissions on
+each request. The [queries](../src/db/admin.ts) select session IDs and timestamps only. A single
+revocation matches both the public session ID and the selected user.
+
+Better Auth 1.7.32 writes a ban and removes sessions separately. The starter does both in one
+[transaction](https://www.postgresql.org/docs/current/tutorial-transactions.html). During GitHub
+sign-in, session creation
+[locks the user row](https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-ROWS) and
+checks the ban again before replacing any session. Clearing an expired ban during sign-in also
+checks the expiry at update time. These checks protect a new ban from an in-flight callback. The
+database rejects revoked sessions on the next check. An already rendered page can remain visible
+until a session check or navigation.
 
 ### Invitation codes
 

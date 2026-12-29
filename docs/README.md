@@ -12,5 +12,6 @@
 
 See [database access](03-database.md), [authentication](04-authentication.md) and
 [configuration](06-configuration.md). Follow the
-[implementation order](05-delivery.md#implementation-order) for the remaining registration and
-administration work.
+[administrator setup](04-authentication.md#administrators) to enable the user directory and
+moderation tools. See the [implementation order](05-delivery.md#implementation-order) for planned
+work.

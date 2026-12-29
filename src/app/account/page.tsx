@@ -1,10 +1,12 @@
 import type { ReactElement } from "react";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { AuthForm } from "@/features/auth/auth-form";
 import { getSession } from "@/features/auth/session";
 import { SessionStatus } from "@/features/auth/session-status";
+import { permissions } from "@/lib/permissions";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Account");
@@ -20,6 +22,11 @@ export default async function AccountPage(): Promise<ReactElement> {
   return (
     <main>
       <h1>{t("Account.title")}</h1>
+      {session.isAdmin && permissions.listUsers && (
+        <Link href="/admin" prefetch={false}>
+          {t("Admin.title")}
+        </Link>
+      )}
       <h2>{t("Account.profile")}</h2>
       <dl style={{ overflowWrap: "anywhere" }}>
         <dt>{t("Account.name")}</dt>

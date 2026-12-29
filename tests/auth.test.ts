@@ -12,7 +12,7 @@ import {
   webkit,
 } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
-import { buildApplication } from "./browser-setup.ts";
+import { buildApplication, signInDirectly } from "./browser-setup.ts";
 import { browserURL } from "./env.ts";
 import { startPostgres } from "./postgres.ts";
 
@@ -24,17 +24,6 @@ const sessionURL = `${origin}/api/auth/get-session`;
 const ageSession = `UPDATE session SET created_at = created_at - interval '2 days',
   updated_at = updated_at - interval '2 days', expires_at = expires_at - interval '2 days'
   WHERE expires_at > CURRENT_TIMESTAMP AT TIME ZONE 'UTC'`;
-
-async function signInDirectly(page: Page, code: "alex" | "sam"): Promise<void> {
-  const response = await page.request.post(signIn, {
-    data: { callbackURL: "/account", provider: "github", requestSignUp: true },
-    headers: { origin },
-  });
-  equal(response.status(), 200);
-  const state = new URL((await response.json()).url).searchParams.get("state");
-  ok(state);
-  await page.goto(`${callback}?${new URLSearchParams({ code, state })}`);
-}
 
 async function checkSessionTabs(browser: Browser, ip: string, homeURL = "/"): Promise<void> {
   await using context = await browser.newContext({

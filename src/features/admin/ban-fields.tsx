@@ -1,0 +1,42 @@
+import { type FC, type ReactNode, useState } from "react";
+
+type BanFieldsProps = Readonly<{
+  reasonLabel: string;
+  durationLabel: string;
+  children: ReactNode;
+}>;
+
+export const BanFields: FC<BanFieldsProps> = ({ reasonLabel, durationLabel, children }) => {
+  const [reason, setReason] = useState("");
+  const [duration, setDuration] = useState("1");
+
+  return (
+    <>
+      <p>
+        <label htmlFor="reason">{reasonLabel}</label>{" "}
+        <input
+          autoComplete="off"
+          id="reason"
+          maxLength={500}
+          name="reason"
+          onChange={(event) => setReason(event.currentTarget.value)}
+          pattern=".*\S.*"
+          required
+          type="text"
+          value={reason}
+        />
+      </p>
+      <p>
+        <label htmlFor="duration">{durationLabel}</label>{" "}
+        <select
+          id="duration"
+          name="duration"
+          onChange={(event) => setDuration(event.currentTarget.value)}
+          value={duration}
+        >
+          {children}
+        </select>
+      </p>
+    </>
+  );
+};

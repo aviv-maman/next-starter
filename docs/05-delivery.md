@@ -65,7 +65,16 @@ The same command runs [invitation tests](../tests/invitations.test.ts) separatel
 check issuance and revocation with the operator role, registration mode changes during GitHub
 authorization, expiry, cancellation, concurrent claims, rollback and retry after a session failure.
 The expiry test holds an invitation row until the database deadline passes while the isolated
-application clock lags behind. Both suites use synthetic identities.
+application clock lags behind.
+
+The [administration suite](../tests/admin.test.ts) runs on the same port with its own disposable
+database and synthetic users. Chromium checks operator assignment, stale forms after a restart,
+closed plugin routes, pagination, clearing filters, session privacy, revocation, bans and recovery.
+Two tabs verify that a stale unban leaves a newer ban in place. A frozen application clock checks
+the exact expiry instant and the following millisecond. Two checks hold the user row while GitHub
+sign-in tries to issue a session or clear an expired ban. Denying session deletion during a ban
+intentionally produces a fixed diagnostic. The suite checks the saved reason and expiry after
+revoking sessions between a failed ban and its retry, with both edited and untouched drafts.
 
 The
 [Ubuntu 24.04 runner](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md#postgresql)

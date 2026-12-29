@@ -26,8 +26,8 @@ const config: NextConfig = {
       },
     ];
   },
-  // OAuth callback URLs contain the authorization code and state. Omit them from next dev logs.
-  logging: { incomingRequests: { ignore: [/^\/api\/auth\/callback\//] } },
+  // Omit OAuth codes, state and directory searches from next dev logs.
+  logging: { incomingRequests: { ignore: [/^\/api\/auth\/callback\//, /^\/admin(?:[/?]|$)/] } },
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   // Bundling drops the registration of Drizzle's Node PostgreSQL transport.

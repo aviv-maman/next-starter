@@ -19,6 +19,7 @@ CREATE TABLE "session" (
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	"expires_at" timestamp NOT NULL,
 	"id" text PRIMARY KEY,
+	"impersonated_by" text,
 	"ip_address" text,
 	"token" text NOT NULL UNIQUE,
 	"updated_at" timestamp NOT NULL,
@@ -27,12 +28,17 @@ CREATE TABLE "session" (
 );
 --> statement-breakpoint
 CREATE TABLE "user" (
+	"ban_expires" timestamp,
+	"banned" boolean DEFAULT false,
+	"ban_reason" text,
+	"ban_revision" integer DEFAULT 0 NOT NULL,
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	"email" text NOT NULL UNIQUE,
 	"email_verified" boolean DEFAULT false NOT NULL,
 	"id" text PRIMARY KEY,
 	"image" text,
 	"name" text NOT NULL,
+	"role" text,
 	"updated_at" timestamp DEFAULT now() NOT NULL
 );
 --> statement-breakpoint

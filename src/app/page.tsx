@@ -14,6 +14,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">): Promis
   const invitations = process.env.REGISTRATION_MODE === "invitation";
   let message = "";
   if (error === "access_denied") message = t("Home.cancelled");
+  else if (error === "BANNED_USER") message = t("Home.banned");
   else if (error === "signup_disabled") message = t("Home.registrationDisabled");
   else if (invitations && error === "INVITATION_REQUIRED") message = t("Home.invitationRequired");
   else if (error !== undefined) message = t("Home.failed");
