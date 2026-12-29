@@ -1,3 +1,14 @@
+CREATE TYPE "audit_action" AS ENUM('ban', 'unban', 'revokeSession', 'revokeAll');--> statement-breakpoint
+CREATE TABLE "audit_event" (
+	"action" "audit_action" NOT NULL,
+	"actor_id" text NOT NULL,
+	"affected_sessions" integer NOT NULL,
+	"created_at" timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "audit_event_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"target_id" text NOT NULL,
+	CONSTRAINT "audit_event_affected_sessions_check" CHECK ("affected_sessions" >= 0)
+);
+--> statement-breakpoint
 CREATE TABLE "account" (
 	"access_token" text,
 	"access_token_expires_at" timestamp,

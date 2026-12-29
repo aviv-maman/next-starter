@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq, gt, gte, ilike, not, or, type SQL, sql } from "drizzle-orm";
-import { getDb } from "./client.ts";
+import { type DatabaseTransaction, getDb } from "./client.ts";
+import { auditEvent } from "./schema/audit.ts";
 import { session, user } from "./schema/auth.ts";
 
 const pageSize = 20;
@@ -9,6 +10,7 @@ type UserSummary = Pick<typeof user.$inferSelect, "email" | "id" | "name"> & { b
 export type UserProfile = UserSummary &
   Pick<typeof user.$inferSelect, "createdAt" | "banExpires" | "banReason" | "banRevision">;
 export type Directory = { users: UserSummary[]; hasNext: boolean };
+export type ModerationIds = Readonly<{ actorId: string; targetId: string }>;
 type UserFilter = Readonly<{ page: number; search: string; status: "all" | "active" | "banned" }>;
 
 // Better Auth 1.7 clears a ban only when banExpires is strictly before application time.
@@ -52,7 +54,24 @@ export async function findUser(id: string): Promise<UserProfile | undefined> {
   return profile;
 }
 
-export async function banUser(id: string, reason: string, expires: Date | null): Promise<boolean> {
+async function recordChange(
+  tx: DatabaseTransaction,
+  { actorId, targetId }: ModerationIds,
+  action: typeof auditEvent.$inferInsert.action,
+  affectedSessions: number | null,
+): Promise<void> {
+  if (affectedSessions === null) throw new Error("Missing session deletion count");
+  const result = await tx
+    .insert(auditEvent, "action", "actorId", "targetId", "affectedSessions")
+    .values({ action, actorId, affectedSessions, targetId });
+  if (result.rowCount !== 1) throw new Error("Audit event was not recorded");
+}
+
+export async function banUser(
+  ids: ModerationIds,
+  reason: string,
+  expires: Date | null,
+): Promise<boolean> {
   // Better Auth 1.7's ban endpoint performs these writes separately.
   return getDb().transaction(async (tx) => {
     const [updated] = await tx
@@ -63,36 +82,45 @@ export async function banUser(id: string, reason: string, expires: Date | null):
         banReason: reason,
         banRevision: sql`${user.banRevision} + 1`,
       })
-      .where(and(eq(user.id, id), not(activeBan())))
+      .where(and(eq(user.id, ids.targetId), not(activeBan())))
       .returning({ id: user.id });
     if (!updated) return false;
-    await tx.delete(session).where(eq(session.userId, id));
+    const removed = await tx.delete(session).where(eq(session.userId, ids.targetId));
+    await recordChange(tx, ids, "ban", removed.rowCount);
 
     return true;
   });
 }
 
-export async function unbanUser(id: string, revision: number): Promise<boolean> {
-  const [updated] = await getDb()
-    .update(user)
-    .set({ banExpires: null, banned: false, banReason: null })
-    .where(and(eq(user.id, id), eq(user.banRevision, revision), activeBan()))
-    .returning({ id: user.id });
+export async function unbanUser(ids: ModerationIds, revision: number): Promise<boolean> {
+  return getDb().transaction(async (tx) => {
+    const [updated] = await tx
+      .update(user)
+      .set({ banExpires: null, banned: false, banReason: null })
+      .where(and(eq(user.id, ids.targetId), eq(user.banRevision, revision), activeBan()))
+      .returning({ id: user.id });
+    if (!updated) return false;
+    await recordChange(tx, ids, "unban", 0);
 
-  return Boolean(updated);
+    return true;
+  });
 }
 
-export async function revokeSessions(id: string, sessionId?: string): Promise<boolean> {
-  const removed = await getDb()
-    .delete(session)
-    .where(
-      and(
-        eq(session.userId, id),
-        gt(session.expiresAt, new Date()),
-        sessionId === undefined ? undefined : eq(session.id, sessionId),
-      ),
-    )
-    .returning({ id: session.id });
+export async function revokeSessions(ids: ModerationIds, sessionId?: string): Promise<boolean> {
+  return getDb().transaction(async (tx) => {
+    const removed = await tx
+      .delete(session)
+      .where(
+        and(
+          eq(session.userId, ids.targetId),
+          gt(session.expiresAt, new Date()),
+          sessionId === undefined ? undefined : eq(session.id, sessionId),
+        ),
+      );
+    if (removed.rowCount === 0) return false;
+    const action = sessionId === undefined ? "revokeAll" : "revokeSession";
+    await recordChange(tx, ids, action, removed.rowCount);
 
-  return removed.length > 0;
+    return true;
+  });
 }

@@ -40,6 +40,28 @@ tokens, IP addresses and user agents. It compares the UTC timestamps to the data
 independently of the scheduler's time zone. Measure the job on real data before adding an expiry
 index.
 
+## Administration audit log
+
+Each successful [moderation action](04-authentication.md#administrators) appends one
+[audit event](../src/db/schema/audit.ts) in the same transaction. PostgreSQL assigns the event ID
+and timestamp. The application supplies the action, the verified administrator's user ID, the target
+user ID and the number of session rows deleted. A ban includes any expired rows it removes. An unban
+records zero. The log excludes session IDs, tokens, IP addresses, names, email addresses, user
+agents and ban reasons. User IDs remain in the log independently of the user records.
+
+Start with **90 days** of history for investigating moderation decisions. Choose a window that fits
+the deployment's
+[retention requirements](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html#disposal-of-logs),
+including backups and exports. Schedule [cleanup-audit.sql](../scripts/cleanup-audit.sql) daily with
+the [maintenance role](06-configuration.md#audit-access). For a 90-day window, run
+
+```sh
+psql -X -v ON_ERROR_STOP=1 -v retention_days=90 -f scripts/cleanup-audit.sql
+```
+
+The job deletes events older than the specified number of 24-hour periods. Zero and negative values
+delete nothing. Monitor the exit status and deleted row count. Events remain until a job runs.
+
 ## Migration ownership
 
 Use the [Relations v2 adapter](https://better-auth.com/docs/adapters/drizzle#drizzle-relations-v2)
@@ -47,8 +69,8 @@ with [joins](https://better-auth.com/docs/adapters/drizzle#joins) enabled. Bette
 session and its user in one SQL statement.
 
 Keep [Better Auth's four core tables](../src/db/schema/auth.ts) separate from application tables.
-Drizzle Kit manages the application's [invitation table](../src/db/schema/invitations.ts) separately
-from the Better Auth CLI output.
+Drizzle Kit manages [invitations](../src/db/schema/invitations.ts) and
+[audit events](../src/db/schema/audit.ts) separately from the Better Auth CLI output.
 
 Expired invitations cannot be redeemed. To remove leftover hashes, schedule
 `DELETE FROM invitation WHERE expires_at <= CURRENT_TIMESTAMP` alongside session cleanup.

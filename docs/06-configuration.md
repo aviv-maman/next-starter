@@ -115,6 +115,23 @@ For the current schema, the [disposable database](../tests/postgres.ts) uses the
 GRANT SELECT, INSERT, UPDATE ON "user", account TO starter_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON session, verification TO starter_app;
 GRANT SELECT, DELETE ON invitation TO starter_app;
+GRANT INSERT (action, actor_id, target_id, affected_sessions) ON audit_event TO starter_app;
+```
+
+### Audit access
+
+Keep [audit history](03-database.md#administration-audit-log) private. The application can append
+events. It cannot supply the timestamp or event ID, read the log, change past entries or delete
+them. An application administrator has no log viewer. Restrict access to trusted operators and
+review it periodically. Anyone with the runtime credentials could still insert false events.
+
+Use separate database roles for inspection and scheduled cleanup. Keep both credentials out of the
+application. For existing roles with database access and schema usage, grant only the operations
+they need.
+
+```sql
+GRANT SELECT ON audit_event TO starter_auditor;
+GRANT DELETE, SELECT (created_at) ON audit_event TO starter_retention;
 ```
 
 ### Invitation operator

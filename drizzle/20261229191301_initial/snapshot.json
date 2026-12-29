@@ -2,11 +2,48 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "e283102f-4824-4698-9c3f-d7a12d11d961",
+  "id": "fbab0515-d9e2-4861-9f27-875f8b6503a6",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
   "footprints": [
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "audit_action"
+      ],
+      "writes": [
+        "s|enum|public.audit_action",
+        "n|enum|public.audit_action",
+        "e|enum|public.audit_action",
+        "n|type|public.audit_action"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "audit_event"
+      ],
+      "writes": [
+        "s|tbl|public.audit_event",
+        "n|tbl|public.audit_event",
+        "e|tbl|public.audit_event",
+        "n|rel|public.audit_event",
+        "n|type|public.audit_event",
+        "n|rel|public.audit_event_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.audit_action"
+      ]
+    },
     {
       "statementType": "create_table",
       "statementTarget": [
@@ -216,6 +253,12 @@
   "ddl": [
     {
       "schema": "public",
+      "name": "audit_event",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
       "name": "account",
       "isRlsEnabled": false,
       "entityType": "tables"
@@ -243,6 +286,104 @@
       "name": "invitation",
       "isRlsEnabled": false,
       "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "audit_action",
+      "values": [
+        "ban",
+        "unban",
+        "revokeSession",
+        "revokeAll"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "table": "audit_event",
+      "name": "action",
+      "type": "audit_action",
+      "typeSchema": "public",
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "audit_event",
+      "name": "actor_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "audit_event",
+      "name": "affected_sessions",
+      "type": "integer",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "audit_event",
+      "name": "created_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "clock_timestamp()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "audit_event",
+      "name": "id",
+      "type": "bigint",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": {
+        "type": "always",
+        "name": "audit_event_id_seq",
+        "increment": "1",
+        "startWith": "1",
+        "minValue": "1",
+        "maxValue": "9223372036854775807",
+        "cache": 1,
+        "cycle": false
+      },
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "audit_event",
+      "name": "target_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
     },
     {
       "schema": "public",
@@ -899,6 +1040,16 @@
     },
     {
       "schema": "public",
+      "table": "audit_event",
+      "name": "audit_event_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
       "table": "account",
       "name": "account_pkey",
       "columns": [
@@ -991,6 +1142,13 @@
       ],
       "nullsNotDistinct": false,
       "entityType": "uniques"
+    },
+    {
+      "schema": "public",
+      "table": "audit_event",
+      "name": "audit_event_affected_sessions_check",
+      "value": "\"affected_sessions\" >= 0",
+      "entityType": "checks"
     }
   ]
 }

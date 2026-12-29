@@ -2,7 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
-import { banUser, revokeSessions, unbanUser } from "@/db/admin";
+import { banUser, type ModerationIds, revokeSessions, unbanUser } from "@/db/admin";
 import { canModerate } from "@/lib/permissions";
 import { requireAdmin, userId } from "./users";
 
@@ -24,27 +24,27 @@ const command = z.discriminatedUnion("operation", [
   z.object({ operation: z.literal("revokeAll") }),
 ]);
 
-async function applyChange(id: string, change: z.infer<typeof command>): Promise<boolean> {
+async function applyChange(ids: ModerationIds, change: z.infer<typeof command>): Promise<boolean> {
   switch (change.operation) {
     case "ban":
       return banUser(
-        id,
+        ids,
         change.reason,
         change.duration === "permanent"
           ? null
           : new Date(Date.now() + Number(change.duration) * 86_400_000),
       );
     case "unban":
-      return unbanUser(id, change.banRevision);
+      return unbanUser(ids, change.banRevision);
     case "revokeSession":
-      return revokeSessions(id, change.sessionId);
+      return revokeSessions(ids, change.sessionId);
     case "revokeAll":
-      return revokeSessions(id);
+      return revokeSessions(ids);
   }
 }
 
 export async function moderate(_previous: string, form: FormData): Promise<string> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const t = await getTranslations("Admin");
   const { isAdmin } = await import("@/lib/auth");
   if (!(form instanceof FormData) || form.get("confirmed") !== "yes") return t("invalid");
@@ -55,7 +55,7 @@ export async function moderate(_previous: string, form: FormData): Promise<strin
 
   let changed: boolean;
   try {
-    changed = await applyChange(target.data, change.data);
+    changed = await applyChange({ actorId: admin.user.id, targetId: target.data }, change.data);
   } catch {
     process.stderr.write("Could not confirm the administration change.\n");
 
