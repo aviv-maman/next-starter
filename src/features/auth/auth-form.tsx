@@ -26,7 +26,8 @@ export const AuthForm: FC<AuthFormProps> = ({
   const input = useRef<HTMLInputElement>(null);
   // A failed request must leave the pasted code available for a retry.
   const [code, setCode] = useState("");
-  const [message, action, pending] = useActionState(async (): Promise<string> => {
+
+  async function submitAuth(): Promise<string> {
     try {
       const { error } =
         operation === "sign-in"
@@ -42,7 +43,9 @@ export const AuthForm: FC<AuthFormProps> = ({
     } catch {
       return failure;
     }
-  }, initialMessage);
+  }
+
+  const [message, action, pending] = useActionState(submitAuth, initialMessage);
 
   useEffect(() => {
     if (invitation?.invalid) input.current?.focus();

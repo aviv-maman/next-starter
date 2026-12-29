@@ -3,6 +3,12 @@
 Use the Next.js App Router with React, strict TypeScript and unstyled HTML. Use next-intl for
 translations and Zod for runtime validation. Keep private modules behind `server-only`.
 
+The starter uses Turbopack with the experimental
+[Rust React Compiler](https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopackRustReactCompiler).
+Next.js advises against production use of this option and rejects it with webpack. To opt out or
+switch to webpack, remove both `reactCompiler` and `experimental.turbopackRustReactCompiler` from
+[next.config.ts](../next.config.ts) and rebuild.
+
 Use [Node.js](../.node-version) for the application and tests. Use [Bun](../package.json) to install
 dependencies and run package scripts. Commit [bun.lock](../bun.lock) and use frozen installs in CI.
 Keep stable caret ranges and [pair Drizzle versions](03-database.md#compatibility). The

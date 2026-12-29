@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { getTranslations } from "next-intl/server";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -10,6 +11,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function NotFoundPage(): Promise<ReactElement> {
+  // Next.js needs the request's CSP nonce when it renders the 404 scripts.
+  await connection();
   const t = await getTranslations("NotFound");
 
   return (

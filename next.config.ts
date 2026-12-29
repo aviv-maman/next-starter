@@ -2,26 +2,37 @@ import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_SERVER } from "next/constants.js";
 import createNextIntlPlugin from "next-intl/plugin";
 import { validateRuntimeEnv } from "./src/env.ts";
+import { baseContentSecurityPolicy } from "./src/lib/content-security-policy.ts";
 
 const withNextIntl = createNextIntlPlugin({
   experimental: { createMessagesDeclaration: ["./messages/en.json", "./messages/en-shared.json"] },
 });
 
 const config: NextConfig = {
-  experimental: { agentFeedback: false, agentUpgrade: "security", strictRouteTypes: true },
+  experimental: {
+    agentFeedback: false,
+    agentUpgrade: "security",
+    strictRouteTypes: true,
+    turbopackRustReactCompiler: true,
+  },
   async headers() {
+    const common = {
+      headers: [
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "X-Frame-Options", value: "DENY" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        baseContentSecurityPolicy,
+      ],
+      source: "/:path*",
+    };
+    if (process.env.NODE_ENV !== "production") return [common];
+
     return [
+      common,
       {
-        headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-          {
-            key: "Content-Security-Policy",
-            value: "base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'none'",
-          },
-        ],
+        has: [{ key: "x-forwarded-proto", type: "header", value: "https" }],
+        headers: [{ key: "Strict-Transport-Security", value: "max-age=63072000" }],
         source: "/:path*",
       },
     ];
@@ -32,6 +43,7 @@ const config: NextConfig = {
   },
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
+  reactCompiler: true,
   serverExternalPackages: ["drizzle-orm"],
   typedRoutes: true,
 };
