@@ -1,11 +1,17 @@
 import "server-only";
 import { defineRelations } from "drizzle-orm";
-import { drizzle, type Pool, type PostgresDatabase } from "drizzle-orm/postgres";
+import {
+  drizzle,
+  type Pool,
+  type PostgresDatabase,
+  type PostgresTransaction,
+} from "drizzle-orm/postgres";
 import { databaseSsl, databaseUrl } from "../env.ts";
 import * as schema from "./schema/auth.ts";
 
 const relations = { ...defineRelations(schema), ...schema.authRelations };
 type Database = PostgresDatabase<typeof relations> & { $client: Pool };
+export type DatabaseTransaction = PostgresTransaction<typeof relations>;
 
 function connect(): Database {
   const url = databaseUrl.safeParse(process.env.DATABASE_URL);

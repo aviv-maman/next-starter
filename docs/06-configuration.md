@@ -16,9 +16,10 @@ credentials server-side and out of Git. Process settings take precedence over
 [Next.js environment files](https://nextjs.org/docs/app/guides/environment-variables).
 
 For GitHub, use the same host as the local development server. Register
-`http://127.0.0.1:3000/api/auth/callback/github` for local OAuth when using the example origin.
-Until invitation codes ship, both `invitation` and `closed` block new accounts. To register locally,
-use `open` on a private instance, then switch back to `invitation` and restart.
+`http://127.0.0.1:3000/api/auth/callback/github` for local OAuth when using the example origin. The
+example uses `invitation`. To register a new user,
+[issue a code](04-authentication.md#invitation-codes) from a separate shell. Existing users can
+leave the code blank.
 
 Set `BETTER_AUTH_URL` to the origin alone, without a trailing slash. Use HTTPS except for local HTTP
 on `localhost`, `127.0.0.1` or `[::1]`. Generate `BETTER_AUTH_SECRET` from at least 32 random bytes.
@@ -113,7 +114,25 @@ For the current schema, the [disposable database](../tests/postgres.ts) uses the
 ```sql
 GRANT SELECT, INSERT, UPDATE ON "user", account TO starter_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON session, verification TO starter_app;
+GRANT SELECT, DELETE ON invitation TO starter_app;
 ```
+
+### Invitation operator
+
+For invitation mode, create a separate login for the [operator command](../scripts/invite.ts). In
+`psql`, connect to the target database as an administrator. Choose a distinct password.
+
+```sql
+CREATE ROLE starter_issuer LOGIN;
+\password starter_issuer
+GRANT CONNECT ON DATABASE starter TO starter_issuer;
+GRANT USAGE ON SCHEMA public TO starter_issuer;
+GRANT INSERT, SELECT (id, expires_at), DELETE ON invitation TO starter_issuer;
+```
+
+In a separate shell, supply the issuer connection as `DATABASE_URL` only to the invitation command.
+Check the database name, host and role before issuing a code. Keep issuer credentials out of the web
+server environment and its `.env.local`. The runtime role can redeem codes but cannot issue them.
 
 ## Everyday work
 

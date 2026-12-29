@@ -11,9 +11,11 @@ export default async function HomePage({ searchParams }: PageProps<"/">): Promis
     getSession(),
     searchParams,
   ]);
+  const invitations = process.env.REGISTRATION_MODE === "invitation";
   let message = "";
   if (error === "access_denied") message = t("Home.cancelled");
   else if (error === "signup_disabled") message = t("Home.registrationDisabled");
+  else if (invitations && error === "INVITATION_REQUIRED") message = t("Home.invitationRequired");
   else if (error !== undefined) message = t("Home.failed");
 
   return (
@@ -29,6 +31,15 @@ export default async function HomePage({ searchParams }: PageProps<"/">): Promis
         <AuthForm
           failure={t("Home.failed")}
           initialMessage={message}
+          invitation={
+            invitations
+              ? {
+                  hint: t("Home.invitationHint"),
+                  invalid: error === "INVITATION_REQUIRED",
+                  label: t("Home.invitationCode"),
+                }
+              : undefined
+          }
           label={t("Home.signIn")}
           operation="sign-in"
           pendingLabel={t("Home.signingIn")}

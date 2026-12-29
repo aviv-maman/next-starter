@@ -61,6 +61,12 @@ the cookie without a notification lets the signed-out home page load. Tests that
 deletion or insertion intentionally log fixed failure messages. Run the suite separately from editor
 tests on port 3101.
 
+The same command runs [invitation tests](../tests/invitations.test.ts) separately on that port. They
+check issuance and revocation with the operator role, registration mode changes during GitHub
+authorization, expiry, cancellation, concurrent claims, rollback and retry after a session failure.
+The expiry test holds an invitation row until the database deadline passes while the isolated
+application clock lags behind. Both suites use synthetic identities.
+
 The
 [Ubuntu 24.04 runner](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md#postgresql)
 currently provides PostgreSQL 16. CI prints the selected binary directory and server version so

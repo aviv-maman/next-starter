@@ -4,8 +4,10 @@
 
 Keep private [configuration](06-configuration.md) confined to the server. Never prefix secrets with
 `NEXT_PUBLIC_`. Exclude database URLs, cookies, authorization headers, OAuth tokens, invitation
-codes and secrets from logs, error messages, traces and build artifacts. Use synthetic credentials
-for automated checks. Review generated files before committing.
+codes and secrets from logs, error messages, traces and build artifacts. Redact the
+`Invitation-Code` request header at the proxy and in monitoring tools. Keep the
+[operator command](04-authentication.md#invitation-codes) out of CI logs and terminal recordings.
+Use synthetic credentials for automated checks. Review generated files before committing.
 
 GitHub sends a temporary authorization code and state in the OAuth callback URL. The
 [Next.js request filter](../next.config.ts) omits callback paths from the

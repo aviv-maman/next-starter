@@ -45,6 +45,12 @@ CREATE TABLE "verification" (
 	"value" text NOT NULL
 );
 --> statement-breakpoint
+CREATE TABLE "invitation" (
+	"code_hash" text NOT NULL UNIQUE,
+	"expires_at" timestamp with time zone DEFAULT now() + interval '168 hours' NOT NULL,
+	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid()
+);
+--> statement-breakpoint
 CREATE INDEX "account_userId_idx" ON "account" ("user_id");--> statement-breakpoint
 CREATE INDEX "session_userId_idx" ON "session" ("user_id");--> statement-breakpoint
 CREATE INDEX "verification_identifier_idx" ON "verification" ("identifier");--> statement-breakpoint

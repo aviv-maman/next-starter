@@ -239,6 +239,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async () => {
     await start(server, "open");
     await page.goto("/account");
     await expect(page).toHaveURL("/");
+    await expect(page.getByLabel(messages.Home.invitationCode)).toHaveCount(0);
     let cancel = true;
     await page.route("https://github.com/login/oauth/authorize**", async (route) => {
       const params = new URL(route.request().url()).searchParams;
@@ -371,7 +372,19 @@ test("GitHub OAuth, session lifecycle and registration policy", async () => {
     await start(server, mode);
     await context.clearCookies();
     await signInDirectly(page, "sam");
-    await expect(page.getByRole("status")).toHaveText(messages.Home.registrationDisabled);
+    await expect(page.getByRole("status")).toHaveText(
+      mode === "invitation" ? messages.Home.invitationRequired : messages.Home.registrationDisabled,
+    );
+    const field = page.getByLabel(messages.Home.invitationCode);
+    if (mode === "invitation") {
+      await expect(field).toBeFocused();
+      await expect(field).toHaveAttribute("aria-invalid", "true");
+      await expect(field).toHaveAccessibleDescription(
+        `${messages.Home.invitationHint} ${messages.Home.invitationRequired}`,
+      );
+    } else {
+      await expect(field).toHaveCount(0);
+    }
     equal(sql("starter", 'SELECT count(*) FROM "user"'), "1");
 
     await checkBrowserSession(page, () => signInDirectly(page, "alex"));

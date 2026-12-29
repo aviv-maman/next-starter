@@ -14,9 +14,9 @@ provider integration. Keep provider-specific behavior out of application permiss
 
 ## Version 1
 
-The current build supports GitHub sign-in, sign-out and a read-only
-[account page](../src/app/account/page.tsx). Invitations and administration below describe planned
-work. Until codes are implemented, only `open` permits registration. Keep the build private.
+The current build supports GitHub sign-in, sign-out, a read-only
+[account page](../src/app/account/page.tsx) and [registration controls](#registration).
+Administration and account editing are planned.
 
 The [auth routes](../src/app/api/auth/[...all]/route.ts) accept only social sign-in, the GitHub
 callback, session checks, renewal and sign-out. The [forms](../src/features/auth/auth-form.tsx) use
@@ -136,23 +136,15 @@ same GitHub account even if an operator changes `REGISTRATION_MODE` to `closed` 
 When upgrading Better Auth, run [`bun run test:auth`](../tests/auth.test.ts) to verify both
 transactions.
 
-Enforce the active mode on the server before creating an account, including when a client calls the
-sign-in endpoint directly. Apply the same policy to future registration methods. Better Auth
-supports carrying server-validated information through the
-[OAuth redirect](https://better-auth.com/docs/concepts/oauth) and blocking account creation in a
-[database hook](https://better-auth.com/docs/concepts/database).
-
-Test new and returning users in every mode. Include missing and invalid codes, direct requests and
-registration that starts before the mode changes to `closed`.
+The [server](../src/lib/auth.ts) enforces the active mode when GitHub returns, even for direct
+sign-in requests. Restart after changing the mode. Switching to `closed` blocks new registrations
+already in progress. Existing users can still sign in.
 
 ### First account
 
-Once invitations are implemented, use the following procedure.
-
-1. Start with `REGISTRATION_MODE=invitation`. If a fresh installation starts in `closed` mode,
-   switch it to `invitation` before registering.
-2. Run `bun run invite` to generate an invitation code.
-3. Use the code to register through GitHub.
+1. Start with `REGISTRATION_MODE=invitation`.
+2. [Issue an invitation](#invitation-codes) from a separate operator shell.
+3. Enter the code on the home page and select **Sign in with GitHub**.
 4. Optionally set `REGISTRATION_MODE=closed` to block further registrations.
 
 The first account follows the same rules as every other account. It receives no automatic
@@ -180,21 +172,31 @@ removal. Keep account settings limited to the signed-in user's data.
 
 ### Invitation codes
 
-Server operators use `bun run invite` to generate an individual code and share it manually. Each
-code is single-use, expires seven days after issuance and can be revoked from the CLI. Store only
-its hash in PostgreSQL. Keep codes out of logs. Invitations are transferable because they are not
-tied to an email address. Version 1 has no invitation administration UI.
+Use this flow to restrict new registrations without setting up email delivery or an admin UI. An
+invitation is transferable. Anyone with the code and a GitHub account can use it once.
 
-Recheck the invitation before creating the account. Reject a code that expired, was revoked or was
-already used during the GitHub redirect. Consume it only when account creation commits. Canceling
-GitHub sign-in, signing in to an existing account or failing to create an account leaves the code
-unused. If session creation fails after registration commits, the code stays consumed.
+1. Set `DATABASE_URL` for the [invitation operator](06-configuration.md#invitation-operator) in a
+   private shell. From the project root, run `bun run invite`.
+2. Save the ID for revocation. Share only the code over a private channel. The command displays the
+   code once and prints its UTC expiry, seven days after issuance. If you lose it, revoke it and
+   issue another.
+3. To revoke an unused invitation, run `bun run invite revoke <id>` with the saved ID. Keep the
+   secret code out of command arguments and logs.
 
-Verify that concurrent attempts with the same code create at most one account and that a failed
-registration rolls back consumption. The
-[Drizzle adapter](https://better-auth.com/docs/adapters/drizzle) disables transactions by default.
-Verify that both writes share the same
-[database transaction](https://www.postgresql.org/docs/current/tutorial-transactions.html).
+The [operator command](../scripts/invite.ts) generates 32 random bytes. PostgreSQL stores the
+SHA-256 hash, ID and expiry. The form sends the code to the application's social sign-in endpoint in
+the `Invitation-Code` header. The server looks up the hash and places only the matching ID in
+[Better Auth's server context](https://better-auth.com/docs/concepts/oauth#passing-server-trusted-data).
+GitHub receives the usual OAuth state value.
+
+For a new user, a [before hook](../src/lib/auth.ts) calls
+[redeemInvitation](../src/db/invitations.ts) in the registration transaction. PostgreSQL compares
+the deadline with
+[`clock_timestamp()`](https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT)
+after any row lock wait. An expired invitation rolls back the deletion. A revoked or already used
+code has no row to redeem. The deletion commits with the user and GitHub account. Canceling sign-in,
+signing in to an existing account or failing to register leaves a valid code available. A session
+failure after registration leaves the code consumed. Sign in again without a code.
 
 ## Later sign-in methods
 
