@@ -13,7 +13,14 @@ test("the home page and missing routes send the security headers", async ({ requ
     expect(headers["x-frame-options"]).toBe("DENY");
     expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
     expect(headers["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=()");
-    expect(headers["content-security-policy"]).toBe("frame-ancestors 'none'");
+    expect(headers["content-security-policy"]?.split("; ")).toEqual(
+      expect.arrayContaining([
+        "base-uri 'none'",
+        "object-src 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'none'",
+      ]),
+    );
     expect(headers["x-powered-by"]).toBeUndefined();
   }
 });

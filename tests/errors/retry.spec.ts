@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import messages from "../../messages/en.json" with { type: "json" };
+import messages from "../../messages/en-shared.json" with { type: "json" };
 import { test } from "./fixture.ts";
 
 const { appName } = messages.Common;

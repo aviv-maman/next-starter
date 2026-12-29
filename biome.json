@@ -42,6 +42,7 @@
     "ignoreUnknown": false,
     "includes": [
       "**",
+      "!!.tmp",
       "!!bun.lock",
       "!!drizzle/*/snapshot.json",
       "!!AGENTS.md",

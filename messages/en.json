@@ -1,15 +1,10 @@
 {
-  "Common": {
-    "appName": "Next.js starter"
-  },
-  "Errors": {
-    "back": "Go to the home page",
-    "failed": "Something went wrong",
-    "missing": "Page not found",
-    "missingDetail": "Check the address or return to the home page.",
-    "retry": "Try again"
-  },
   "Home": {
     "description": "Edit <code>src/app/page.tsx</code> to change this page. The English text lives in <code>messages/en.json</code>."
+  },
+  "NotFound": {
+    "back": "Go to the home page",
+    "missing": "Page not found",
+    "missingDetail": "Check the address or return to the home page."
   }
 }

@@ -21,8 +21,8 @@ For integrations, copy `.env.example` to `.env.local` if the private file is mis
 placeholders. Keep credentials server-side and out of Git. Process settings take precedence over
 [Next.js environment files](https://nextjs.org/docs/app/guides/environment-variables).
 
-The PostgreSQL and GitHub steps below apply once those integrations land. Register
-`http://localhost:3000/api/auth/callback/github` for local OAuth when using the example origin.
+For the planned GitHub integration, use the same host as the local development server. Register
+`http://127.0.0.1:3000/api/auth/callback/github` for local OAuth when using the example origin.
 Follow the [first account procedure](04-authentication.md#first-account).
 
 Set `BETTER_AUTH_URL` to the origin alone, without a trailing slash. Use HTTPS except for local HTTP
@@ -33,7 +33,7 @@ Startup rejects values shorter than 32 characters. Keep migration credentials se
 | ------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
 | `DATABASE_URL`                             | Runtime PostgreSQL URL for the application role                                                                 |
 | `MIGRATION_DATABASE_URL`                   | Schema owner's URL, supplied only to migration tooling                                                          |
-| `BETTER_AUTH_URL`                          | Public application origin, for example `http://localhost:3000` locally                                          |
+| `BETTER_AUTH_URL`                          | Public application origin, for example `http://127.0.0.1:3000` locally                                          |
 | `BETTER_AUTH_SECRET`                       | Strong, randomly generated [Better Auth secret](https://better-auth.com/docs/installation) for this environment |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Credentials for the deployment's [GitHub OAuth app](https://better-auth.com/docs/authentication/github)         |
 | `REGISTRATION_MODE`                        | Required. See [registration](04-authentication.md#registration) for exact values.                               |

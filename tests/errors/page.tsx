@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 export async function generateMetadata(): Promise<Metadata> {
   const jar = await cookies();
 
-  return jar.has("failure") || jar.has("inheritTitle") ? {} : { title: "Recovered" };
+  return jar.has("failure") || jar.has("inheritTitle") ? {} : { title: { absolute: "Recovered" } };
 }
 
 export default async function FixturePage(): Promise<ReactElement> {

@@ -6,11 +6,14 @@ import { mkdtempDisposableSync } from "node:fs";
 using snapshot = mkdtempDisposableSync(".staged-");
 execFileSync("git", ["checkout-index", "--all", `--prefix=${snapshot.path}/`]);
 
-const result = spawnSync("node --run lint && node --run typecheck", {
-  cwd: snapshot.path,
-  shell: true,
-  stdio: "inherit",
-});
-
-if (result.error) throw result.error;
-process.exitCode = result.status ?? 1;
+for (const script of ["lint", "typecheck"]) {
+  const result = spawnSync(process.execPath, ["--run", script], {
+    cwd: snapshot.path,
+    stdio: "inherit",
+  });
+  if (result.error) throw result.error;
+  if (result.status !== 0) {
+    process.exitCode = result.status ?? 1;
+    break;
+  }
+}

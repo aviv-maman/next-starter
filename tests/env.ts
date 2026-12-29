@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 
 export const projectRoot = resolve(import.meta.dirname, "..");
 
-// Only pass the host settings needed to run Node and the locally installed browsers.
+// Only pass the host settings needed to run local test processes.
 const allowed = new Set([
   "APPDATA",
   "CI",
@@ -35,7 +35,7 @@ export function browserURL(errors: boolean, source: NodeJS.ProcessEnv = process.
   return `http://127.0.0.1:${Number(port) + offset}`;
 }
 
-export function browserEnvironment(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+export function testEnvironment(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return {
     ...Object.fromEntries(Object.entries(source).filter(([key]) => allowed.has(key.toUpperCase()))),
     NODE_ENV: "production",
@@ -49,6 +49,7 @@ export function prepareBrowserBuild(
 ): NodeJS.ProcessEnv {
   for (const path of [
     "messages/en.json",
+    "messages/en-shared.json",
     "next.config.ts",
     "package.json",
     "src",
@@ -57,13 +58,13 @@ export function prepareBrowserBuild(
     cpSync(join(projectRoot, path), join(directory, path), { recursive: true });
   }
   if (errors) {
-    for (const file of ["page.tsx", "layout.tsx"]) {
+    for (const file of ["page.tsx", "providers.tsx"]) {
       cpSync(join(projectRoot, "tests/errors", file), join(directory, "src/app", file));
     }
   }
 
   return {
-    ...browserEnvironment(source),
+    ...testEnvironment(source),
     E2E_APP_DIR: resolve(directory),
     NEXT_TELEMETRY_DISABLED: "1",
   };

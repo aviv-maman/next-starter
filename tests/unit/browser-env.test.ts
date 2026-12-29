@@ -10,6 +10,7 @@ test("both test builds exclude local files and shell credentials", async () => {
   for (const path of [
     "src",
     "messages/en.json",
+    "messages/en-shared.json",
     "next.config.ts",
     "package.json",
     "tsconfig.json",

@@ -26,7 +26,8 @@ both Next.js [skill pins](skills.md) against the installed release. Use relative
 [Node-run files](https://nodejs.org/api/typescript.html) because the application alias depends on
 the bundler.
 
-Run `bun run typecheck` after editing [messages](../messages/en.json) to regenerate the ignored
+Run `bun run typecheck` after editing [page](../messages/en.json) or
+[shared](../messages/en-shared.json) translations to regenerate the ignored
 [typed message arguments](https://next-intl.dev/docs/workflows/typescript#messages-arguments). The
 [workspace settings](../.vscode/settings.json) apply Biome formatting and code actions on save. The
 same [configuration](../biome.json) governs command-line checks.

@@ -4,7 +4,7 @@ import createNextIntlPlugin from "next-intl/plugin";
 import { validateRuntimeEnv } from "./src/env.ts";
 
 const withNextIntl = createNextIntlPlugin({
-  experimental: { createMessagesDeclaration: "./messages/en.json" },
+  experimental: { createMessagesDeclaration: ["./messages/en.json", "./messages/en-shared.json"] },
 });
 
 const config: NextConfig = {
@@ -17,7 +17,10 @@ const config: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          {
+            key: "Content-Security-Policy",
+            value: "base-uri 'none'; object-src 'none'; form-action 'self'; frame-ancestors 'none'",
+          },
         ],
         source: "/:path*",
       },
