@@ -38,8 +38,8 @@ Test important behavior, security boundaries and real regressions. Keep setup sm
 credentials and disposable databases. Verify authorization on the server.
 
 [CI](../.github/workflows/ci.yml) runs lint, type checks, unit tests, production startup, HTTP,
-Chromium, WebKit and a separate database test. Local `bun run check` also covers Firefox and
-emulated mobile Chrome.
+Chromium, WebKit and separate database and authentication tests. Local `bun run check` also covers
+Firefox and emulated mobile Chrome.
 
 Run `bun run test:db` separately with `initdb`, `pg_ctl`, `psql` and `openssl` on `PATH` as a
 non-root user. The [database test](../tests/database.test.ts) creates a temporary loopback cluster
@@ -47,6 +47,18 @@ and its own credentials. It applies migrations twice, checks provider identity o
 exercises the runtime role and pool. Both the application and migration commands must reject
 untrusted and mismatched certificates. These checks cover the test grants. Verify each deployment's
 grants separately.
+
+Run `bun run test:auth` with the same tools and Playwright Chromium and WebKit. The
+[authentication test](../tests/auth.test.ts) uses a fresh cluster and an isolated production build.
+It simulates GitHub authorization in the browser and intercepts the server's GitHub requests. It
+exercises the real callback, session response privacy, renewal, delayed responses, account changes,
+revocation, expiry cleanup, registration restrictions and HTTP rate limits without GitHub
+credentials. Chromium and WebKit check that open tabs reflect sign-in, a new sign-in time for the
+same user, account switching and sign-out. Chromium tests overlapping sign-ins by delaying the
+account refresh in one case and the browser's session check in another. It also checks that losing
+the cookie without a notification lets the signed-out home page load. Tests that deny session
+deletion or insertion intentionally log fixed failure messages. Run the suite separately from editor
+tests on port 3101.
 
 The
 [Ubuntu 24.04 runner](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md#postgresql)

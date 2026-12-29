@@ -8,19 +8,34 @@ import {
 import nextConfig from "../../next.config.ts";
 import { databaseSsl, validateRuntimeEnv } from "../../src/env.ts";
 
-const database = { DATABASE_URL: "postgresql://localhost/starter" };
+const runtime = {
+  BETTER_AUTH_SECRET: "s".repeat(32),
+  BETTER_AUTH_URL: "https://app.example.com",
+  DATABASE_URL: "postgresql://localhost/starter",
+  GITHUB_CLIENT_ID: "test",
+  GITHUB_CLIENT_SECRET: "test",
+  REGISTRATION_MODE: "invitation",
+};
 
-test("only the database is required before sign-in launches", () => {
-  throws(() => validateRuntimeEnv({}), /DATABASE_URL/);
-  validateRuntimeEnv(database);
-  throws(() => validateRuntimeEnv({ ...database, BETTER_AUTH_SECRET: "" }), /BETTER_AUTH_SECRET/);
+test("startup requires the database, GitHub settings and an explicit registration mode", () => {
+  for (const field of Object.keys(runtime)) {
+    for (const value of [undefined, "", " "]) {
+      throws(() => validateRuntimeEnv({ ...runtime, [field]: value }), {
+        message: `Invalid environment variables: ${field}`,
+      });
+    }
+  }
+  throws(
+    () => validateRuntimeEnv({ ...runtime, BETTER_AUTH_SECRET: "s".repeat(31) }),
+    /BETTER_AUTH_SECRET/,
+  );
 
   for (const mode of ["open", "invitation", "closed"]) {
-    equal(validateRuntimeEnv({ ...database, REGISTRATION_MODE: mode }).REGISTRATION_MODE, mode);
+    equal(validateRuntimeEnv({ ...runtime, REGISTRATION_MODE: mode }).REGISTRATION_MODE, mode);
   }
 
   for (const mode of ["", " ", "Open", "closed ", "unknown"]) {
-    throws(() => validateRuntimeEnv({ ...database, REGISTRATION_MODE: mode }), /REGISTRATION_MODE/);
+    throws(() => validateRuntimeEnv({ ...runtime, REGISTRATION_MODE: mode }), /REGISTRATION_MODE/);
   }
 });
 
@@ -38,9 +53,9 @@ test("only server phases enforce runtime settings", () => {
 });
 
 test("administrator access defaults to nobody and trims the configured IDs", () => {
-  deepStrictEqual(validateRuntimeEnv(database).ADMIN_USER_IDS, []);
-  deepStrictEqual(validateRuntimeEnv({ ...database, ADMIN_USER_IDS: "  " }).ADMIN_USER_IDS, []);
-  deepStrictEqual(validateRuntimeEnv({ ...database, ADMIN_USER_IDS: "a, b, ,c" }).ADMIN_USER_IDS, [
+  deepStrictEqual(validateRuntimeEnv(runtime).ADMIN_USER_IDS, []);
+  deepStrictEqual(validateRuntimeEnv({ ...runtime, ADMIN_USER_IDS: "  " }).ADMIN_USER_IDS, []);
+  deepStrictEqual(validateRuntimeEnv({ ...runtime, ADMIN_USER_IDS: "a, b, ,c" }).ADMIN_USER_IDS, [
     "a",
     "b",
     "c",
@@ -49,7 +64,7 @@ test("administrator access defaults to nobody and trims the configured IDs", () 
 
 test("database URLs need a PostgreSQL host and a database name", () => {
   const encoded = "postgresql://user%40app:p%3F%23%25@localhost:5432/my%20db";
-  equal(validateRuntimeEnv({ DATABASE_URL: encoded }).DATABASE_URL, encoded);
+  equal(validateRuntimeEnv({ ...runtime, DATABASE_URL: encoded }).DATABASE_URL, encoded);
 
   for (const url of [
     "invalid",
@@ -70,7 +85,7 @@ test("database URLs need a PostgreSQL host and a database name", () => {
     "postgres://localhost/app?host=/tmp",
     "postgres://remote.example/app?sslmode=disable",
   ]) {
-    throws(() => validateRuntimeEnv({ DATABASE_URL: url }), {
+    throws(() => validateRuntimeEnv({ ...runtime, DATABASE_URL: url }), {
       message: "Invalid environment variables: DATABASE_URL",
     });
   }
@@ -87,7 +102,7 @@ test("only numeric loopback database hosts allow plaintext", () => {
 
 test("the application origin allows local development and requires HTTPS elsewhere", () => {
   for (const url of ["http://127.0.0.1:3100", "http://[::1]:3000", "https://app.example.com"]) {
-    equal(validateRuntimeEnv({ ...database, BETTER_AUTH_URL: url }).BETTER_AUTH_URL, url);
+    equal(validateRuntimeEnv({ ...runtime, BETTER_AUTH_URL: url }).BETTER_AUTH_URL, url);
   }
 
   for (const url of [
@@ -97,7 +112,7 @@ test("the application origin allows local development and requires HTTPS elsewhe
     "https://user:pass@example.com",
     "ftp://localhost",
   ]) {
-    throws(() => validateRuntimeEnv({ ...database, BETTER_AUTH_URL: url }), /BETTER_AUTH_URL/);
+    throws(() => validateRuntimeEnv({ ...runtime, BETTER_AUTH_URL: url }), /BETTER_AUTH_URL/);
   }
 });
 

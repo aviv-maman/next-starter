@@ -41,23 +41,20 @@ const schema = z.object({
         .map((id) => id.trim())
         .filter(Boolean),
     ),
-  BETTER_AUTH_SECRET: z.string().trim().min(32).optional(),
-  BETTER_AUTH_URL: z
-    .string()
-    .refine((value) => {
-      const url = URL.parse(value);
-      if (!url || url.origin !== value) return false;
+  BETTER_AUTH_SECRET: z.string().trim().min(32),
+  BETTER_AUTH_URL: z.string().refine((value) => {
+    const url = URL.parse(value);
+    if (!url || url.origin !== value) return false;
 
-      return (
-        url.protocol === "https:" ||
-        (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
-      );
-    })
-    .optional(),
+    return (
+      url.protocol === "https:" ||
+      (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
+    );
+  }),
   DATABASE_URL: databaseUrl,
-  GITHUB_CLIENT_ID: z.string().trim().min(1).optional(),
-  GITHUB_CLIENT_SECRET: z.string().trim().min(1).optional(),
-  REGISTRATION_MODE: z.enum(["open", "invitation", "closed"]).optional(),
+  GITHUB_CLIENT_ID: z.string().trim().min(1),
+  GITHUB_CLIENT_SECRET: z.string().trim().min(1),
+  REGISTRATION_MODE: z.enum(["open", "invitation", "closed"]),
 });
 
 export function validateRuntimeEnv(

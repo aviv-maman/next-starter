@@ -1,29 +1,24 @@
 # Configuration
 
-[Server startup](../next.config.ts) requires a valid `DATABASE_URL`. Builds and type generation need
-no credentials. The [validator](../src/env.ts) checks optional settings independently and reports
-only field names. Leave unused settings out.
+[Server startup](../next.config.ts) requires a database URL, origin, secret, GitHub credentials and
+an explicit registration mode. Builds and type generation need no credentials. The
+[validator](../src/env.ts) reports only invalid field names.
 
 Use a PostgreSQL URL with a host and database name. Omit query strings and fragments. The driver
 controls TLS. Keep the migration URL out of the web server environment. Both the app and migrations
 use plaintext only for `127.0.0.1` and `[::1]`. All other hosts, including `localhost`, require a
 trusted certificate that matches the host. See [database access](07-security.md#database-access).
 
-## Planned integrations
+## Environment files
 
-When sign-in lands, require the database, origin, secret, GitHub credentials and explicit
-registration mode together at the authentication boundary. Deny registration if the policy is
-missing or invalid.
-
-### Environment files
-
-For integrations, copy `.env.example` to `.env.local` if the private file is missing. Replace the
-placeholders. Keep credentials server-side and out of Git. Process settings take precedence over
+Copy `.env.example` to `.env.local` if the private file is missing. Replace the placeholders. Keep
+credentials server-side and out of Git. Process settings take precedence over
 [Next.js environment files](https://nextjs.org/docs/app/guides/environment-variables).
 
-For the planned GitHub integration, use the same host as the local development server. Register
+For GitHub, use the same host as the local development server. Register
 `http://127.0.0.1:3000/api/auth/callback/github` for local OAuth when using the example origin.
-Follow the [first account procedure](04-authentication.md#first-account).
+Until invitation codes ship, both `invitation` and `closed` block new accounts. To register locally,
+use `open` on a private instance, then switch back to `invitation` and restart.
 
 Set `BETTER_AUTH_URL` to the origin alone, without a trailing slash. Use HTTPS except for local HTTP
 on `localhost`, `127.0.0.1` or `[::1]`. Generate `BETTER_AUTH_SECRET` from at least 32 random bytes.
@@ -112,6 +107,13 @@ the provider's controls. The examples assume the default `public` schema.
    role the required table and sequence privileges. Review grants for new objects after each schema
    change. Verify a normal application query and confirm the runtime role cannot create tables.
 4. Start the application with only its runtime credentials.
+
+For the current schema, the [disposable database](../tests/postgres.ts) uses these runtime grants.
+
+```sql
+GRANT SELECT, INSERT, UPDATE ON "user", account TO starter_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON session, verification TO starter_app;
+```
 
 ## Everyday work
 
