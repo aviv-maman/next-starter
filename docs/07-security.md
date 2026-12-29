@@ -7,6 +7,11 @@ Keep private [configuration](06-configuration.md) confined to the server. Never 
 codes and secrets from logs, error messages, traces and build artifacts. Use synthetic credentials
 for automated checks. Review generated files before committing.
 
+GitHub sends a temporary authorization code and state in the OAuth callback URL. The
+[Next.js request filter](../next.config.ts) omits callback paths from the
+[development request log](https://nextjs.org/docs/app/api-reference/config/next-config-js/logging).
+Apply equivalent redaction in production proxies and monitoring tools.
+
 Check the verified session and permissions on the server at every protected read and write. Use the
 session's identity to scope access. Treat client-supplied account IDs and OAuth callback data as
 untrusted. See [Next.js authentication guidance](https://nextjs.org/docs/app/guides/authentication).
@@ -23,7 +28,9 @@ framework signature and production browser source maps disabled. The
 
 For public deployments, put a
 [reverse proxy](https://nextjs.org/docs/app/guides/self-hosting#reverse-proxy) in front of the
-loopback server. Terminate HTTPS there and limit request sizes and timeouts.
+loopback server. Terminate HTTPS there and limit request sizes and timeouts. Overwrite
+`X-Forwarded-For` with the verified client address so callers cannot choose their rate limit key.
+The in-memory limit applies per process. Exclude OAuth callback query strings from access logs.
 
 ## Database access
 
@@ -44,7 +51,11 @@ mismatched hostname. Both must fail. Never fall back to an unencrypted remote co
 
 Follow the [authentication policy](04-authentication.md). Use HTTPS for deployed sign-in. Request
 only the [GitHub permissions](https://better-auth.com/docs/authentication/github) needed to identify
-the user. Keep provider credentials separate from application permissions.
+the user. Sign-in uses the
+[public profile](https://docs.github.com/en/rest/users/users#get-the-authenticated-user) and
+requests only
+[email access](https://docs.github.com/en/rest/users/emails#list-email-addresses-for-the-authenticated-user).
+Keep provider credentials separate from application permissions.
 
 Verify access through direct requests as well as the UI. Cover denied registration, invitation
 reuse, sign-out, session revocation, removal of an administrator and disabled admin endpoints. Test

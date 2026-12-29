@@ -31,12 +31,13 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - name: Check migrations, application access and TLS on disposable PostgreSQL
+      - run: bun run playwright install --with-deps chromium webkit
+      - name: Check migrations, application access, TLS and GitHub sign-in on disposable PostgreSQL
         run: |
           pg_bin="$(pg_config --bindir)"
           echo "$pg_bin"
           export PATH="$pg_bin:$PATH"
           postgres --version
           bun run test:db
-      - run: bun run playwright install --with-deps chromium webkit
+          bun run test:auth
       - run: bun run check

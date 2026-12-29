@@ -1,13 +1,42 @@
 import type { ReactElement } from "react";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { AuthForm } from "@/features/auth/auth-form";
+import { getSession } from "@/features/auth/session";
+import { SessionStatus } from "@/features/auth/session-status";
 
-export default async function HomePage(): Promise<ReactElement> {
-  const t = await getTranslations();
+export default async function HomePage({ searchParams }: PageProps<"/">): Promise<ReactElement> {
+  const [t, session, { error }] = await Promise.all([
+    getTranslations(),
+    getSession(),
+    searchParams,
+  ]);
+  let message = "";
+  if (error === "access_denied") message = t("Home.cancelled");
+  else if (error === "signup_disabled") message = t("Home.registrationDisabled");
+  else if (error !== undefined) message = t("Home.failed");
 
   return (
     <main>
       <h1>{t("Common.appName")}</h1>
       <p>{t.rich("Home.description", { code: (text) => <code>{text}</code> })}</p>
+      {session && error !== undefined && <p role="status">{t("Home.switchFailed")}</p>}
+      {session ? (
+        <Link href="/account" tabIndex={0}>
+          {t("Account.title")}
+        </Link>
+      ) : (
+        <AuthForm
+          failure={t("Home.failed")}
+          initialMessage={message}
+          label={t("Home.signIn")}
+          operation="sign-in"
+          pendingLabel={t("Home.signingIn")}
+          rateLimited={t("Auth.rateLimited")}
+        />
+      )}
+      {!session && <noscript>{t("Auth.javascript")}</noscript>}
+      {session && <SessionStatus failure={t("Auth.sessionError")} userId={session.user.id} />}
     </main>
   );
 }

@@ -14,6 +14,16 @@ provider integration. Keep provider-specific behavior out of application permiss
 
 ## Version 1
 
+The current build supports GitHub sign-in, sign-out and a read-only
+[account page](../src/app/account/page.tsx). Invitations and administration below describe planned
+work. Until codes are implemented, only `open` permits registration. Keep the build private.
+
+The [auth routes](../src/app/api/auth/[...all]/route.ts) accept only social sign-in, the GitHub
+callback, session checks, renewal and sign-out. The [forms](../src/features/auth/auth-form.tsx) use
+the Better Auth browser client and require JavaScript. On each request,
+[`getSession()`](../src/features/auth/session.ts) checks the database session before returning the
+user ID, name, email and session creation time used by the pages.
+
 Use [GitHub OAuth](https://better-auth.com/docs/authentication/github) as the only sign-in method.
 This lets the starter ship without setting up email delivery. Each deployment needs GitHub OAuth
 credentials and a callback URL. New sign-ins require access to GitHub. An existing valid local
@@ -31,15 +41,63 @@ no alternative recovery flow, email changes or account deletion.
 
 ### Sessions and abuse controls
 
-Use Better Auth's [database sessions](https://better-auth.com/docs/concepts/session-management) in
-PostgreSQL, its [cookie defaults](https://better-auth.com/docs/concepts/cookies) and its built-in
-revocation methods.
+The [Better Auth configuration](../src/lib/auth.ts) uses
+[database sessions](https://better-auth.com/docs/concepts/session-management). PostgreSQL's
+[`session` table](../src/db/schema/auth.ts) stores the session token, user ID, timestamps, IP
+address and user agent. Protect this table and its backups. OAuth token encryption applies to
+provider tokens in the `account` table. Schedule
+[expired session cleanup](03-database.md#expired-sessions) as part of deployment.
+
+The browser receives a signed, host-only session cookie. Better Auth's
+[cookie defaults](https://better-auth.com/docs/reference/security) set `HttpOnly`, `SameSite=Lax`
+and `Path=/`. HTTPS origins also get `Secure` and the `__Secure-` prefix.
+
+These durations are starter policy. Keep them explicit across dependency updates.
 
 | Setting     | Value          | Behavior                                                                       |
 | ----------- | -------------- | ------------------------------------------------------------------------------ |
 | `expiresIn` | 604800 seconds | Expire seven days after creation or renewal.                                   |
 | `updateAge` | 86400 seconds  | Renew on eligible use after 24 hours.                                          |
 | `freshAge`  | 86400 seconds  | Use the 24-hour window from session creation for actions that check freshness. |
+
+[Server Components cannot set cookies](https://better-auth.com/docs/integrations/next). Use
+[`deferSessionRefresh`](https://better-auth.com/docs/concepts/session-management#defer-session-refresh)
+to keep database writes out of rendering. On signed-in pages,
+[`SessionStatus`](../src/features/auth/session-status.tsx) uses Better Auth's `useSession()` to
+check the session in the browser. This adds a GET on initial load. Better Auth sends a POST only
+when renewal is due. An [after hook](https://better-auth.com/docs/concepts/hooks) limits both
+responses to the user ID, expiration time and renewal flag, or `null` for a missing session. Keep
+the session token in the HTTP-only cookie.
+
+The [route handler](../src/app/api/auth/[...all]/route.ts) strips `Set-Cookie` from session GETs.
+Better Auth can clear a cookie for an expired or revoked session. A delayed response could then
+clear a newer login. With this database-backed configuration, an invalid cookie can remain in the
+browser until expiry, sign-out or the next login. It grants no access. If the renewal POST commits
+but its response is lost, the browser can keep the old expiry and require sign-in again.
+
+### Sign-out and account changes
+
+Better Auth 1.7.32 can report sign-out success when the database rejects deletion. The sign-out hook
+reads the current session on the server and checks the result of
+[`revokeSession`](https://better-auth.com/docs/concepts/session-management) before clearing the
+cookie. A missing or expired session already has no access. If revocation cannot be confirmed,
+sign-out returns 503, records a fixed diagnostic without request data and lets the user retry.
+
+The [OAuth callback](../src/lib/auth.ts) uses
+[request-scoped storage](https://nodejs.org/api/async_context.html) to pass the browser's headers to
+the session adapter. After GitHub verification, the adapter removes the current session and inserts
+its replacement in one
+[transaction](https://www.postgresql.org/docs/current/tutorial-transactions.html). The transaction
+commits before Better Auth issues the new cookie. If either write fails, PostgreSQL preserves the
+previous session and the callback redirects home with localized feedback. Other browsers keep their
+own sessions. A late renewal POST can require another sign-in but cannot restore the old account.
+
+The [client](../src/lib/auth-client.ts) asks other signed-in tabs to recheck once per authenticated
+document, including after a GitHub redirect. Better Auth also sends a notification on sign-out.
+WebKit needs a first storage read to receive these events. No identity or token travels in the
+notification. A revoked session or changed user sends the stale page home. A failed check shows a
+localized retry message. With storage blocked or a tab suspended, the previous page can remain
+visible until a focus check or navigation. The server authorizes each protected request.
 
 Verify Better Auth's [rate limits](https://better-auth.com/docs/concepts/rate-limit) on the actual
 authentication routes. Direct server calls through `auth.api` bypass these limits. Enforce
@@ -51,11 +109,17 @@ Require `REGISTRATION_MODE` at startup. Validate it with Zod against the three e
 Stop startup if the variable is missing, empty or invalid. There is no runtime fallback. Use
 `REGISTRATION_MODE=invitation` in `.env.example` as the recommended starting value.
 
-| Mode         | New accounts                                                     | Existing accounts       |
-| ------------ | ---------------------------------------------------------------- | ----------------------- |
-| `open`       | A successful GitHub sign-in can create an account.               | Sign in normally.       |
-| `invitation` | Require a valid invitation code and a successful GitHub sign-in. | Sign in without a code. |
-| `closed`     | Block account creation even with a valid invitation.             | Sign in normally.       |
+| Mode         | New accounts                                                  | Existing accounts       |
+| ------------ | ------------------------------------------------------------- | ----------------------- |
+| `open`       | Allow registration after GitHub verifies the user's identity. | Sign in normally.       |
+| `invitation` | Require GitHub verification and a valid invitation code.      | Sign in without a code. |
+| `closed`     | Block account creation even with a valid invitation.          | Sign in normally.       |
+
+Better Auth 1.7.32 commits the new user and their link to GitHub before starting the session
+transaction. If session creation fails, the user is already registered. They can sign in with the
+same GitHub account even if an operator changes `REGISTRATION_MODE` to `closed` before they retry.
+When upgrading Better Auth, run [`bun run test:auth`](../tests/auth.test.ts) to verify both
+transactions.
 
 Enforce the active mode on the server before creating an account, including when a client calls the
 sign-in endpoint directly. Apply the same policy to future registration methods. Better Auth
@@ -67,6 +131,8 @@ Test new and returning users in every mode. Include missing and invalid codes, d
 registration that starts before the mode changes to `closed`.
 
 ### First account
+
+Once invitations are implemented, use the following procedure.
 
 1. Start with `REGISTRATION_MODE=invitation`. If a fresh installation starts in `closed` mode,
    switch it to `invitation` before registering.
@@ -107,7 +173,7 @@ tied to an email address. Version 1 has no invitation administration UI.
 Recheck the invitation before creating the account. Reject a code that expired, was revoked or was
 already used during the GitHub redirect. Consume it only when account creation commits. Canceling
 GitHub sign-in, signing in to an existing account or failing to create an account leaves the code
-unused.
+unused. If session creation fails after registration commits, the code stays consumed.
 
 Verify that concurrent attempts with the same code create at most one account and that a failed
 registration rolls back consumption. The

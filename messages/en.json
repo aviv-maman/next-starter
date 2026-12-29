@@ -1,6 +1,30 @@
 {
+  "Account": {
+    "email": "Email",
+    "failed": "Sign-out failed. Your session may still be active. Please try again.",
+    "method": "Sign-in method",
+    "name": "Name",
+    "profile": "Profile",
+    "session": "Current session",
+    "signedIn": "Signed in",
+    "signingOut": "Signing out…",
+    "signOut": "Sign out",
+    "title": "My account",
+    "userId": "User ID"
+  },
+  "Auth": {
+    "javascript": "Enable JavaScript to sign in or sign out.",
+    "rateLimited": "Too many attempts. Wait a moment and try again.",
+    "sessionError": "We couldn't check your session. Reload this page to try again."
+  },
   "Home": {
-    "description": "Edit <code>src/app/page.tsx</code> to change this page. The English text lives in <code>messages/en.json</code>."
+    "cancelled": "GitHub sign-in was canceled.",
+    "description": "Edit <code>src/app/page.tsx</code> to change this page. The English text lives in <code>messages/en.json</code>.",
+    "failed": "GitHub sign-in failed. Please try again.",
+    "registrationDisabled": "New accounts are unavailable. Sign in with an existing GitHub account for this app.",
+    "signIn": "Sign in with GitHub",
+    "signingIn": "Connecting to GitHub…",
+    "switchFailed": "GitHub sign-in did not complete. Your previous account is still signed in."
   },
   "NotFound": {
     "back": "Go to the home page",

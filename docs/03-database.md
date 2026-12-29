@@ -28,6 +28,18 @@ between requests. To run the [read-only connection check](../scripts/check-db.ts
 `DATABASE_URL`, use `node --conditions=react-server scripts/check-db.ts`. The check verifies pool
 reuse and a simple query.
 
+## Expired sessions
+
+Schedule [cleanup-sessions.sql](../scripts/cleanup-sessions.sql) daily in the deployment scheduler.
+Use the application role and the deployment's protected PostgreSQL connection settings. From the
+project root, run `psql -X -v ON_ERROR_STOP=1 -f scripts/cleanup-sessions.sql`. Monitor the exit
+status and the deleted row count. The app starts no background job.
+
+Better Auth rejects expired sessions even if no request deletes the row. The job removes obsolete
+tokens, IP addresses and user agents. It compares the UTC timestamps to the database clock
+independently of the scheduler's time zone. Measure the job on real data before adding an expiry
+index.
+
 ## Migration ownership
 
 Use the [Better Auth Drizzle adapter](https://better-auth.com/docs/adapters/drizzle) to integrate
@@ -37,8 +49,13 @@ features and review it alongside the application schema.
 Keep [Better Auth's four core tables](../src/db/schema/auth.ts) separate from application tables.
 Add application tables by feature in the same directory, for example `src/db/schema/invitations.ts`.
 
-When regenerating with the locked auth CLI, omit the legacy `relations()` helpers and their import.
-Keep the foreign keys, the user ID index and our unique constraint on `(providerId, accountId)`. The
+The [Better Auth CLI](https://better-auth.com/docs/concepts/cli) discovers the named `auth` export
+in [src/lib/auth.ts](../src/lib/auth.ts). The CLI needs runtime settings. Next.js loads the same
+module at request time so production builds need no secrets.
+
+Generate a separate preview with the locked CLI before editing the schema. Omit the legacy
+`relations()` helpers and their import, which are incompatible with the pinned Drizzle release. Keep
+the foreign keys, the user ID index and our unique constraint on `(providerId, accountId)`. The
 constraint prevents two users from linking the same provider identity, even concurrently.
 
 Use Drizzle Kit to [generate SQL migrations](https://orm.drizzle.team/docs/drizzle-kit-generate).
