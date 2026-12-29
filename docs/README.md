@@ -6,6 +6,7 @@
 - [Architecture](01-architecture.md) and
   [coding conventions](02-technology-stack.md#coding-conventions)
 - [Testing and delivery](05-delivery.md) and [security](07-security.md)
+- [Optional Caddy deployment](08-deployment.md) for a self-hosted server
 - [Optional agent skills](skills.md)
 
 ## Database and sign-in

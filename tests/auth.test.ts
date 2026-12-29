@@ -178,6 +178,7 @@ async function checkSessionResponse(response: Response, needsRefresh: boolean): 
   equal(response.status(), 200);
   equal(await response.headerValue("cache-control"), "no-store");
   const body = await response.json();
+  ok(body !== null, "Expected a signed-in session");
   // Compare only keys so a regression cannot print a token in CI.
   deepStrictEqual(Object.keys(body).sort(), ["needsRefresh", "session", "user"]);
   deepStrictEqual(Object.keys(body.user), ["id"]);
@@ -186,11 +187,22 @@ async function checkSessionResponse(response: Response, needsRefresh: boolean): 
 }
 
 async function checkBrowserSession(page: Page, navigate: () => Promise<unknown>): Promise<void> {
-  // The signed-out page can still be checking its session when the next sign-in starts.
+  // Ignore history updates and requests from the outgoing page before the new document commits.
+  const main = page.mainFrame();
+  const timeout = 10_000;
   const [request] = await Promise.all([
     page
-      .waitForEvent("framenavigated", (frame) => frame === page.mainFrame())
-      .then(() => page.waitForRequest(sessionURL, { timeout: 10_000 })),
+      .waitForResponse(
+        (res) => res.request().isNavigationRequest() && res.frame() === main && res.ok(),
+        { timeout },
+      )
+      .then((res) =>
+        page.waitForEvent("framenavigated", {
+          predicate: (frame) => frame === main && frame.url() === res.url(),
+          timeout,
+        }),
+      )
+      .then(() => page.waitForRequest(sessionURL, { timeout })),
     navigate(),
   ]);
   equal(request.method(), "GET");
