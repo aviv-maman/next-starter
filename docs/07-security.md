@@ -16,9 +16,14 @@ untrusted. See [Next.js authentication guidance](https://nextjs.org/docs/app/gui
 The [Next.js configuration](../next.config.ts) applies the
 [response headers](https://nextjs.org/docs/app/api-reference/config/next-config-js/headers) to every
 path. Block framing and content sniffing, limit cross-origin referrer details and disable camera,
-microphone and geolocation access. The content security policy covers framing only. Keep the
+microphone and geolocation access. The content security policy blocks base URL changes and embedded
+objects, and limits form submissions to the same origin. It does not restrict scripts. Keep the
 framework signature and production browser source maps disabled. The
 [HTTP regression](../tests/e2e/headers.http.ts) checks both successful and missing pages.
+
+For public deployments, put a
+[reverse proxy](https://nextjs.org/docs/app/guides/self-hosting#reverse-proxy) in front of the
+loopback server. Terminate HTTPS there and limit request sizes and timeouts.
 
 ## Database access
 

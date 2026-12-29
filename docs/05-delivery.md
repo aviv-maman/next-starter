@@ -38,7 +38,20 @@ Test important behavior, security boundaries and real regressions. Keep setup sm
 credentials and disposable databases. Verify authorization on the server.
 
 [CI](../.github/workflows/ci.yml) runs lint, type checks, unit tests, production startup, HTTP,
-Chromium and WebKit. Local `bun run check` also covers Firefox and emulated mobile Chrome.
+Chromium, WebKit and a separate database test. Local `bun run check` also covers Firefox and
+emulated mobile Chrome.
+
+Run `bun run test:db` separately with `initdb`, `pg_ctl`, `psql` and `openssl` on `PATH` as a
+non-root user. The [database test](../tests/database.test.ts) creates a temporary loopback cluster
+and its own credentials. It applies migrations twice, checks provider identity ownership and
+exercises the runtime role and pool. Both the application and migration commands must reject
+untrusted and mismatched certificates. These checks cover the test grants. Verify each deployment's
+grants separately.
+
+The
+[Ubuntu 24.04 runner](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md#postgresql)
+currently provides PostgreSQL 16. CI prints the selected binary directory and server version so
+changes to the runner image are visible in the log.
 
 [Playwright](../playwright.config.ts) builds isolated copies of the app and error fixture. Import
 `test` from the [error fixture](../tests/errors/fixture.ts) in error specs. Both apps start even for

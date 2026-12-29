@@ -6,11 +6,11 @@ import { getTranslations } from "next-intl/server";
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations();
 
-  return { title: { absolute: `${t("Errors.missing")} · ${t("Common.appName")}` } };
+  return { title: { absolute: `${t("NotFound.missing")} · ${t("Common.appName")}` } };
 }
 
 export default async function NotFoundPage(): Promise<ReactElement> {
-  const t = await getTranslations("Errors");
+  const t = await getTranslations("NotFound");
 
   return (
     <main>

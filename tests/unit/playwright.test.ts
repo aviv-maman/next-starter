@@ -4,7 +4,7 @@ import { cpSync, mkdirSync, mkdtempDisposableSync, writeFileSync } from "node:fs
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { browserEnvironment, projectRoot } from "../env.ts";
+import { projectRoot, testEnvironment } from "../env.ts";
 
 const cli = fileURLToPath(import.meta.resolve("@playwright/test/cli"));
 
@@ -12,7 +12,7 @@ test("editor discovery loads the config without a launcher and finds both browse
   const options = {
     cwd: resolve(projectRoot, ".."),
     encoding: "utf8",
-    env: browserEnvironment(process.env),
+    env: testEnvironment(process.env),
   } as const;
   const config = join(projectRoot, "playwright.config.ts");
 
@@ -56,7 +56,7 @@ test("nested suite names cannot select the wrong test application", () => {
   const list = execFileSync(
     process.execPath,
     [cli, "test", "--list", "--project=chromium", "--reporter=list"],
-    { cwd, encoding: "utf8", env: browserEnvironment(process.env) },
+    { cwd, encoding: "utf8", env: testEnvironment(process.env) },
   );
   match(list, /e2e\/errors/);
   match(list, /errors\/e2e/);

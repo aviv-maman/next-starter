@@ -18,8 +18,11 @@ When saving changes, check permissions again and use the verified session to ide
 
 The [root layout](../src/app/layout.tsx) renders
 [NextIntlClientProvider](https://next-intl.dev/docs/usage/configuration#nextintlclientprovider) on
-the server. Inside it, [Providers](../src/app/providers.tsx) is a Client Component that returns its
-children unchanged. Keep this starter file for shared client-side providers.
+the server. Pass only the
+[messages needed by Client Components](https://next-intl.dev/docs/environments/server-client-components#option-3-providing-individual-messages)
+to this provider. Currently the page error boundary needs only `Errors`. Keep page translations on
+the server. Inside the provider, [Providers](../src/app/providers.tsx) returns its children
+unchanged. Keep this starter file for shared client-side providers.
 
 Keep translated default titles and the child page title template in the root layout. The
 [missing page](../src/app/not-found.tsx) links home. The [page error](../src/app/error.tsx) uses the
@@ -42,8 +45,10 @@ document and there is no new
 fallback. A later alert can still cause a second spoken announcement. Recheck the announcer's shadow
 DOM and timing when upgrading Next.js.
 
-Before introducing forms, verify labels, associated errors, first invalid field focus and
-[accessible feedback](https://www.w3.org/WAI/tutorials/forms/notifications/).
+Use native forms for submissions. When a form needs pending state and error feedback, use
+[useActionState](https://react.dev/reference/react/useActionState) with the form action. Keep
+ordinary controls such as retry buttons as buttons. Verify labels, associated errors, first invalid
+field focus and [accessible feedback](https://www.w3.org/WAI/tutorials/forms/notifications/).
 
 ## Organization
 

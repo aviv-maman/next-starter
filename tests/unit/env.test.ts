@@ -6,7 +6,7 @@ import {
   PHASE_PRODUCTION_SERVER,
 } from "next/constants.js";
 import nextConfig from "../../next.config.ts";
-import { validateRuntimeEnv } from "../../src/env.ts";
+import { databaseSsl, validateRuntimeEnv } from "../../src/env.ts";
 
 const database = { DATABASE_URL: "postgresql://localhost/starter" };
 
@@ -57,6 +57,11 @@ test("database URLs need a PostgreSQL host and a database name", () => {
     "postgres://localhost:0/starter",
     "postgres://user%zz@localhost/starter",
     "postgres://user:private%2@localhost/starter",
+    "postgres://user%00@localhost/starter",
+    "postgres://user:private%00@localhost/starter",
+    "postgres://local%00host/starter",
+    "postgres://localhost/starter%00",
+    "postgres://localhost/starter\0",
     "postgres://localhost/starter%FF",
     "postgres://localhost/starter?",
     "postgres://localhost/starter#",
@@ -68,6 +73,15 @@ test("database URLs need a PostgreSQL host and a database name", () => {
     throws(() => validateRuntimeEnv({ DATABASE_URL: url }), {
       message: "Invalid environment variables: DATABASE_URL",
     });
+  }
+});
+
+test("only numeric loopback database hosts allow plaintext", () => {
+  for (const host of ["127.0.0.1", "[::1]"]) {
+    equal(databaseSsl(`postgresql://${host}/starter`), false);
+  }
+  for (const host of ["localhost", "127.0.0.1.example.com", "db.example.com", "192.0.2.1"]) {
+    equal(databaseSsl(`postgresql://${host}/starter`), "verify-full");
   }
 });
 

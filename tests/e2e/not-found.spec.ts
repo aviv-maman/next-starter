@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import messages from "../../messages/en.json" with { type: "json" };
+import messages from "../../messages/en-shared.json" with { type: "json" };
 
 const { appName } = messages.Common;
 

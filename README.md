@@ -21,4 +21,5 @@ Edit [the page](src/app/page.tsx) or [its English messages](messages/en.json). S
 
 - Enable [Git hooks](https://git-scm.com/docs/githooks) once per clone with `bun run hooks:install`.
 - Install browsers once with `bun run playwright install chromium firefox webkit`.
-- Run `bun run check` before review. See [delivery](docs/05-delivery.md) for focused commands.
+- Run `bun run check` before review. Run `bun run test:db` separately for PostgreSQL changes. See
+  [delivery](docs/05-delivery.md#verification) for prerequisites.

@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import messages from "../../messages/en.json" with { type: "json" };
+import messages from "../../messages/en-shared.json" with { type: "json" };
 import { test } from "./fixture.ts";
 
 const { appName } = messages.Common;
@@ -10,6 +10,7 @@ test.beforeEach(async ({ page }) => {
 
 for (const target of ["page", "layout", "same title"]) {
   const sameTitle = target === "same title";
+  const recoveredTitle = sameTitle ? appName : "Recovered";
   const scenario = sameTitle ? "a page error with the same title" : `a ${target} error`;
   test(`retry recovers from ${scenario} without displaying diagnostics`, async ({
     baseURL,
@@ -43,8 +44,8 @@ for (const target of ["page", "layout", "same title"]) {
       return events;
     });
     await page.keyboard.press("Enter");
-    await expect(page).toHaveTitle(sameTitle ? appName : "Recovered");
-    const destination = main.getByRole("heading", { level: 1, name: "Recovered" });
+    await expect(page).toHaveTitle(recoveredTitle);
+    const destination = main.getByRole("heading", { level: 1, name: recoveredTitle });
     await expect(destination).toBeVisible();
     await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
     const announcement = page.getByRole("alert").filter({ hasText: /\S/ });
@@ -55,8 +56,8 @@ for (const target of ["page", "layout", "same title"]) {
     await expect(cue).toHaveCount(1);
     if (sameTitle) await expect(destination).toBeFocused();
     const announced = (await announcement.count()) === 1;
-    if (announced) await expect(announcement).toHaveText("Recovered");
-    expect(await headingFocus.jsonValue()).toEqual(announced ? [] : ["Recovered"]);
+    if (announced) await expect(announcement).toHaveText(recoveredTitle);
+    expect(await headingFocus.jsonValue()).toEqual(announced ? [] : [recoveredTitle]);
     await headingFocus.dispose();
 
     await page.keyboard.press("Tab");
