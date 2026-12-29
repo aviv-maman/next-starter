@@ -1,0 +1,96 @@
+import type { ReactElement } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { getTranslations } from "next-intl/server";
+import { getDirectory } from "@/features/admin/users";
+import { SessionStatus } from "@/features/auth/session-status";
+import { permissions } from "@/lib/permissions";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Admin");
+
+  return { title: t("title") };
+}
+
+export default async function AdminPage({
+  searchParams,
+}: PageProps<"/admin">): Promise<ReactElement> {
+  const [t, directory] = await Promise.all([getTranslations(), searchParams.then(getDirectory)]);
+  const { admin, filter, hasNext, users } = directory;
+  const { page, search, status } = filter;
+
+  return (
+    <main style={{ overflowWrap: "anywhere" }}>
+      <h1>{t("Admin.title")}</h1>
+      <Link href="/account">{t("Account.title")}</Link>
+      <h2>{t("Admin.users")}</h2>
+      <search>
+        <form action="/admin" method="get">
+          <label htmlFor="search">{t("Admin.search")}</label>{" "}
+          <input
+            autoCapitalize="none"
+            autoComplete="off"
+            defaultValue={search}
+            id="search"
+            maxLength={128}
+            name="search"
+            spellCheck={false}
+            type="search"
+          />{" "}
+          <label htmlFor="status">{t("Admin.status")}</label>{" "}
+          <select defaultValue={status} id="status" name="status">
+            <option value="all">{t("Admin.all")}</option>
+            <option value="active">{t("Admin.active")}</option>
+            <option value="banned">{t("Admin.banned")}</option>
+          </select>{" "}
+          <button type="submit">{t("Admin.apply")}</button>{" "}
+          {/* A document navigation also clears unsent edits when the URL is already /admin. */}
+          <a href="/admin">{t("Admin.clear")}</a>
+        </form>
+      </search>
+      {users.length === 0 && <p>{t("Admin.empty")}</p>}
+      <ul>
+        {users.map((user) => {
+          const identity = (
+            <>
+              <bdi>{user.name}</bdi> (<bdi>{user.email}</bdi>)
+            </>
+          );
+
+          return (
+            <li key={user.id}>
+              {permissions.getUser ? (
+                <Link href={`/admin/${user.id}`} prefetch={false}>
+                  {identity}
+                </Link>
+              ) : (
+                identity
+              )}{" "}
+              {user.banned ? t("Admin.banned") : t("Admin.active")}
+            </li>
+          );
+        })}
+      </ul>
+      {(page > 1 || hasNext) && (
+        <nav aria-label={t("Admin.pages")}>
+          {page > 1 && (
+            <Link href={{ pathname: "/admin", query: { ...filter, page: page - 1 } }}>
+              {t("Admin.previous")}
+            </Link>
+          )}{" "}
+          {t("Admin.page", { page })}{" "}
+          {hasNext && (
+            <Link href={{ pathname: "/admin", query: { ...filter, page: page + 1 } }}>
+              {t("Admin.next")}
+            </Link>
+          )}
+        </nav>
+      )}
+      <SessionStatus
+        failure={t("Auth.sessionError")}
+        signedInAt={admin.createdAt.getTime()}
+        userId={admin.user.id}
+      />
+    </main>
+  );
+}

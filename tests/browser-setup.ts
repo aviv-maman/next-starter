@@ -3,6 +3,7 @@ import { once } from "node:events";
 import { mkdtempDisposableSync, rmSync, writeSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import type { Page } from "@playwright/test";
 import { authEnvironment, browserURL, prepareBrowserBuild, projectRoot } from "./env.ts";
 
 const cli = fileURLToPath(import.meta.resolve("next/dist/bin/next"));
@@ -10,7 +11,7 @@ const cli = fileURLToPath(import.meta.resolve("next/dist/bin/next"));
 type StartServer = (
   lifetime: AsyncDisposableStack,
   mode: "open" | "invitation" | "closed",
-  clockLagMs?: number,
+  options?: { adminIds?: string[]; clockLagMs?: number },
 ) => Promise<void>;
 
 export async function buildApplication(
@@ -54,14 +55,19 @@ export async function buildApplication(
     });
   }
 
-  return async (lifetime, mode, clockLagMs = 0) => {
+  return async (lifetime, mode, { adminIds = [], clockLagMs = 0 } = {}) => {
     const github = pathToFileURL(resolve(projectRoot, "tests/github.ts")).href;
     const server = spawn(
       process.execPath,
       ["--import", github, cli, "start", "--hostname", url.hostname, "--port", url.port || "80"],
       {
         cwd: app.path,
-        env: { ...env, REGISTRATION_MODE: mode, TEST_CLOCK_LAG_MS: String(clockLagMs) },
+        env: {
+          ...env,
+          ADMIN_USER_IDS: adminIds.join(", "),
+          REGISTRATION_MODE: mode,
+          TEST_CLOCK_LAG_MS: String(clockLagMs),
+        },
         stdio: ["ignore", "pipe", "inherit"],
       },
     );
@@ -90,6 +96,17 @@ export async function buildApplication(
     await response.body?.cancel();
     if (!response.ok) throw new Error(`Test server returned ${response.status}`);
   };
+}
+
+export async function signInDirectly(page: Page, code: "alex" | "sam"): Promise<void> {
+  const response = await page.request.post("/api/auth/sign-in/social", {
+    data: { callbackURL: "/account", provider: "github", requestSignUp: true },
+    headers: { origin: browserURL(false) },
+  });
+  if (response.status() !== 200) throw new Error(`Sign-in returned ${response.status()}`);
+  const state = new URL((await response.json()).url).searchParams.get("state");
+  if (!state) throw new Error("Missing OAuth state");
+  await page.goto(`/api/auth/callback/github?${new URLSearchParams({ code, state })}`);
 }
 
 export default async function setup(): Promise<() => Promise<void>> {

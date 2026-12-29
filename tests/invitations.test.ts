@@ -109,7 +109,7 @@ test("GitHub registration with single-use invitations", async (t) => {
     "an invitation expiring during a row lock fails even with a slow app clock",
     async () => {
       await using server = new AsyncDisposableStack();
-      await start(server, "invitation", 10_000);
+      await start(server, "invitation", { clockLagMs: 10_000 });
       const locked = issue();
       const finish = await begin(locked.code);
       const owner = await connect({ ssl: false, url: migration });

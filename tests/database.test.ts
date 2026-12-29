@@ -1,6 +1,7 @@
 import { equal, match, ok } from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { test } from "node:test";
+import { revokeSessions } from "../src/db/admin.ts";
 import { closeDb, getDb } from "../src/db/client.ts";
 import { authEnvironment, projectRoot, testEnvironment } from "./env.ts";
 import { startPostgres } from "./postgres.ts";
@@ -72,7 +73,11 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
     equal(mock.callCount(), 1);
     match(mock.calls[0]?.arguments[0] ?? "", /^\s*select\b/i);
   });
-  sql("starter", "SET ROLE starter_app; DELETE FROM session WHERE user_id = 'other'");
+  await t.test("one session can only be revoked for its owner", async () => {
+    equal(await revokeSessions("test", "session"), false);
+    equal(await revokeSessions("other", "session"), true);
+    equal(await revokeSessions("other", "session"), false);
+  });
 
   const runtimeArgs = ["--conditions=react-server", "scripts/check-db.ts"];
   execFileSync(process.execPath, runtimeArgs, {

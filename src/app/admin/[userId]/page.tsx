@@ -1,0 +1,153 @@
+import type { ReactElement } from "react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { getFormatter, getTranslations } from "next-intl/server";
+import { type Control, ModerationForms } from "@/features/admin/moderation-forms";
+import { getAdminUser } from "@/features/admin/users";
+import { SessionStatus } from "@/features/auth/session-status";
+import { canModerate, permissions } from "@/lib/permissions";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("Admin");
+
+  return { title: t("details") };
+}
+
+export default async function AdminUserPage({
+  params,
+}: PageProps<"/admin/[userId]">): Promise<ReactElement> {
+  const [t, format, data] = await Promise.all([
+    getTranslations(),
+    getFormatter(),
+    params.then(({ userId }) => getAdminUser(userId)),
+  ]);
+  const { admin, profile, protectedAccount, sessions } = data;
+  const time = (date: Date): ReactElement => (
+    <time dateTime={date.toISOString()}>
+      {format.dateTime(date, { dateStyle: "medium", timeStyle: "long", timeZone: "UTC" })}
+    </time>
+  );
+  const controls: Control[] = [];
+  if (!profile.banned && canModerate("ban")) {
+    controls.push({
+      confirm: t("Admin.confirmBan"),
+      durationLabel: t("Admin.duration"),
+      label: t("Admin.ban"),
+      operation: "ban",
+      options: (
+        <>
+          {[1, 7, 30].map((days) => (
+            <option key={days} value={days}>
+              {t("Admin.days", { days })}
+            </option>
+          ))}
+          <option value="permanent">{t("Admin.permanent")}</option>
+        </>
+      ),
+      reasonLabel: t("Admin.reason"),
+    });
+  }
+  if (profile.banned && canModerate("unban")) {
+    controls.push({
+      banRevision: profile.banRevision,
+      confirm: t("Admin.confirmUnban"),
+      label: t("Admin.unban"),
+      operation: "unban",
+    });
+  }
+  if (sessions.length > 0 && canModerate("revokeSession")) {
+    controls.push({
+      confirm: t("Admin.confirmRevoke"),
+      fields: (
+        <p>
+          <label htmlFor="sessionId">{t("Admin.session")}</label>{" "}
+          <select id="sessionId" name="sessionId" required>
+            <option value="">{t("Admin.choose")}</option>
+            {sessions.map((item, index) => (
+              <option key={item.id} value={item.id}>
+                {index + 1}
+              </option>
+            ))}
+          </select>
+        </p>
+      ),
+      label: t("Admin.revoke"),
+      operation: "revokeSession",
+    });
+  }
+  if (canModerate("revokeAll") && (!permissions.listSessions || sessions.length > 0)) {
+    controls.push({
+      confirm: t("Admin.confirmAll"),
+      label: t("Admin.revokeAll"),
+      operation: "revokeAll",
+    });
+  }
+
+  return (
+    <main style={{ overflowWrap: "anywhere" }}>
+      <h1>{t("Admin.details")}</h1>
+      <Link href="/account">{t("Account.title")}</Link>{" "}
+      {permissions.listUsers && <Link href="/admin">{t("Admin.title")}</Link>}
+      <dl>
+        <dt>{t("Account.name")}</dt>
+        <dd>
+          <bdi>{profile.name}</bdi>
+        </dd>
+        <dt>{t("Account.email")}</dt>
+        <dd>
+          <bdi>{profile.email}</bdi>
+        </dd>
+        <dt>{t("Account.userId")}</dt>
+        <dd>
+          <code>{profile.id}</code>
+        </dd>
+        <dt>{t("Admin.created")}</dt>
+        <dd>{time(profile.createdAt)}</dd>
+        <dt>{t("Admin.status")}</dt>
+        <dd>{profile.banned ? t("Admin.banned") : t("Admin.active")}</dd>
+        {profile.banned && (
+          <>
+            <dt>{t("Admin.reason")}</dt>
+            <dd>
+              <bdi>{profile.banReason}</bdi>
+            </dd>
+            <dt>{t("Admin.until")}</dt>
+            <dd>{profile.banExpires ? time(profile.banExpires) : t("Admin.permanent")}</dd>
+          </>
+        )}
+      </dl>
+      {permissions.listSessions && (
+        <>
+          <h2>{t("Admin.sessions")}</h2>
+          {sessions.length === 0 ? (
+            <p>{t("Admin.noSessions")}</p>
+          ) : (
+            <ol>
+              {sessions.map((item) => (
+                <li key={item.id}>
+                  {t("Account.signedIn")} {time(item.createdAt)}. {t("Admin.expires")}{" "}
+                  {time(item.expiresAt)}.
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
+      )}
+      {protectedAccount ? (
+        <p>{t("Admin.protected")}</p>
+      ) : (
+        <ModerationForms
+          key={profile.id}
+          controls={controls}
+          pendingLabel={t("Admin.pending")}
+          userId={profile.id}
+        />
+      )}
+      <SessionStatus
+        failure={t("Auth.sessionError")}
+        signedInAt={admin.createdAt.getTime()}
+        userId={admin.user.id}
+      />
+    </main>
+  );
+}

@@ -62,12 +62,15 @@ Generate a separate preview with the locked CLI before editing the schema. Keep 
 [relation definitions](https://orm.drizzle.team/docs/relations#relations-parts) take precedence.
 Changing only these definitions requires no SQL migration.
 
-Preserve the foreign keys, user ID indexes and two changes to the CLI output.
+Preserve the foreign keys, user ID indexes and three changes to the CLI output.
 
 - Set `optional: false` on the account and session relations to `user`. Both foreign keys are
   non-null and cascade on deletion, so each row has a user.
 - Keep the unique constraint on `(providerId, accountId)`. It prevents two users from claiming the
   same provider identity while allowing different providers to assign the same account ID.
+- Keep the application-owned `user.banRevision` counter. Each new ban increments it in the same
+  update. Never reset it on unban or expiry. A stale form must not lift a replacement ban, even if
+  it has the same reason and duration.
 
 Use Drizzle Kit to [generate SQL migrations](https://orm.drizzle.team/docs/drizzle-kit-generate).
 Review the SQL, keep migrations in version control and
