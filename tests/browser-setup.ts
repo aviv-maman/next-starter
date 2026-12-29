@@ -1,10 +1,9 @@
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
 import { once } from "node:events";
 import { mkdtempDisposableSync, rmSync, writeSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { browserURL, prepareBrowserBuild, projectRoot } from "./env.ts";
+import { authEnvironment, browserURL, prepareBrowserBuild, projectRoot } from "./env.ts";
 
 const cli = fileURLToPath(import.meta.resolve("next/dist/bin/next"));
 
@@ -19,12 +18,12 @@ export async function buildApplication(
   database = "postgresql://test@127.0.0.1:1/starter_test",
 ): Promise<StartServer> {
   const app = resources.use(mkdtempDisposableSync(resolve(projectRoot, ".browser-")));
-  const env = prepareBrowserBuild(app.path, errors, process.env);
+  const buildEnv = prepareBrowserBuild(app.path, errors, process.env);
   const url = new URL(browserURL(errors));
   // Start Next directly so disconnect cleanup owns the build process too.
   let child: ChildProcess = spawn(process.execPath, [cli, "build"], {
     cwd: app.path,
-    env,
+    env: buildEnv,
     stdio: "inherit",
   });
   // VS Code can disconnect without running global teardown.
@@ -45,11 +44,7 @@ export async function buildApplication(
   const [code] = await once(child, "close");
   if (code !== 0) throw new Error("Test application build failed");
   // Builds must work without credentials.
-  env.BETTER_AUTH_SECRET = randomBytes(32).toString("hex");
-  env.BETTER_AUTH_URL = url.origin;
-  env.DATABASE_URL = database;
-  env.GITHUB_CLIENT_ID = "synthetic-client";
-  env.GITHUB_CLIENT_SECRET = "synthetic-secret";
+  const env = { ...buildEnv, ...authEnvironment(url.origin, database) };
   if (!errors) {
     execFileSync(process.execPath, ["--test", "tests/startup.test.ts"], {
       cwd: projectRoot,

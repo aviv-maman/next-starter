@@ -44,9 +44,10 @@ Firefox and emulated mobile Chrome.
 Run `bun run test:db` separately with `initdb`, `pg_ctl`, `psql` and `openssl` on `PATH` as a
 non-root user. The [database test](../tests/database.test.ts) creates a temporary loopback cluster
 and its own credentials. It applies migrations twice, checks provider identity ownership and
-exercises the runtime role and pool. Both the application and migration commands must reject
-untrusted and mismatched certificates. These checks cover the test grants. Verify each deployment's
-grants separately.
+exercises the runtime role and pool. It counts driver calls after setup to verify that a successful
+session lookup and a provider account lookup each load their user in one `SELECT`. Both the
+application and migration commands must reject untrusted and mismatched certificates. These checks
+cover the test grants. Verify each deployment's grants separately.
 
 Run `bun run test:auth` with the same tools and Playwright Chromium and WebKit. The
 [authentication test](../tests/auth.test.ts) uses a fresh cluster and an isolated production build.

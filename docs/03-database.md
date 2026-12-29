@@ -42,9 +42,9 @@ index.
 
 ## Migration ownership
 
-Use the [Better Auth Drizzle adapter](https://better-auth.com/docs/adapters/drizzle) to integrate
-authentication with the application database. Generate the authentication schema from the enabled
-features and review it alongside the application schema.
+Use the [Relations v2 adapter](https://better-auth.com/docs/adapters/drizzle#drizzle-relations-v2)
+with [joins](https://better-auth.com/docs/adapters/drizzle#joins) enabled. Better Auth reads the
+session and its user in one SQL statement.
 
 Keep [Better Auth's four core tables](../src/db/schema/auth.ts) separate from application tables.
 Add application tables by feature in the same directory, for example `src/db/schema/invitations.ts`.
@@ -53,10 +53,17 @@ The [Better Auth CLI](https://better-auth.com/docs/concepts/cli) discovers the n
 in [src/lib/auth.ts](../src/lib/auth.ts). The CLI needs runtime settings. Next.js loads the same
 module at request time so production builds need no secrets.
 
-Generate a separate preview with the locked CLI before editing the schema. Omit the legacy
-`relations()` helpers and their import, which are incompatible with the pinned Drizzle release. Keep
-the foreign keys, the user ID index and our unique constraint on `(providerId, accountId)`. The
-constraint prevents two users from linking the same provider identity, even concurrently.
+Generate a separate preview with the locked CLI before editing the schema. Keep the generated
+`authRelations` after `defineRelations(schema)` in the [database client](../src/db/client.ts) so the
+[relation definitions](https://orm.drizzle.team/docs/relations#relations-parts) take precedence.
+Changing only these definitions requires no SQL migration.
+
+Preserve the foreign keys, user ID indexes and two changes to the CLI output.
+
+- Set `optional: false` on the account and session relations to `user`. Both foreign keys are
+  non-null and cascade on deletion, so each row has a user.
+- Keep the unique constraint on `(providerId, accountId)`. It prevents two users from claiming the
+  same provider identity while allowing different providers to assign the same account ID.
 
 Use Drizzle Kit to [generate SQL migrations](https://orm.drizzle.team/docs/drizzle-kit-generate).
 Review the SQL, keep migrations in version control and

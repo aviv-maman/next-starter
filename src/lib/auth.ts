@@ -1,13 +1,13 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { drizzleAdapter } from "@better-auth/drizzle-adapter";
+import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import type { Session } from "better-auth";
 import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { deleteSessionCookie } from "better-auth/cookies";
 import { betterAuth } from "better-auth/minimal";
-import { getDb } from "@/db/client";
-import * as schema from "@/db/schema/auth";
-import { validateRuntimeEnv } from "@/env";
+import { getDb } from "../db/client.ts";
+import * as schema from "../db/schema/auth.ts";
+import { validateRuntimeEnv } from "../env.ts";
 
 const env = validateRuntimeEnv(process.env);
 const callbackHeaders = new AsyncLocalStorage<Headers>();
@@ -90,6 +90,7 @@ const browserSession = createAuthMiddleware(async (ctx) => {
 
 export const auth = betterAuth({
   account: { accountLinking: { enabled: false }, encryptOAuthTokens: true },
+  advanced: { database: { joins: true } },
   baseURL: env.BETTER_AUTH_URL,
   database: sessionDatabase,
   hooks: {

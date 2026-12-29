@@ -433,6 +433,17 @@ test("GitHub OAuth, session lifecycle and registration policy", async () => {
 
   const samId = sql("starter", samRegistration);
   ok(samId, "Sam's GitHub registration must survive a failed session insert");
+  // Each GitHub ID belongs to the opposite user at a second provider.
+  equal(
+    sql(
+      "starter",
+      `INSERT INTO account (id, provider_id, account_id, user_id, updated_at)
+       SELECT 'other-' || a.id, 'other', a.account_id, u.id, now()
+       FROM account AS a JOIN "user" AS u ON u.id <> a.user_id
+       WHERE a.provider_id = 'github'`,
+    ),
+    "INSERT 0 2",
+  );
   await using server = new AsyncDisposableStack();
   await start(server, "closed");
   await checkBrowserSession(page, () => page.goto("/account"));
