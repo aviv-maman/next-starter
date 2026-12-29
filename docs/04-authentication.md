@@ -235,6 +235,12 @@ themselves or each other. Revoke one session or all sessions to require a fresh 
 blocks sign-in for 1, 7 or 30 days, or until explicitly lifted. Keep reasons short and free of
 sensitive information. Only administrators see them. Unbanning never restores old sessions.
 
+Each successful ban, unban, single-session revocation or bulk revocation creates one
+[audit event](03-database.md#administration-audit-log). If the event cannot be saved, PostgreSQL
+rolls back the change. Denied, invalid and stale submissions create no event. The log covers
+administrator actions only. Automatic ban expiry and personal session controls are outside its
+scope.
+
 If a ban fails to save, the form keeps the reason and duration while you stay on the user page, even
 if you revoke sessions. Check the details and confirm again before retrying. An unban applies only
 to the revision shown when the form was opened. PostgreSQL

@@ -47,7 +47,8 @@ and its own credentials. It applies migrations twice, checks provider identity o
 exercises the runtime role and pool. It counts driver calls after setup to verify that a successful
 session lookup and a provider account lookup each load their user in one `SELECT`. Both the
 application and migration commands must reject untrusted and mismatched certificates. These checks
-cover the test grants. Verify each deployment's grants separately.
+cover the test grants. The suite also verifies the audit table's column permissions and the
+retention cutoff. Verify each deployment's grants separately.
 
 Run `bun run test:auth` with the same tools and Playwright Chromium and WebKit. The
 [authentication test](../tests/auth.test.ts) uses a fresh cluster and an isolated production build.
@@ -89,9 +90,11 @@ database and synthetic users. Chromium checks operator assignment, stale forms a
 closed plugin routes, pagination, clearing filters, session privacy, revocation, bans and recovery.
 Two tabs verify that a stale unban leaves a newer ban in place. A frozen application clock checks
 the exact expiry instant and the following millisecond. Two checks hold the user row while GitHub
-sign-in tries to issue a session or clear an expired ban. Denying session deletion during a ban
-intentionally produces a fixed diagnostic. The suite checks the saved reason and expiry after
-revoking sessions between a failed ban and its retry, with both edited and untouched drafts.
+sign-in tries to issue a session or clear an expired ban. The suite verifies the administrator,
+target, action and session count in the audit log. Denying session deletion or audit insertion
+during a ban rolls back the change and intentionally produces a fixed diagnostic. The suite checks
+the saved reason and expiry after revoking sessions between a failed ban and its retry, with both
+edited and untouched drafts.
 
 The
 [Ubuntu 24.04 runner](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md#postgresql)

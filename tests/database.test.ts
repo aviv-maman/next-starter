@@ -1,5 +1,6 @@
 import { equal, match, ok } from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { revokeSessions } from "../src/db/admin.ts";
 import { closeDb, getDb } from "../src/db/client.ts";
@@ -74,10 +75,41 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
     equal(mock.callCount(), 1);
     match(mock.calls[0]?.arguments[0] ?? "", /^\s*select\b/i);
   });
-  await t.test("one session can only be revoked for its owner", async () => {
-    equal(await revokeSessions("test", "session"), false);
-    equal(await revokeSessions("other", "session"), true);
-    equal(await revokeSessions("other", "session"), false);
+
+  await t.test("the runtime role can only append the four audit fields", () => {
+    equal(
+      sql(
+        "starter",
+        `SELECT string_agg(column_name, ',' ORDER BY column_name)
+          FROM information_schema.columns
+          WHERE table_schema = 'public' AND table_name = 'audit_event'`,
+      ),
+      "action,actor_id,affected_sessions,created_at,id,target_id",
+    );
+    equal(
+      sql(
+        "starter",
+        `SELECT has_any_column_privilege('starter_app', 'audit_event', 'SELECT, UPDATE')
+          OR has_table_privilege('starter_app', 'audit_event', 'DELETE, TRUNCATE')
+          OR has_column_privilege('starter_app', 'audit_event', 'id', 'INSERT')
+          OR has_column_privilege('starter_app', 'audit_event', 'created_at', 'INSERT')
+          OR has_any_column_privilege('starter_issuer', 'audit_event', 'SELECT, INSERT, UPDATE')
+          OR has_table_privilege('starter_issuer', 'audit_event', 'DELETE, TRUNCATE')`,
+      ),
+      "f",
+    );
+  });
+
+  await t.test("only a successful revocation for the session owner creates an event", async () => {
+    const target = { actorId: "test", targetId: "other" };
+    equal(await revokeSessions({ actorId: "other", targetId: "test" }, "session"), false);
+    equal(await revokeSessions(target, "session"), true);
+    equal(await revokeSessions(target, "session"), false);
+    equal(await revokeSessions(target), false);
+    equal(
+      sql("starter", "SELECT actor_id, target_id, action, affected_sessions FROM audit_event"),
+      "test|other|revokeSession|1",
+    );
   });
 
   await t.test(
@@ -106,8 +138,41 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
         sql("starter", "SELECT string_agg(id, ',' ORDER BY id) FROM session"),
         "expired,foreign,replacement",
       );
+      equal(sql("starter", "SELECT count(*) FROM audit_event"), "1");
     },
   );
+
+  await t.test("audit cleanup honors the configured window and keeps the exact boundary", () => {
+    const cleanup = readFileSync(new URL("../scripts/cleanup-audit.sql", import.meta.url), "utf8");
+    const retained = "SELECT string_agg(target_id, ',' ORDER BY target_id) FROM audit_event";
+    sql(
+      "starter",
+      `CREATE ROLE starter_retention;
+       GRANT USAGE ON SCHEMA public TO starter_retention;
+       GRANT DELETE, SELECT (created_at) ON audit_event TO starter_retention;
+       BEGIN;
+       INSERT INTO audit_event (actor_id, target_id, action, affected_sessions, created_at)
+         VALUES ('test', 'old', 'ban', 0, now() - interval '2160 hours 1 second'),
+                ('test', 'boundary', 'ban', 0, now() - interval '2160 hours'),
+                ('test', 'eight-days', 'ban', 0, now() - interval '8 days');
+       SET LOCAL ROLE starter_retention;
+       SET LOCAL TIME ZONE 'America/Los_Angeles';
+       \\set retention_days 0
+       ${cleanup}
+       \\set retention_days 90
+       ${cleanup}
+       COMMIT;`,
+    );
+    equal(sql("starter", retained), "boundary,eight-days,other");
+
+    sql(
+      "starter",
+      `SET ROLE starter_retention;
+       \\set retention_days 7
+       ${cleanup}`,
+    );
+    equal(sql("starter", retained), "other");
+  });
 
   const runtimeArgs = ["--conditions=react-server", "scripts/check-db.ts"];
   execFileSync(process.execPath, runtimeArgs, {

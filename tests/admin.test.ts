@@ -55,6 +55,9 @@ test("operator-assigned administration", async (t) => {
   const details = `/admin/${sam}`;
   const sessions = `FROM session WHERE user_id = '${sam}'`;
   const samRow = `FROM "user" WHERE id = '${sam}'`;
+  const events = (id: string): string =>
+    query(`SELECT string_agg(action || ':' || affected_sessions, ',' ORDER BY id)
+      FROM audit_event WHERE target_id = '${id}'`);
   query(`UPDATE "user" SET role = 'admin';
     INSERT INTO "user" (id, name, email) VALUES ('peer', 'Peer', 'peer@example.com');
     INSERT INTO "user" (id, name, email)
@@ -131,6 +134,7 @@ test("operator-assigned administration", async (t) => {
       await expect(original.getByText(labels.stale)).toBeVisible();
       await expect(original.getByText("New restriction")).toBeVisible();
       await expect(original.getByLabel(labels.confirmUnban)).not.toBeChecked();
+      equal(events("test-1"), "ban:0,unban:0,ban:0");
       equal(
         query(`SELECT banned AND ban_reason = 'New restriction' AND ban_expires IS NOT NULL
           FROM "user" WHERE id = 'test-1'`),
@@ -193,6 +197,8 @@ test("operator-assigned administration", async (t) => {
         await expect(member).toHaveURL("/account");
         await other.close();
 
+        query(`INSERT INTO session (id, token, user_id, expires_at, updated_at)
+          VALUES ('new', 'synthetic-new', '${sam}', now() + interval '1 day', now())`);
         await admin.getByLabel(labels.confirmAll).check();
         await button(labels.revokeAll).click();
         await expect(admin.getByText(labels.noSessions)).toBeVisible();
@@ -200,8 +206,34 @@ test("operator-assigned administration", async (t) => {
         await expect(member).toHaveURL("/");
         equal(query(`SELECT count(*) ${sessions}`), "1");
         equal(query(`SELECT count(*) FROM session WHERE user_id = '${alex}'`), "1");
+        equal(events(sam), "revokeSession:1,revokeAll:2");
       },
     );
+
+    await t.test("a failed audit insert rolls back the ban and session deletion", async () => {
+      query(`INSERT INTO session (id, token, user_id, expires_at, updated_at)
+        VALUES ('audit', 'synthetic-audit', 'test-4', now() + interval '1 day', now())`);
+      await admin.goto("/admin/test-4");
+      query("REVOKE INSERT (action) ON audit_event FROM starter_app");
+      try {
+        await ban();
+        await expect(status(labels.failed)).toBeVisible();
+      } finally {
+        query("GRANT INSERT (action) ON audit_event TO starter_app");
+      }
+      equal(query(`SELECT banned, ban_revision FROM "user" WHERE id = 'test-4'`), "f|0");
+      equal(query("SELECT id FROM session WHERE user_id = 'test-4'"), "audit");
+      equal(events("test-4"), "");
+
+      await admin.getByLabel(labels.confirmBan).check();
+      await button(labels.ban).click();
+      await expect(button(labels.unban)).toBeVisible();
+      equal(events("test-4"), "ban:1");
+      await admin.getByLabel(labels.confirmUnban).check();
+      await button(labels.unban).click();
+      await expect(button(labels.ban)).toBeVisible();
+      equal(events("test-4"), "ban:1,unban:0");
+    });
 
     const submitBanWithDeletionDenied = async (): Promise<void> => {
       query("REVOKE DELETE ON session FROM starter_app");
@@ -231,6 +263,7 @@ test("operator-assigned administration", async (t) => {
         await expect(button(labels.unban)).toBeVisible();
         await expect(admin.getByText(reason)).toBeVisible();
         equal(query(`SELECT count(*) ${sessions}`), "0");
+        equal(events(sam), "revokeSession:1,revokeAll:2,ban:2");
         equal(
           query(`SELECT ban_expires > (now() AT TIME ZONE 'UTC') + interval '29 days' ${samRow}`),
           "t",
@@ -362,6 +395,7 @@ test("operator-assigned administration", async (t) => {
     await button(labels.unban).click();
   };
 
+  const beforeDeniedChanges = query("SELECT count(*) FROM audit_event");
   await t.test("an open form cannot moderate a newly protected administrator", async () => {
     await using server = new AsyncDisposableStack();
     await start(server, "closed", { adminIds: [alex, sam] });
@@ -384,6 +418,7 @@ test("operator-assigned administration", async (t) => {
       await admin.goto("/account");
       await expect(admin.locator("code")).toHaveText(alex);
       await expect(directory).toHaveCount(0);
+      equal(query("SELECT count(*) FROM audit_event"), beforeDeniedChanges);
     },
   );
 
@@ -418,4 +453,5 @@ test("operator-assigned administration", async (t) => {
     await signInDirectly(client, "sam");
     await expect(client).toHaveURL("/account");
   });
+  equal(query("SELECT DISTINCT actor_id FROM audit_event"), alex);
 });
