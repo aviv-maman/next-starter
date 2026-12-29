@@ -1,8 +1,11 @@
 import "server-only";
+import { defineRelations } from "drizzle-orm";
 import { drizzle, type Pool, type PostgresDatabase } from "drizzle-orm/postgres";
 import { databaseSsl, databaseUrl } from "../env.ts";
+import * as schema from "./schema/auth.ts";
 
-type Database = PostgresDatabase & { $client: Pool };
+const relations = { ...defineRelations(schema), ...schema.authRelations };
+type Database = PostgresDatabase<typeof relations> & { $client: Pool };
 
 function connect(): Database {
   const url = databaseUrl.safeParse(process.env.DATABASE_URL);
@@ -16,6 +19,7 @@ function connect(): Database {
       ssl: databaseSsl(url.data),
       url: url.data,
     },
+    relations,
   });
 }
 

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { cpSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -39,6 +40,16 @@ export function testEnvironment(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return {
     ...Object.fromEntries(Object.entries(source).filter(([key]) => allowed.has(key.toUpperCase()))),
     NODE_ENV: "production",
+  };
+}
+
+export function authEnvironment(origin: string, database: string): Record<string, string> {
+  return {
+    BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
+    BETTER_AUTH_URL: origin,
+    DATABASE_URL: database,
+    GITHUB_CLIENT_ID: "synthetic-client",
+    GITHUB_CLIENT_SECRET: "synthetic-secret",
   };
 }
 

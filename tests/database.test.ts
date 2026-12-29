@@ -1,10 +1,11 @@
 import { equal, match, ok } from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { test } from "node:test";
-import { projectRoot, testEnvironment } from "./env.ts";
+import { closeDb, getDb } from "../src/db/client.ts";
+import { authEnvironment, projectRoot, testEnvironment } from "./env.ts";
 import { startPostgres } from "./postgres.ts";
 
-test("migrations, runtime access and certificate checks on disposable PostgreSQL", async () => {
+test("migrations, runtime access and certificate checks on disposable PostgreSQL", async (t) => {
   await using resources = new AsyncDisposableStack();
   const { certificate, migration, runtime, sql } = await startPostgres(resources);
   const env = testEnvironment(process.env);
@@ -38,10 +39,40 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
         IF violated <> 'account_provider_id_account_id_unique' THEN RAISE; END IF;
       END $$;
       INSERT INTO session (id, token, user_id, expires_at, updated_at)
-        VALUES ('session', 'synthetic', 'test', now() + interval '1 day', now());
-      DELETE FROM session WHERE user_id = 'test';
-      ROLLBACK;`,
+        VALUES ('session', 'synthetic', 'other', now() + interval '1 day', now());
+      COMMIT;`,
   );
+
+  // Load the application's adapter only after pointing it at the disposable database.
+  t.mock.property(process, "env", {
+    ...env,
+    ...authEnvironment("http://127.0.0.1", runtime),
+    REGISTRATION_MODE: "closed",
+  });
+  resources.defer(closeDb);
+  const { auth } = await import("../src/lib/auth.ts");
+  const { internalAdapter } = await auth.$context;
+
+  await t.test("findSession reads the session and user in one SELECT", async (t) => {
+    const { mock } = t.mock.method(getDb().$client, "query");
+    const session = await internalAdapter.findSession("synthetic");
+    equal(session?.user.id, "other");
+    equal(mock.callCount(), 1);
+    match(mock.calls[0]?.arguments[0] ?? "", /^\s*select\b/i);
+  });
+
+  await t.test("findAccountOwnerByKey reads the account and user in one SELECT", async (t) => {
+    const { mock } = t.mock.method(getDb().$client, "query");
+    const owner = await internalAdapter.findAccountOwnerByKey({
+      accountId: "42",
+      providerId: "github",
+    });
+    ok(owner?.kind === "owned");
+    equal(owner.user.id, "test");
+    equal(mock.callCount(), 1);
+    match(mock.calls[0]?.arguments[0] ?? "", /^\s*select\b/i);
+  });
+  sql("starter", "SET ROLE starter_app; DELETE FROM session WHERE user_id = 'other'");
 
   const runtimeArgs = ["--conditions=react-server", "scripts/check-db.ts"];
   execFileSync(process.execPath, runtimeArgs, {
