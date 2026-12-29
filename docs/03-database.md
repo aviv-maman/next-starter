@@ -47,7 +47,11 @@ with [joins](https://better-auth.com/docs/adapters/drizzle#joins) enabled. Bette
 session and its user in one SQL statement.
 
 Keep [Better Auth's four core tables](../src/db/schema/auth.ts) separate from application tables.
-Add application tables by feature in the same directory, for example `src/db/schema/invitations.ts`.
+Drizzle Kit manages the application's [invitation table](../src/db/schema/invitations.ts) separately
+from the Better Auth CLI output.
+
+Expired invitations cannot be redeemed. To remove leftover hashes, schedule
+`DELETE FROM invitation WHERE expires_at <= CURRENT_TIMESTAMP` alongside session cleanup.
 
 The [Better Auth CLI](https://better-auth.com/docs/concepts/cli) discovers the named `auth` export
 in [src/lib/auth.ts](../src/lib/auth.ts). The CLI needs runtime settings. Next.js loads the same
@@ -76,6 +80,9 @@ Pin Drizzle ORM and Drizzle Kit together at
 Drizzle ORM and Drizzle Kit. Review changes to migrations, type conversions and driver behavior
 before upgrading.
 
-Enable the adapter's `transaction: true` setting for PostgreSQL. Verify the complete
-[invitation transaction](04-authentication.md#invitation-codes) in integration tests. Enabling the
-option alone does not establish that application writes share the adapter transaction.
+Keep the adapter's `transaction: true` setting for PostgreSQL. For callbacks carrying a verified
+invitation ID, the [auth adapter](../src/lib/auth.ts) passes one Drizzle transaction to Better Auth
+and the invitation hook. Better Auth 1.7.32's `consumeOne` returns model fields. The application
+needs a [SQL expression in RETURNING](https://www.postgresql.org/docs/current/sql-delete.html) to
+check expiry after the delete acquires its lock. After upgrades, run
+[the invitation tests](../tests/invitations.test.ts) to verify expiry, rollback and single use.

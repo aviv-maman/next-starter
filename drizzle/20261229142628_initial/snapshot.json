@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "99d7fa7c-5aeb-4f64-ac14-18bc231e3d8b",
+  "id": "bdd2e161-78a6-4c28-8b2d-b3c548b710ad",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -81,6 +81,26 @@
         "n|rel|public.verification",
         "n|type|public.verification",
         "n|rel|public.verification_pkey"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "invitation"
+      ],
+      "writes": [
+        "s|tbl|public.invitation",
+        "n|tbl|public.invitation",
+        "e|tbl|public.invitation",
+        "n|rel|public.invitation",
+        "n|type|public.invitation",
+        "n|rel|public.invitation_pkey",
+        "n|rel|public.invitation_code_hash_key"
       ],
       "reads": [
         "n|sch|public"
@@ -215,6 +235,12 @@
     {
       "schema": "public",
       "name": "verification",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
+      "name": "invitation",
       "isRlsEnabled": false,
       "entityType": "tables"
     },
@@ -662,6 +688,45 @@
     },
     {
       "schema": "public",
+      "table": "invitation",
+      "name": "code_hash",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "invitation",
+      "name": "expires_at",
+      "type": "timestamp with time zone",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "now() + interval '168 hours'",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "invitation",
+      "name": "id",
+      "type": "uuid",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "gen_random_uuid()",
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
       "table": "account",
       "name": "account_userId_idx",
       "nameExplicit": true,
@@ -796,6 +861,16 @@
     },
     {
       "schema": "public",
+      "table": "invitation",
+      "name": "invitation_pkey",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
       "table": "account",
       "name": "account_provider_id_account_id_unique",
       "nameExplicit": false,
@@ -824,6 +899,17 @@
       "nameExplicit": false,
       "columns": [
         "email"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "public",
+      "table": "invitation",
+      "name": "invitation_code_hash_key",
+      "nameExplicit": false,
+      "columns": [
+        "code_hash"
       ],
       "nullsNotDistinct": false,
       "entityType": "uniques"

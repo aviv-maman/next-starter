@@ -20,6 +20,7 @@ async function availablePort(): Promise<string> {
 
 export async function startPostgres(resources: AsyncDisposableStack): Promise<{
   certificate: string;
+  issuer: string;
   migration: string;
   runtime: string;
   sql: (database: string, input: string) => string;
@@ -31,6 +32,7 @@ export async function startPostgres(resources: AsyncDisposableStack): Promise<{
   const owner = randomBytes(24).toString("hex");
   const migrator = randomBytes(24).toString("hex");
   const app = randomBytes(24).toString("hex");
+  const issuer = randomBytes(24).toString("hex");
   writeFileSync(join(directory.path, "password"), owner, { mode: 0o600 });
   execFileSync(
     "initdb",
@@ -104,15 +106,16 @@ export async function startPostgres(resources: AsyncDisposableStack): Promise<{
     `
       CREATE ROLE migrator LOGIN PASSWORD '${migrator}';
       CREATE ROLE starter_app LOGIN PASSWORD '${app}';
+      CREATE ROLE starter_issuer LOGIN PASSWORD '${issuer}';
       CREATE DATABASE starter OWNER migrator;
       REVOKE CONNECT, TEMPORARY ON DATABASE starter FROM PUBLIC;
-      GRANT CONNECT ON DATABASE starter TO starter_app;`,
+      GRANT CONNECT ON DATABASE starter TO starter_app, starter_issuer;`,
   );
   sql(
     "starter",
     `
       REVOKE CREATE ON SCHEMA public FROM PUBLIC;
-      GRANT USAGE ON SCHEMA public TO starter_app;`,
+      GRANT USAGE ON SCHEMA public TO starter_app, starter_issuer;`,
   );
 
   const target = `127.0.0.1:${port}/starter`;
@@ -128,11 +131,14 @@ export async function startPostgres(resources: AsyncDisposableStack): Promise<{
     "starter",
     `
       GRANT SELECT, INSERT, UPDATE ON "user", account TO starter_app;
-      GRANT SELECT, INSERT, UPDATE, DELETE ON session, verification TO starter_app;`,
+      GRANT SELECT, INSERT, UPDATE, DELETE ON session, verification TO starter_app;
+      GRANT SELECT, DELETE ON invitation TO starter_app;
+      GRANT INSERT, SELECT (id, expires_at), DELETE ON invitation TO starter_issuer;`,
   );
 
   return {
     certificate: join(directory.path, "data/server.crt"),
+    issuer: `postgresql://starter_issuer:${issuer}@${target}`,
     migration,
     runtime: `postgresql://starter_app:${app}@${target}`,
     sql,

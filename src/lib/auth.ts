@@ -2,16 +2,27 @@ import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import type { Session } from "better-auth";
-import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
+import {
+  APIError,
+  addOAuthServerContext,
+  createAuthMiddleware,
+  getOAuthState,
+  isAPIError,
+} from "better-auth/api";
 import { deleteSessionCookie } from "better-auth/cookies";
 import { betterAuth } from "better-auth/minimal";
 import { getDb } from "../db/client.ts";
+import { findInvitationId, redeemInvitation } from "../db/invitations.ts";
 import * as schema from "../db/schema/auth.ts";
 import { validateRuntimeEnv } from "../env.ts";
 
 const env = validateRuntimeEnv(process.env);
-const callbackHeaders = new AsyncLocalStorage<Headers>();
-const database = drizzleAdapter(getDb(), { provider: "pg", schema, transaction: true });
+const githubCallback = new AsyncLocalStorage<{
+  headers: Headers;
+  redeem?: () => Promise<boolean>;
+}>();
+const adapterConfig = { provider: "pg", schema } as const;
+const database = drizzleAdapter(getDb(), { ...adapterConfig, transaction: true });
 
 async function getStoredSession(headers: Headers): Promise<Session | null> {
   const current = await auth.api.getSession({
@@ -22,23 +33,39 @@ async function getStoredSession(headers: Headers): Promise<Session | null> {
   return current?.session ?? null;
 }
 
-// Scope replacement to this OAuth callback. Provider requests and state verification
-// finish before the adapter opens a transaction for the two session writes.
+// Keep each OAuth callback's registration and session replacement scoped to its request.
 export function handleGitHubCallback(request: Request): Promise<Response> {
-  return callbackHeaders.run(request.headers, () => auth.handler(request));
+  return githubCallback.run({ headers: request.headers }, () => auth.handler(request));
 }
 
-const sessionDatabase: typeof database = (options) => {
+const authDatabase: typeof database = (options) => {
   const adapter = database(options);
+  const transaction = adapter.transaction;
+  adapter.transaction = async (work) => {
+    const callback = githubCallback.getStore();
+    if (!callback || env.REGISTRATION_MODE !== "invitation") return transaction(work);
+    const id = (await getOAuthState())?.serverContext?.invitationId;
+    if (typeof id !== "string") return transaction(work);
+
+    // Better Auth's consumeOne cannot return a SQL expression. Bind the user hook and
+    // Better Auth's writes to the same Drizzle transaction, after GitHub verification.
+    return getDb().transaction((tx) => {
+      const redeem = (): Promise<boolean> => redeemInvitation(tx, id);
+      const authTx = drizzleAdapter(tx, adapterConfig)(options);
+
+      return githubCallback.run({ ...callback, redeem }, () => work(authTx));
+    });
+  };
+
   const create = adapter.create;
   adapter.create = async (input) => {
-    const headers = callbackHeaders.getStore();
+    const headers = githubCallback.getStore()?.headers;
     if (input.model !== "session" || !headers) return create(input);
     try {
       const current = await getStoredSession(headers);
       if (!current) return await create(input);
 
-      return await adapter.transaction(async (tx) => {
+      return await transaction(async (tx) => {
         const removed = await tx.consumeOne({
           model: "session",
           where: [{ field: "id", value: current.id }],
@@ -92,16 +119,35 @@ export const auth = betterAuth({
   account: { accountLinking: { enabled: false }, encryptOAuthTokens: true },
   advanced: { database: { joins: true } },
   baseURL: env.BETTER_AUTH_URL,
-  database: sessionDatabase,
+  database: authDatabase,
+  databaseHooks: {
+    user: {
+      create: {
+        before: async () => {
+          if (env.REGISTRATION_MODE === "open") return;
+          if (env.REGISTRATION_MODE === "closed") {
+            throw new APIError("FORBIDDEN", { code: "signup_disabled" });
+          }
+          if (!(await githubCallback.getStore()?.redeem?.())) {
+            throw new APIError("FORBIDDEN", { code: "INVITATION_REQUIRED" });
+          }
+        },
+      },
+    },
+  },
   hooks: {
     after: browserSession,
     before: createAuthMiddleware(async (ctx) => {
       // Only the application chooses GitHub permissions and OAuth state.
-      if (
-        ctx.path === "/sign-in/social" &&
-        (ctx.body.scopes || ctx.body.additionalParams || ctx.body.additionalData)
-      ) {
-        throw new APIError("BAD_REQUEST");
+      if (ctx.path === "/sign-in/social") {
+        if (ctx.body.scopes || ctx.body.additionalParams || ctx.body.additionalData) {
+          throw new APIError("BAD_REQUEST");
+        }
+        const code = ctx.headers?.get("invitation-code");
+        if (env.REGISTRATION_MODE === "invitation" && code) {
+          const invitationId = await findInvitationId(code);
+          if (invitationId) await addOAuthServerContext({ invitationId });
+        }
       }
       if (ctx.path !== "/sign-out") return;
       if (!ctx.headers) throw new APIError("BAD_REQUEST");
@@ -126,7 +172,7 @@ export const auth = betterAuth({
       clientId: env.GITHUB_CLIENT_ID,
       clientSecret: env.GITHUB_CLIENT_SECRET,
       disableDefaultScope: true,
-      disableSignUp: env.REGISTRATION_MODE !== "open",
+      disableSignUp: env.REGISTRATION_MODE === "closed",
       scope: ["user:email"],
     },
   },

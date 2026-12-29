@@ -10,6 +10,7 @@ const cli = fileURLToPath(import.meta.resolve("next/dist/bin/next"));
 type StartServer = (
   lifetime: AsyncDisposableStack,
   mode: "open" | "invitation" | "closed",
+  clockLagMs?: number,
 ) => Promise<void>;
 
 export async function buildApplication(
@@ -53,14 +54,14 @@ export async function buildApplication(
     });
   }
 
-  return async (lifetime, mode) => {
+  return async (lifetime, mode, clockLagMs = 0) => {
     const github = pathToFileURL(resolve(projectRoot, "tests/github.ts")).href;
     const server = spawn(
       process.execPath,
       ["--import", github, cli, "start", "--hostname", url.hostname, "--port", url.port || "80"],
       {
         cwd: app.path,
-        env: { ...env, REGISTRATION_MODE: mode },
+        env: { ...env, REGISTRATION_MODE: mode, TEST_CLOCK_LAG_MS: String(clockLagMs) },
         stdio: ["ignore", "pipe", "inherit"],
       },
     );

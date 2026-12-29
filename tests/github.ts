@@ -1,4 +1,9 @@
+import { mock } from "node:test";
+
 // Preload only in disposable Next.js servers. Never contact the real OAuth provider.
+const lag = Number(process.env.TEST_CLOCK_LAG_MS);
+if (lag) mock.timers.enable({ apis: ["Date"], now: Date.now() - lag });
+
 const localFetch = globalThis.fetch;
 globalThis.fetch = async (input, init): Promise<Response> => {
   const request = new Request(input, init);
