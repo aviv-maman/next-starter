@@ -53,9 +53,12 @@ Run `bun run test:auth` with the same tools and Playwright Chromium and WebKit. 
 It simulates GitHub authorization in the browser and intercepts the server's GitHub requests. It
 exercises the real callback, session response privacy, renewal, delayed responses, account changes,
 revocation, expiry cleanup, registration restrictions and HTTP rate limits without GitHub
-credentials. Chromium and WebKit check account changes across tabs. WebKit also checks cross-tab
-sign-out. Tests that deny session deletion or insertion intentionally log fixed failure messages.
-Run the suite separately from editor tests on port 3101.
+credentials. Chromium and WebKit check that open tabs reflect sign-in, a new sign-in time for the
+same user, account switching and sign-out. Chromium tests overlapping sign-ins by delaying the
+account refresh in one case and the browser's session check in another. It also checks that losing
+the cookie without a notification lets the signed-out home page load. Tests that deny session
+deletion or insertion intentionally log fixed failure messages. Run the suite separately from editor
+tests on port 3101.
 
 The
 [Ubuntu 24.04 runner](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md#postgresql)

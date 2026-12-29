@@ -58,7 +58,11 @@ export default async function AccountPage(): Promise<ReactElement> {
         rateLimited={t("Auth.rateLimited")}
       />
       <noscript>{t("Auth.javascript")}</noscript>
-      <SessionStatus failure={t("Auth.sessionError")} userId={user.id} />
+      <SessionStatus
+        failure={t("Auth.sessionError")}
+        signedInAt={session.createdAt.getTime()}
+        userId={user.id}
+      />
     </main>
   );
 }

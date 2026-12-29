@@ -83,7 +83,7 @@ const browserSession = createAuthMiddleware(async (ctx) => {
   return ctx.json({
     needsRefresh:
       typeof returned === "object" && "needsRefresh" in returned && returned.needsRefresh === true,
-    session: { expiresAt: active.session.expiresAt },
+    session: { createdAt: active.session.createdAt, expiresAt: active.session.expiresAt },
     user: { id: active.user.id },
   });
 });

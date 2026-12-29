@@ -36,7 +36,11 @@ export default async function HomePage({ searchParams }: PageProps<"/">): Promis
         />
       )}
       {!session && <noscript>{t("Auth.javascript")}</noscript>}
-      {session && <SessionStatus failure={t("Auth.sessionError")} userId={session.user.id} />}
+      <SessionStatus
+        failure={t("Auth.sessionError")}
+        signedInAt={error === undefined ? undefined : session?.createdAt.getTime()}
+        userId={session?.user.id}
+      />
     </main>
   );
 }

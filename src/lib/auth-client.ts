@@ -14,27 +14,35 @@ if (typeof window !== "undefined") {
 const authClient = createAuthClient();
 export const { signIn, signOut } = authClient;
 
-let announced = false;
+let checkedInitialSession = false;
 
-export function useSessionStatus(userId: string): "pending" | "active" | "changed" | "error" {
-  const { data, error, isPending } = authClient.useSession();
+type SessionStatus = Readonly<{
+  state: "pending" | "current" | "changed" | "error";
+  signedInAt?: number;
+}>;
+
+export function useSessionStatus(userId: string | undefined): SessionStatus {
+  const { data, error, isPending, isRefetching } = authClient.useSession();
+  const pending = isPending || isRefetching;
 
   useEffect(() => {
     // OAuth finishes in a new document. Ask other tabs to recheck once, without sharing identity.
-    if (announced || data?.user.id !== userId) return;
-    announced = true;
+    if (checkedInitialSession || pending || error) return;
+    checkedInitialSession = true;
+    if (!userId || data?.user.id !== userId) return;
     getGlobalBroadcastChannel().post({
       clientId: crypto.randomUUID(),
       data: { trigger: "getSession" },
       event: "session",
     });
-  }, [data?.user.id, userId]);
+  }, [data?.user.id, error, pending, userId]);
 
-  if (isPending) return "pending";
-  if (error) return error.status === 401 ? "changed" : "error";
-  if (data?.user.id !== userId) return "changed";
+  if (pending) return { state: "pending" };
+  if (error && error.status !== 401) return { state: "error" };
+  if (data?.user.id !== userId) return { state: "changed" };
+  if (!data) return { state: "current" };
   // Better Auth retains the GET result when the deferred POST fails offline.
-  if ("needsRefresh" in data && data.needsRefresh === true) return "error";
+  if ("needsRefresh" in data && data.needsRefresh === true) return { state: "error" };
 
-  return "active";
+  return { signedInAt: data.session.createdAt.getTime(), state: "current" };
 }

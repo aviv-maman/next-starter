@@ -62,12 +62,13 @@ These durations are starter policy. Keep them explicit across dependency updates
 
 [Server Components cannot set cookies](https://better-auth.com/docs/integrations/next). Use
 [`deferSessionRefresh`](https://better-auth.com/docs/concepts/session-management#defer-session-refresh)
-to keep database writes out of rendering. On signed-in pages,
+to keep database writes out of rendering. On the home and account pages,
 [`SessionStatus`](../src/features/auth/session-status.tsx) uses Better Auth's `useSession()` to
-check the session in the browser. This adds a GET on initial load. Better Auth sends a POST only
-when renewal is due. An [after hook](https://better-auth.com/docs/concepts/hooks) limits both
-responses to the user ID, expiration time and renewal flag, or `null` for a missing session. Keep
-the session token in the HTTP-only cookie.
+check the session in the browser. This adds a GET on initial load, including for signed-out
+visitors. Better Auth sends a POST only when renewal is due. An
+[after hook](https://better-auth.com/docs/concepts/hooks) limits both responses to the user ID,
+session creation and expiration times and renewal flag, or `null` for a missing session. Keep the
+session token in the HTTP-only cookie.
 
 The [route handler](../src/app/api/auth/[...all]/route.ts) strips `Set-Cookie` from session GETs.
 Better Auth can clear a cookie for an expired or revoked session. A delayed response could then
@@ -92,12 +93,26 @@ commits before Better Auth issues the new cookie. If either write fails, Postgre
 previous session and the callback redirects home with localized feedback. Other browsers keep their
 own sessions. A late renewal POST can require another sign-in but cannot restore the old account.
 
-The [client](../src/lib/auth-client.ts) asks other signed-in tabs to recheck once per authenticated
-document, including after a GitHub redirect. Better Auth also sends a notification on sign-out.
-WebKit needs a first storage read to receive these events. No identity or token travels in the
-notification. A revoked session or changed user sends the stale page home. A failed check shows a
-localized retry message. With storage blocked or a tab suspended, the previous page can remain
-visible until a focus check or navigation. The server authorizes each protected request.
+The [client](../src/lib/auth-client.ts) asks other tabs to recheck once when a document loads signed
+in, including after a GitHub redirect. Better Auth also sends a notification on sign-out. WebKit
+needs a first storage read to receive these events. No identity or token travels in the
+notification.
+
+The client waits for pending session checks to finish before acting on cached data. Signing in,
+signing out or switching users sends stale tabs to `/`, clearing any previous OAuth error.
+[SessionStatus](../src/features/auth/session-status.tsx) navigates after rendering so stale browser
+data cannot repeatedly interrupt the signed-out home page.
+
+When the same user signs in again, the account page compares the displayed sign-in time with the one
+the browser observed. Either can change first. The page checks again whenever either timestamp
+changes and
+[refreshes the server-rendered details](https://nextjs.org/docs/app/api-reference/functions/use-router#routerrefresh)
+if they differ. A new sign-in also clears a failed switch message on the home page. A normal renewal
+preserves the original sign-in time.
+
+A failed check on a signed-in page shows a localized retry message. With storage blocked or a tab
+suspended, the previous page can remain visible until a focus check or navigation. The server
+authorizes each protected request.
 
 Verify Better Auth's [rate limits](https://better-auth.com/docs/concepts/rate-limit) on the actual
 authentication routes. Direct server calls through `auth.api` bypass these limits. Enforce

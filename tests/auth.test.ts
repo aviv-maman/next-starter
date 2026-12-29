@@ -3,10 +3,12 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
   type APIResponse,
+  type Browser,
   chromium,
   expect,
   type Page,
   type Response,
+  type Route,
   webkit,
 } from "@playwright/test";
 import messages from "../messages/en.json" with { type: "json" };
@@ -34,14 +36,33 @@ async function signInDirectly(page: Page, code: "alex" | "sam"): Promise<void> {
   await page.goto(`${callback}?${new URLSearchParams({ code, state })}`);
 }
 
-async function checkWebKitTabs(): Promise<void> {
-  await using browser = await webkit.launch();
-  const context = await browser.newContext({
+async function checkSessionTabs(browser: Browser, ip: string, homeURL = "/"): Promise<void> {
+  await using context = await browser.newContext({
     baseURL: origin,
-    extraHTTPHeaders: { "x-forwarded-for": "192.0.2.4" },
+    extraHTTPHeaders: { "x-forwarded-for": ip },
   });
+  const home = await context.newPage();
+  const [initial] = await Promise.all([home.waitForResponse(sessionURL), home.goto(homeURL)]);
+  ok((await initial.json()) === null);
+  const signInButton = home.getByRole("button", { name: messages.Home.signIn });
+  await expect(signInButton).toBeVisible();
   const first = await context.newPage();
   await checkBrowserSession(first, () => signInDirectly(first, "alex"));
+  await expect(home.getByRole("link", { name: messages.Account.title })).toBeVisible();
+  await expect(home).toHaveURL("/");
+  await expect(signInButton).toHaveCount(0);
+  await expect(home.getByText(messages.Home.switchFailed)).toHaveCount(0);
+
+  const signedIn = first.locator("time");
+  const previous = await signedIn.getAttribute("datetime");
+  ok(previous);
+  await checkBrowserSession(home, () => signInDirectly(home, "alex"));
+  const current = await home.locator("time").getAttribute("datetime");
+  ok(current && current !== previous);
+  await expect(signedIn).toHaveAttribute("datetime", current);
+  await expect(signedIn).toHaveText(await home.locator("time").innerText());
+  await home.close();
+
   const second = await checkAccountSwitch(first);
   await checkBrowserSession(first, () => first.goto("/account"));
   await expect(first.getByText("Sam", { exact: true })).toBeVisible();
@@ -53,6 +74,107 @@ async function checkWebKitTabs(): Promise<void> {
   await expect(second.getByRole("button", { name: messages.Home.signIn })).toBeVisible();
 }
 
+async function holdSignInRequest(page: Page, url: string, other: Page): Promise<Route> {
+  let held: Route | undefined;
+  await page.route(
+    (request) => request.origin + request.pathname === url,
+    (route) => {
+      held = route;
+    },
+    { times: 1 },
+  );
+  await checkBrowserSession(other, () => signInDirectly(other, "alex"));
+  await expect.poll(() => held !== undefined).toBe(true);
+  ok(held);
+
+  return held;
+}
+
+async function checkDelayedSessionRead(browser: Browser): Promise<void> {
+  await using context = await browser.newContext({
+    baseURL: origin,
+    extraHTTPHeaders: { "x-forwarded-for": "192.0.2.7" },
+  });
+  const page = await context.newPage();
+  await checkBrowserSession(page, () => signInDirectly(page, "alex"));
+  await checkBrowserSession(page, () => page.goto("/"));
+  const other = await context.newPage();
+
+  // Navigate with the first sign-in still cached and the second already on the server.
+  const check = await holdSignInRequest(page, sessionURL, other);
+  const second = await other.locator("time").getAttribute("datetime");
+  ok(second);
+  const link = page.getByRole("link", { name: messages.Account.title });
+  await link.click();
+  const time = page.locator("time");
+  await expect(time).toHaveAttribute("datetime", second);
+
+  // Better Auth cancels the superseded browser check when the third sign-in starts a new one.
+  const [cancelled, latest] = await Promise.all([
+    page.waitForEvent("requestfailed", {
+      predicate: (request) => request === check.request(),
+      timeout: 10_000,
+    }),
+    page.waitForResponse(sessionURL),
+    checkBrowserSession(other, () => signInDirectly(other, "alex")),
+  ]);
+  expect(cancelled.failure()?.errorText).toMatch(/aborted|cancelled/i);
+  const third = await other.locator("time").getAttribute("datetime");
+  ok(third && third !== second);
+  equal((await latest.json()).session.createdAt, third);
+  await expect(time).toHaveAttribute("datetime", third);
+
+  // Losing the cookie produces no notification. Cached data must not keep redirecting home.
+  await checkBrowserSession(page, () => page.goto("/"));
+  await context.clearCookies();
+  let visits = 0;
+  await page.route(
+    (url) => url.pathname === "/",
+    (route) => {
+      visits++;
+      return visits <= 2 ? route.continue() : route.abort();
+    },
+  );
+  await link.click();
+  await expect(page.getByRole("button", { name: messages.Home.signIn })).toBeVisible();
+  await expect(page).toHaveURL("/");
+  ok(visits <= 2, "Expected only the server redirect and at most one client navigation");
+}
+
+async function checkOverlappingSignIns(browser: Browser): Promise<void> {
+  await using context = await browser.newContext({
+    baseURL: origin,
+    extraHTTPHeaders: { "x-forwarded-for": "192.0.2.6" },
+  });
+  const account = await context.newPage();
+  await checkBrowserSession(account, () => signInDirectly(account, "alex"));
+  const home = await context.newPage();
+  await checkBrowserSession(home, () => home.goto("/?error=SESSION_CREATION_FAILED"));
+  const failure = home.getByText(messages.Home.switchFailed);
+  await expect(failure).toBeVisible();
+
+  // Fetch the second sign-in's account page, but hold it until this tab sees the third sign-in.
+  const other = await context.newPage();
+  const refresh = await holdSignInRequest(account, `${origin}/account`, other);
+  const delayed = await refresh.fetch();
+  const second = await other.locator("time").getAttribute("datetime");
+  ok(second && (await delayed.text()).includes(second));
+
+  // Only the effect that observed the third sign-in can request this next refresh.
+  const [latest, nextRefresh] = await Promise.all([
+    account.waitForResponse(sessionURL),
+    holdSignInRequest(account, `${origin}/account`, other),
+  ]);
+  const third = await other.locator("time").getAttribute("datetime");
+  ok(third && third !== second);
+  equal((await latest.json()).session.createdAt, third);
+  await refresh.fulfill({ response: delayed });
+  await nextRefresh.continue();
+  await expect(account.locator("time")).toHaveAttribute("datetime", third);
+  await expect(home).toHaveURL("/");
+  await expect(failure).toHaveCount(0);
+}
+
 async function checkSessionResponse(response: Response, needsRefresh: boolean): Promise<void> {
   equal(response.status(), 200);
   equal(await response.headerValue("cache-control"), "no-store");
@@ -60,16 +182,21 @@ async function checkSessionResponse(response: Response, needsRefresh: boolean): 
   // Compare only keys so a regression cannot print a token in CI.
   deepStrictEqual(Object.keys(body).sort(), ["needsRefresh", "session", "user"]);
   deepStrictEqual(Object.keys(body.user), ["id"]);
-  deepStrictEqual(Object.keys(body.session), ["expiresAt"]);
+  deepStrictEqual(Object.keys(body.session).sort(), ["createdAt", "expiresAt"]);
   equal(body.needsRefresh, needsRefresh);
 }
 
 async function checkBrowserSession(page: Page, navigate: () => Promise<unknown>): Promise<void> {
-  const [response] = await Promise.all([
-    page.waitForResponse(sessionURL, { timeout: 10_000 }),
+  // The signed-out page can still be checking its session when the next sign-in starts.
+  const [request] = await Promise.all([
+    page
+      .waitForEvent("framenavigated", (frame) => frame === page.mainFrame())
+      .then(() => page.waitForRequest(sessionURL, { timeout: 10_000 })),
     navigate(),
   ]);
-  equal(response.request().method(), "GET");
+  equal(request.method(), "GET");
+  const response = await request.response();
+  ok(response);
   await checkSessionResponse(response, false);
 }
 
@@ -344,5 +471,9 @@ test("GitHub OAuth, session lifecycle and registration policy", async () => {
   await expect(page.getByText("Sam", { exact: true })).toBeVisible();
   await independent.reload();
   await expect(independent.getByText("Alex", { exact: true })).toBeVisible();
-  await checkWebKitTabs();
+  await checkSessionTabs(browser, "192.0.2.4", "/?error=access_denied");
+  await checkOverlappingSignIns(browser);
+  await checkDelayedSessionRead(browser);
+  await using webkitBrowser = await webkit.launch();
+  await checkSessionTabs(webkitBrowser, "192.0.2.5");
 });
