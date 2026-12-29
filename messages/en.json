@@ -2,14 +2,20 @@
   "Account": {
     "email": "Email",
     "failed": "Sign-out failed. Your session may still be active. Please try again.",
+    "invalidName": "Enter a display name of 1 to 100 characters on one line.",
     "method": "Sign-in method",
-    "name": "Name",
+    "name": "Display name",
+    "nameFailed": "Couldn’t confirm the display name change. Please try again.",
+    "nameSaved": "Display name saved.",
     "profile": "Profile",
+    "save": "Save display name",
+    "saving": "Saving…",
     "session": "Current session",
     "signedIn": "Signed in",
     "signingOut": "Signing out…",
     "signOut": "Sign out",
     "title": "My account",
+    "unavailable": "Your session couldn’t be verified. Please try loading your account again.",
     "userId": "User ID"
   },
   "Admin": {

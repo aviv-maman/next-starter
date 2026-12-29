@@ -26,11 +26,12 @@ const config: NextConfig = {
       },
     ];
   },
-  // Omit OAuth codes, state and directory searches from next dev logs.
-  logging: { incomingRequests: { ignore: [/^\/api\/auth\/callback\//, /^\/admin(?:[/?]|$)/] } },
+  logging: {
+    incomingRequests: { ignore: [/^\/api\/auth\/callback\//, /^\/admin(?:[/?]|$)/] },
+    serverFunctions: false,
+  },
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
-  // Bundling drops the registration of Drizzle's Node PostgreSQL transport.
   serverExternalPackages: ["drizzle-orm"],
   typedRoutes: true,
 };

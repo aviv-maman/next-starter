@@ -58,8 +58,14 @@ credentials. Chromium and WebKit check that open tabs reflect sign-in, a new sig
 same user, account switching and sign-out. Chromium tests overlapping sign-ins by delaying the
 account refresh in one case and the browser's session check in another. It also checks that losing
 the cookie without a notification lets the signed-out home page load. Tests that deny session
-deletion or insertion intentionally log fixed failure messages. Run the suite separately from editor
-tests on port 3101.
+deletion or insertion intentionally log fixed failure messages.
+
+The same suite checks the display name limit at 100 and 101 Unicode code points, keyboard focus,
+pending feedback, retry after denied session reads and profile writes, and persistence after GitHub
+sign-in. With JavaScript disabled, a successful save renders the full name and confirmation. A
+failed session read hides the profile and offers a fresh page load. A stale form stays open while a
+second tab signs in as another user. Submitting that form must leave both names unchanged. An
+expired session must also prevent a save. Run the suite separately from editor tests on port 3101.
 
 The same command runs [invitation tests](../tests/invitations.test.ts) separately on that port. They
 check issuance and revocation with the operator role, registration mode changes during GitHub

@@ -7,6 +7,7 @@ import { AuthForm } from "@/features/auth/auth-form";
 import { getSession } from "@/features/auth/session";
 import { SessionStatus } from "@/features/auth/session-status";
 import { permissions } from "@/lib/permissions";
+import { DisplayNameForm } from "./display-name-form";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Account");
@@ -15,7 +16,25 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function AccountPage(): Promise<ReactElement> {
-  const [session, t, format] = await Promise.all([getSession(), getTranslations(), getFormatter()]);
+  const [session, t, format] = await Promise.all([
+    getSession().catch(() => {
+      process.stderr.write("Could not verify the account session.\n");
+
+      return undefined;
+    }),
+    getTranslations(),
+    getFormatter(),
+  ]);
+  if (session === undefined) {
+    return (
+      <main>
+        <h1>{t("Account.title")}</h1>
+        <p>{t("Account.unavailable")}</p>
+        {/* A fresh GET avoids resubmitting a failed native POST. */}
+        <a href="/account">{t("Errors.retry")}</a>
+      </main>
+    );
+  }
   if (!session) redirect("/");
   const { user } = session;
 
@@ -28,11 +47,15 @@ export default async function AccountPage(): Promise<ReactElement> {
         </Link>
       )}
       <h2>{t("Account.profile")}</h2>
+      <DisplayNameForm
+        key={user.id}
+        label={t("Account.name")}
+        name={user.name}
+        save={t("Account.save")}
+        saving={t("Account.saving")}
+        userId={user.id}
+      />
       <dl style={{ overflowWrap: "anywhere" }}>
-        <dt>{t("Account.name")}</dt>
-        <dd>
-          <bdi>{user.name}</bdi>
-        </dd>
         <dt>{t("Account.email")}</dt>
         <dd>
           <bdi>{user.email}</bdi>
