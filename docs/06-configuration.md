@@ -1,8 +1,8 @@
 # Configuration
 
-[Server startup](../next.config.ts) requires a database URL, origin, secret, GitHub credentials and
-an explicit registration mode. Builds and type generation need no credentials. The
-[validator](../src/env.ts) reports only invalid field names.
+[Server startup](../next.config.ts) requires a database URL, origin, secret, at least one OAuth
+provider and an explicit registration mode. Builds and type generation need no credentials. The
+[validator](../src/env.ts) keeps values out of error messages.
 
 Use a PostgreSQL URL with a host and database name. Omit query strings and fragments. The driver
 controls TLS. Keep the migration URL out of the web server environment. Both the app and migrations
@@ -15,9 +15,20 @@ Copy `.env.example` to `.env.local` if the private file is missing. Replace the 
 credentials server-side and out of Git. Process settings take precedence over
 [Next.js environment files](https://nextjs.org/docs/app/guides/environment-variables).
 
-For GitHub, use the same host as the local development server. Register
-`http://127.0.0.1:3000/api/auth/callback/github` for local OAuth when using the example origin. The
-example uses `invitation`. To register a new user,
+Set the client ID and secret for GitHub, Google or both. Leave both values blank or unset to disable
+a provider. Startup rejects incomplete pairs and configurations with no enabled provider. Restart
+after changes. The sign-in options and callback routes follow Better Auth's enabled providers
+automatically. Before disabling a provider, make sure its users have connected another method.
+
+Register the exact callback for each enabled provider. With the example `BETTER_AUTH_URL`, use these
+URLs.
+
+| Provider                                                                | Callback                                         |
+| ----------------------------------------------------------------------- | ------------------------------------------------ |
+| [GitHub OAuth app](https://better-auth.com/docs/authentication/github)  | `http://127.0.0.1:3000/api/auth/callback/github` |
+| [Google web client](https://better-auth.com/docs/authentication/google) | `http://127.0.0.1:3000/api/auth/callback/google` |
+
+The example uses `invitation`. To register a new user,
 [issue a code](04-authentication.md#invitation-codes) from a separate shell. Existing users can
 leave the code blank.
 
@@ -31,7 +42,8 @@ Startup rejects values shorter than 32 characters. Keep migration credentials se
 | `MIGRATION_DATABASE_URL`                   | Schema owner's URL, supplied only to migration tooling                                                          |
 | `BETTER_AUTH_URL`                          | Public application origin, for example `http://127.0.0.1:3000` locally                                          |
 | `BETTER_AUTH_SECRET`                       | Strong, randomly generated [Better Auth secret](https://better-auth.com/docs/installation) for this environment |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Credentials for the deployment's [GitHub OAuth app](https://better-auth.com/docs/authentication/github)         |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Set both to enable GitHub                                                                                       |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Set both to enable Google                                                                                       |
 | `REGISTRATION_MODE`                        | Required. See [registration](04-authentication.md#registration) for exact values.                               |
 | `ADMIN_USER_IDS`                           | Optional. See [administrators](04-authentication.md#administrators) for the list format.                        |
 
@@ -72,7 +84,7 @@ credentials separate.
    Keep the old database intact until the result is verified. Reconcile any new writes before
    switching back.
 4. Review `ADMIN_USER_IDS` against the destination database before allowing traffic. If the
-   application origin also changes, update the Better Auth URL and GitHub callback. A database-only
+   application origin also changes, update the Better Auth URL and OAuth callbacks. A database-only
    change leaves the browser-facing URL alone.
 
 ## Prepare PostgreSQL
@@ -253,4 +265,4 @@ migration for each change and test both a clean setup and an upgrade.
 | Certificate rejected  | Hostname and trusted CA for the selected server                      |
 | Tables missing        | Effective connection target and applied migration history            |
 | Permission denied     | Runtime grants for the affected table or sequence                    |
-| GitHub redirect error | Registered callback URL and application origin                       |
+| OAuth redirect error  | Registered callback URL and application origin                       |

@@ -82,6 +82,11 @@ failed session read hides the profile and offers a fresh page load. A stale form
 second tab signs in as another user. Submitting that form must leave both names unchanged. An
 expired session must also prevent a save.
 
+The [account linking test](../tests/auth/linking.test.ts) exercises both sign-in orders with
+[simulated providers](../tests/oauth.ts). It checks invitations, duplicate prevention, verified
+emails, session freshness, replacement and revocation, provider email changes and a Google-only
+deployment. Each provider must reach the same application user after an explicit connection.
+
 The [personal session suite](../tests/auth/sessions.test.ts) checks individual and bulk sign-out,
 keyboard focus, profile drafts and browser response privacy in Chromium, WebKit and locally in
 Firefox. Each browser also delays application scripts with JavaScript enabled and checks that the

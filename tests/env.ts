@@ -44,13 +44,25 @@ export function testEnvironment(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   };
 }
 
-export function authEnvironment(origin: string, database: string): Record<string, string> {
+export type TestProvider = "github" | "google";
+
+export function authEnvironment(
+  origin: string,
+  database: string,
+  providers: readonly TestProvider[] = ["github"],
+): Record<string, string> {
   return {
     BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
     BETTER_AUTH_URL: origin,
     DATABASE_URL: database,
-    GITHUB_CLIENT_ID: "synthetic-client",
-    GITHUB_CLIENT_SECRET: "synthetic-secret",
+    ...(providers.includes("github") && {
+      GITHUB_CLIENT_ID: "synthetic-client",
+      GITHUB_CLIENT_SECRET: "synthetic-secret",
+    }),
+    ...(providers.includes("google") && {
+      GOOGLE_CLIENT_ID: "synthetic-google",
+      GOOGLE_CLIENT_SECRET: "synthetic-google-secret",
+    }),
   };
 }
 
@@ -64,6 +76,7 @@ export function prepareBrowserBuild(
     "messages/en-shared.json",
     "next.config.ts",
     "package.json",
+    "public/google.svg",
     "src",
     "tsconfig.json",
   ]) {

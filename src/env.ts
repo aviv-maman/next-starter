@@ -52,8 +52,10 @@ const schema = z.object({
     );
   }),
   DATABASE_URL: databaseUrl,
-  GITHUB_CLIENT_ID: z.string().trim().min(1),
-  GITHUB_CLIENT_SECRET: z.string().trim().min(1),
+  GITHUB_CLIENT_ID: z.string().trim().default(""),
+  GITHUB_CLIENT_SECRET: z.string().trim().default(""),
+  GOOGLE_CLIENT_ID: z.string().trim().default(""),
+  GOOGLE_CLIENT_SECRET: z.string().trim().default(""),
   REGISTRATION_MODE: z.enum(["open", "invitation", "closed"]),
 });
 
@@ -66,6 +68,17 @@ export function validateRuntimeEnv(
     const names = result.error.issues.map((issue) => issue.path[0]);
 
     throw new Error(`Invalid environment variables: ${names.join(", ")}`);
+  }
+
+  for (const provider of ["GITHUB", "GOOGLE"] as const) {
+    const id = result.data[`${provider}_CLIENT_ID`];
+    const secret = result.data[`${provider}_CLIENT_SECRET`];
+    if (Boolean(id) !== Boolean(secret)) {
+      throw new Error(`Set both ${provider}_CLIENT_ID and ${provider}_CLIENT_SECRET or neither.`);
+    }
+  }
+  if (!result.data.GITHUB_CLIENT_ID && !result.data.GOOGLE_CLIENT_ID) {
+    throw new Error("Configure at least one sign-in provider.");
   }
 
   return result.data;

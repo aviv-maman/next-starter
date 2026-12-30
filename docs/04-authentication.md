@@ -12,32 +12,53 @@ Use one application user identity across sign-in methods. The application owns r
 authorization and user-facing feedback. Use Better Auth for credential verification, sessions and
 provider integration. Keep provider-specific behavior out of application permissions.
 
-## Version 1
+## Sign-in
 
-The current build supports GitHub sign-in, sign-out, an [account page](../src/app/account/page.tsx)
-with [display name editing](#display-name) and [personal session controls](#personal-sessions),
-[registration controls](#registration) and [administration](#administrators).
+Set [credentials](06-configuration.md#environment-files) for
+[GitHub](https://better-auth.com/docs/authentication/github),
+[Google](https://better-auth.com/docs/authentication/google) or both. Neither provider is required
+individually. Either provider can be a user's first or only sign-in method. Both follow the same
+[registration rules](#registration). No email service is required. A valid local session can
+continue during a provider outage.
 
-The [auth routes](../src/app/api/auth/[...all]/route.ts) accept only social sign-in, the GitHub
-callback, session checks, renewal and sign-out. The [forms](../src/features/auth/auth-form.tsx) use
-the Better Auth browser client and require JavaScript. On each request,
+The [auth routes](../src/app/api/auth/[...all]/route.ts) accept social sign-in, each enabled
+provider's callback, session checks, renewal and sign-out. Enabling both providers also opens the
+authenticated `POST /api/auth/link-social` route. The [forms](../src/features/auth/auth-form.tsx)
+use the Better Auth browser client and require JavaScript. On each request,
 [the session helper](../src/features/auth/session.ts) checks the database session before returning
 the user ID, name, email, administrator status, session ID, creation time and freshness to Server
 Components.
 
-Use [GitHub OAuth](https://better-auth.com/docs/authentication/github) as the only sign-in method.
-This lets the starter ship without setting up email delivery. Each deployment needs GitHub OAuth
-credentials and a callback URL. New sign-ins require access to GitHub. An existing valid local
-session can continue during an outage if the application needs no other external services.
+### Connect another sign-in method
 
-Include sign-in, session handling, sign-out, a protected page, basic account settings, error
-handling, rate limiting and browser tests.
+1. Sign in with your existing provider. Save any display name edits before continuing.
+2. Open **My account** and select **Connect Google** or **Connect GitHub**. A sign-in less than 24
+   hours old is required. If prompted, sign in again with a connected provider first.
+3. Choose a provider account with a verified email matching the email shown in **My account**. After
+   approval, both providers appear under **Connected sign-in methods**.
+
+The server checks that the form's session is current and fresh before starting
+[explicit linking](https://better-auth.com/docs/concepts/users-accounts#account-linking). Better
+Auth checks that the original session is still active when the provider returns. Connecting a
+provider keeps the current session, profile and permissions. It works even when registration is
+closed. An identity already connected to another user cannot be moved. There is no unlink or merge
+operation.
+
+Automatic linking is disabled. Signing in with an unconnected identity whose email matches an
+existing user returns `account_not_linked`. All enabled options remain visible with instructions to
+use the existing method. The message keeps that method private. No new user or session is created
+and no invitation is consumed. Signing in with a different email can create a separate user if
+registration permits it. Connect providers through account settings instead.
+
+After linking, Better Auth identifies the account by provider and stable provider ID (GitHub user ID
+or [Google subject](https://developers.google.com/identity/openid-connect/openid-connect)). Changing
+an email at the provider leaves the link and the application's email address intact.
 
 ### Display name
 
 Open **My account**, edit **Display name** and select **Save display name**. The name applies to
-this application only. GitHub supplies the initial name. Later sign-ins preserve local edits because
-[`overrideUserInfoOnSignIn`](https://better-auth.com/docs/reference/options) stays disabled.
+this application only. The first provider supplies the initial name. Later sign-ins preserve edits
+because [`overrideUserInfoOnSignIn`](https://better-auth.com/docs/reference/options) stays disabled.
 
 The [Server Action](../src/app/account/actions.ts) checks the database session again. If the session
 has expired or another account has signed in, it redirects home without saving. The action trims the
@@ -65,10 +86,10 @@ Expiry can change on renewal. Confirm **Sign out this session** to end one, or *
 sessions** to end every other active session at submission time. These
 [forms](../src/app/account/session-forms.tsx) work before JavaScript loads.
 
-Select **Save display name** before signing out other sessions or continuing to GitHub. While
+Select **Save display name** before signing out other sessions or continuing to a provider. While
 JavaScript is loading or disabled, the browser can submit the form and reload the page. A full
-reload or a trip to GitHub discards unsaved edits. Once React handles the form, signing out other
-sessions keeps your draft. JavaScript is required to sign in again or sign out of the current
+reload or a trip to a provider discards unsaved edits. Once React handles the form, signing out
+other sessions keeps your draft. JavaScript is required to sign in again or sign out of the current
 session.
 
 The Server Action uses
@@ -82,9 +103,9 @@ the result. Display name drafts and session identifiers stay out of the URL.
 Viewing and ending other sessions requires a sign-in less than 24 hours old. The page and the
 [Server Action](../src/app/account/actions.ts) use Better Auth's
 [`freshAge`](https://better-auth.com/docs/concepts/session-management#session-freshness). Renewal
-leaves the original sign-in time unchanged. **Sign in again with GitHub** starts a new OAuth flow.
-GitHub may reuse an existing login. Check the account and confirm the action again after returning.
-You can still edit your display name or sign out of the current session without signing in again.
+leaves the original sign-in time unchanged. Sign in again with an enabled, connected provider. The
+provider may reuse an existing login. Check the account and confirm the action after returning. You
+can still edit your display name or sign out of the current session without signing in again.
 
 The server checks the request's session against the one that rendered the form. A new sign-in, even
 by the same user, invalidates the old form. The browser receives session row IDs and timestamps for
@@ -100,18 +121,17 @@ visible until a session check or navigation. Reload to see sessions opened elsew
 
 ### Access and recovery
 
-Use
-[GitHub account recovery](https://docs.github.com/en/authentication/securing-your-account-with-two-factor-authentication-2fa/recovering-your-account-if-you-lose-your-2fa-credentials).
-If GitHub access is permanently lost, a user may lose access to the application. Version 1 provides
-no alternative recovery flow, email changes or account deletion.
+Use another connected provider or recover access through the provider. Losing all connected methods
+can mean losing access to the application. The starter has no separate recovery flow, email changes
+or account deletion.
 
 ### Sessions and abuse controls
 
 The [Better Auth configuration](../src/lib/auth.ts) uses
 [database sessions](https://better-auth.com/docs/concepts/session-management). PostgreSQL's
 [`session` table](../src/db/schema/auth.ts) stores the session token, user ID, timestamps, IP
-address and user agent. Protect this table and its backups. OAuth token encryption applies to
-provider tokens in the `account` table. Schedule
+address and user agent. Protect this table and its backups. Better Auth encrypts the provider access
+and refresh tokens in the `account` table. The starter discards ID tokens before storage. Schedule
 [expired session cleanup](03-database.md#expired-sessions) as part of deployment.
 
 The browser receives a signed, host-only session cookie. Better Auth's
@@ -152,15 +172,15 @@ sign-out returns 503, records a fixed diagnostic without request data and lets t
 
 The [OAuth callback](../src/lib/auth.ts) uses
 [request-scoped storage](https://nodejs.org/api/async_context.html) to pass the browser's headers to
-the session adapter. After GitHub verification, the adapter removes the current session and inserts
-its replacement in one
+the session adapter. After provider verification, the adapter removes the current session and
+inserts its replacement in one
 [transaction](https://www.postgresql.org/docs/current/tutorial-transactions.html). The transaction
 commits before Better Auth issues the new cookie. If either write fails, PostgreSQL preserves the
 previous session and the callback redirects home with localized feedback. Other browsers keep their
 own sessions. A late renewal POST can require another sign-in but cannot restore the old account.
 
 The [client](../src/lib/auth-client.ts) asks other tabs to recheck once when a document loads signed
-in, including after a GitHub redirect. Better Auth also sends a notification on sign-out. WebKit
+in, including after an OAuth redirect. Better Auth also sends a notification on sign-out. WebKit
 needs a first storage read to receive these events. No identity or token travels in the
 notification.
 
@@ -190,19 +210,19 @@ Require `REGISTRATION_MODE` at startup. Validate it with Zod against the three e
 Stop startup if the variable is missing, empty or invalid. There is no runtime fallback. Use
 `REGISTRATION_MODE=invitation` in `.env.example` as the recommended starting value.
 
-| Mode         | New accounts                                                  | Existing accounts       |
-| ------------ | ------------------------------------------------------------- | ----------------------- |
-| `open`       | Allow registration after GitHub verifies the user's identity. | Sign in normally.       |
-| `invitation` | Require GitHub verification and a valid invitation code.      | Sign in without a code. |
-| `closed`     | Block account creation even with a valid invitation.          | Sign in normally.       |
+| Mode         | New accounts                                             | Existing accounts       |
+| ------------ | -------------------------------------------------------- | ----------------------- |
+| `open`       | Require a provider-verified email address.               | Sign in normally.       |
+| `invitation` | Require a verified email address and a valid invitation. | Sign in without a code. |
+| `closed`     | Block account creation even with a valid invitation.     | Sign in normally.       |
 
-Better Auth 1.7.32 commits the new user and their link to GitHub before starting the session
+Better Auth 1.7.32 commits the new user and their provider account before starting the session
 transaction. If session creation fails, the user is already registered. They can sign in with the
-same GitHub account even if an operator changes `REGISTRATION_MODE` to `closed` before they retry.
+same provider account even if an operator changes `REGISTRATION_MODE` to `closed` before they retry.
 When upgrading Better Auth, run [`npm run test:auth`](../tests/auth/auth.test.ts) to verify both
 transactions.
 
-The [server](../src/lib/auth.ts) enforces the active mode when GitHub returns, even for direct
+The [server](../src/lib/auth.ts) enforces the active mode when the provider returns, even for direct
 sign-in requests. Restart after changing the mode. Switching to `closed` blocks new registrations
 already in progress. Existing users can still sign in.
 
@@ -210,7 +230,7 @@ already in progress. Existing users can still sign in.
 
 1. Start with `REGISTRATION_MODE=invitation`.
 2. [Issue an invitation](#invitation-codes) from a separate operator shell.
-3. Enter the code on the home page and select **Sign in with GitHub**.
+3. Enter the code on the home page and select a sign-in method.
 4. Optionally set `REGISTRATION_MODE=closed` to block further registrations.
 
 The first account follows the same rules as every other account. It receives no automatic
@@ -220,9 +240,9 @@ administrator privileges. There is no separate setup wizard.
 
 Only the operator assigns administrators. The default list is empty.
 
-1. Register normally through GitHub.
-2. Copy the internal **User ID** from **My account**. GitHub usernames, provider IDs and email
-   addresses are separate identifiers.
+1. Register normally through either enabled provider.
+2. Copy the internal **User ID** from **My account**. Usernames, provider IDs and email addresses
+   are separate identifiers.
 3. Set the server-only `ADMIN_USER_IDS` to a comma-separated list of internal IDs and restart the
    application. Open **My account** and follow **Administration** to `/admin`.
 4. To remove access, remove the ID and restart. The next request checks the new list, even from an
@@ -248,8 +268,8 @@ apply only to the revision shown when the form was opened. PostgreSQL
 If another administrator has edited or replaced the ban, review the new details before acting.
 
 Temporary bans follow Better Auth's application clock. At the exact expiry instant the ban is still
-active. The directory, moderation commands and GitHub sign-in treat it as expired once the
-application clock passes that instant. Keep the host clock synchronized.
+active. The directory, moderation commands and sign-in treat it as expired once the application
+clock passes that instant. Keep the host clock synchronized.
 
 Configure the [server permissions](../src/lib/permissions.ts) and rebuild to change the operations
 available to all administrators. Disabling `listUsers` hides the directory and its link. Disabling
@@ -280,7 +300,7 @@ each request. The [queries](../src/db/admin.ts) select session IDs and timestamp
 revocation matches both the public session ID and the selected user.
 
 Better Auth 1.7.32 writes a ban and removes sessions separately. The starter does both in one
-[transaction](https://www.postgresql.org/docs/current/tutorial-transactions.html). During GitHub
+[transaction](https://www.postgresql.org/docs/current/tutorial-transactions.html). During OAuth
 sign-in, session creation
 [locks the user row](https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-ROWS) and
 checks the ban again before replacing any session. Clearing an expired ban during sign-in also
@@ -291,7 +311,7 @@ until a session check or navigation.
 ### Invitation codes
 
 Use this flow to restrict new registrations without setting up email delivery or an admin UI. An
-invitation is transferable. Anyone with the code and a GitHub account can use it once.
+invitation is transferable. Anyone with the code and an eligible provider account can use it once.
 
 1. Set `DATABASE_URL` for the [invitation operator](06-configuration.md#invitation-operator) in a
    private shell. From the project root, run `npm run invite`.
@@ -305,21 +325,20 @@ The [operator command](../scripts/invite.ts) generates 32 random bytes. PostgreS
 SHA-256 hash, ID and expiry. The form sends the code to the application's social sign-in endpoint in
 the `Invitation-Code` header. The server looks up the hash and places only the matching ID in
 [Better Auth's server context](https://better-auth.com/docs/concepts/oauth#passing-server-trusted-data).
-GitHub receives the usual OAuth state value.
+The provider receives the usual OAuth state value.
 
 For a new user, a [before hook](../src/lib/auth.ts) calls
 [redeemInvitation](../src/db/invitations.ts) in the registration transaction. PostgreSQL compares
 the deadline with
 [`clock_timestamp()`](https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT)
 after any row lock wait. An expired invitation rolls back the deletion. A revoked or already used
-code has no row to redeem. The deletion commits with the user and GitHub account. Canceling sign-in,
-signing in to an existing account or failing to register leaves a valid code available. A session
-failure after registration leaves the code consumed. Sign in again without a code.
+code has no row to redeem. The deletion commits with the user and provider account. Canceling
+sign-in, signing in to an existing account or failing to register leaves a valid code available. A
+session failure after registration leaves the code consumed. Sign in again without a code.
 
 ## Later sign-in methods
 
-Add [email OTP](https://better-auth.com/docs/plugins/email-otp),
-[Google OAuth](https://better-auth.com/docs/authentication/google) and
+Add [email OTP](https://better-auth.com/docs/plugins/email-otp) and
 [passkeys](https://better-auth.com/docs/plugins/passkey) in future versions. Require explicit
 [account linking](https://better-auth.com/docs/concepts/users-accounts) so users retain the same
 application identity and data. Disable automatic linking based on matching email addresses.
@@ -330,5 +349,5 @@ application identity and data. Disable automatic linking based on matching email
   Each application should be able to enable the methods it needs.
 - Use the [core schema](https://better-auth.com/docs/concepts/database) for users, sessions,
   accounts and verifications. Review additional tables when enabling plugins.
-- Test the GitHub callback, canceled sign-in and sign-out through the Next.js routes. Verify
+- Test each enabled callback, canceled sign-in and sign-out through the Next.js routes. Verify
   protected access on the server and confirm that returning users reach their existing account.

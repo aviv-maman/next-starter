@@ -26,18 +26,33 @@ export async function getAccountSession(): Promise<Session | null | undefined> {
 
 async function readSession(requestHeaders: Headers): Promise<Session | null> {
   // Load the configured instance at request time so builds need no credentials.
-  const { auth, isAdmin } = await import("@/lib/auth");
+  const { auth, isAdmin, isFreshSession } = await import("@/lib/auth");
   const result = await auth.api.getSession({ headers: requestHeaders });
   if (!result) return null;
   const { email, id, name } = result.user;
   const { createdAt } = result.session;
-  const { freshAge } = auth.options.session;
 
   return {
     createdAt,
     id: result.session.id,
     isAdmin: isAdmin(id),
-    isFresh: freshAge === 0 || Date.now() - createdAt.getTime() < freshAge * 1000,
+    isFresh: isFreshSession(createdAt),
     user: { email, id, name },
   };
+}
+
+export type SignInProvider = Readonly<{ id: string; name: string }>;
+
+export async function getSignInProviders(): Promise<SignInProvider[]> {
+  const { auth } = await import("@/lib/auth");
+  const { socialProviders } = await auth.$context;
+
+  return socialProviders.map(({ id, name }) => ({ id, name }));
+}
+
+export async function getLinkedProviders(): Promise<Set<string>> {
+  const { auth } = await import("@/lib/auth");
+  const accounts = await auth.api.listUserAccounts({ headers: await headers() });
+
+  return new Set(accounts.map(({ providerId }) => providerId));
 }
