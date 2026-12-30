@@ -1,14 +1,23 @@
+"use client";
 import { type FC, type ReactNode, useState } from "react";
 
 type BanFieldsProps = Readonly<{
   reasonLabel: string;
   durationLabel: string;
+  initialReason: string;
+  initialDuration: "1" | "keep";
   children: ReactNode;
 }>;
 
-export const BanFields: FC<BanFieldsProps> = ({ reasonLabel, durationLabel, children }) => {
-  const [reason, setReason] = useState("");
-  const [duration, setDuration] = useState("1");
+export const BanFields: FC<BanFieldsProps> = ({
+  reasonLabel,
+  durationLabel,
+  initialReason,
+  initialDuration,
+  children,
+}) => {
+  const [reason, setReason] = useState(initialReason);
+  const [duration, setDuration] = useState<string>(initialDuration);
 
   return (
     <>

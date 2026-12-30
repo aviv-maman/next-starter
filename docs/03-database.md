@@ -48,9 +48,10 @@ index.
 Each successful [moderation action](04-authentication.md#administrators) appends one
 [audit event](../src/db/schema/audit.ts) in the same transaction. PostgreSQL assigns the event ID
 and timestamp. The application supplies the action, the verified administrator's user ID, the target
-user ID and the number of session rows deleted. A ban includes any expired rows it removes. An unban
-records zero. The log excludes session IDs, tokens, IP addresses, names, email addresses, user
-agents and ban reasons. User IDs remain in the log independently of the user records.
+user ID and the number of session rows deleted. A ban includes any expired rows it removes. Unbans,
+ban edits and display name changes record zero. The log excludes session IDs, tokens, IP addresses,
+names, email addresses, user agents and ban reasons. User IDs remain in the log independently of the
+user records.
 
 Start with **90 days** of history for investigating moderation decisions. Choose a window that fits
 the deployment's
@@ -93,9 +94,9 @@ Preserve the foreign keys, user ID indexes and three changes to the CLI output.
   non-null and cascade on deletion, so each row has a user.
 - Keep the unique constraint on `(providerId, accountId)`. It prevents two users from claiming the
   same provider identity while allowing different providers to assign the same account ID.
-- Keep the application-owned `user.banRevision` counter. Each new ban increments it in the same
-  update. Never reset it on unban or expiry. A stale form must not lift a replacement ban, even if
-  it has the same reason and duration.
+- Keep the application-owned `user.banRevision` counter. Each new ban or edit increments it in the
+  same update. Never reset it on unban or expiry. A stale form must not change a replacement ban,
+  even if it has the same reason and duration.
 
 Use Drizzle Kit to [generate SQL migrations](https://orm.drizzle.team/docs/drizzle-kit-generate).
 Review the SQL, keep migrations in version control and

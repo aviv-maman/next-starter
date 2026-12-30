@@ -235,17 +235,17 @@ themselves or each other. Revoke one session or all sessions to require a fresh 
 blocks sign-in for 1, 7 or 30 days, or until explicitly lifted. Keep reasons short and free of
 sensitive information. Only administrators see them. Unbanning never restores old sessions.
 
-Each successful ban, unban, single-session revocation or bulk revocation creates one
+Each successful moderation change creates one
 [audit event](03-database.md#administration-audit-log). If the event cannot be saved, PostgreSQL
-rolls back the change. Denied, invalid and stale submissions create no event. The log covers
-administrator actions only. Automatic ban expiry and personal session controls are outside its
+rolls back the change. Denied, invalid, stale and unchanged submissions create no event. The log
+covers administrator actions only. Automatic ban expiry and personal account changes are outside its
 scope.
 
 If a ban fails to save, the form keeps the reason and duration while you stay on the user page, even
-if you revoke sessions. Check the details and confirm again before retrying. An unban applies only
-to the revision shown when the form was opened. PostgreSQL
+if you revoke sessions. Check the details and confirm again before retrying. Ban edits and unbans
+apply only to the revision shown when the form was opened. PostgreSQL
 [checks that revision during the update](https://www.postgresql.org/docs/current/transaction-iso.html#XACT-READ-COMMITTED).
-If another administrator has replaced the ban, review the new details before acting.
+If another administrator has edited or replaced the ban, review the new details before acting.
 
 Temporary bans follow Better Auth's application clock. At the exact expiry instant the ban is still
 active. The directory, moderation commands and GitHub sign-in treat it as expired once the
@@ -254,8 +254,21 @@ application clock passes that instant. Keep the host clock synchronized.
 Configure the [server permissions](../src/lib/permissions.ts) and rebuild to change the operations
 available to all administrators. Disabling `listUsers` hides the directory and its link. Disabling
 `getUser` blocks the detail page and all moderation. Disabling `listSessions` also prevents
-single-session revocation. The remaining controls are independent. Account creation, profile
-editing, role changes, impersonation, deletion and password assignment have no admin operations.
+single-session revocation. You can configure `ban`, `unban`, `revokeSession` and `revokeAll`
+separately.
+
+Two additional permissions are off by default. Both require `getUser` and leave sessions unchanged.
+
+- Enable `updateDisplayName` to correct a user's [display name](#display-name). The same name rules
+  apply as on **My account**. The change only succeeds if the saved name still matches the name
+  shown when you opened the form. The user can change it again.
+- Enable `editBan` together with `ban` and `unban` to change an active restriction without lifting
+  it. Keep the current expiry to change only the reason, choose 1, 7 or 30 days, or select
+  **Permanent**. A new duration starts when the server locks the user row. If the ban expires while
+  the server waits for the lock, the edit fails and creates no audit event.
+
+Administrators cannot create or delete users, change other profile fields, assign roles, impersonate
+users or manage passwords.
 
 The [Better Auth Admin plugin](https://better-auth.com/docs/plugins/admin) supplies the schema,
 default role and sign-in hooks. Better Auth gives

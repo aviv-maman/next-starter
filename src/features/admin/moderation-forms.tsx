@@ -7,17 +7,16 @@ import {
   useEffect,
   useRef,
 } from "react";
+import type { ModerationOperation } from "@/lib/permissions";
 import { moderate } from "./actions";
-import { BanFields } from "./ban-fields";
 
-export type Control = Readonly<
-  { label: string; confirm: string } & (
-    | { operation: "ban"; reasonLabel: string; durationLabel: string; options: ReactNode }
-    | { operation: "unban"; banRevision: number }
-    | { operation: "revokeSession"; fields: ReactNode }
-    | { operation: "revokeAll" }
-  )
->;
+export type Control = Readonly<{
+  operation: ModerationOperation;
+  label: string;
+  confirm: string;
+  fields?: ReactNode;
+  version?: string | number;
+}>;
 
 type ModerationFormsProps = Readonly<{
   userId: string;
@@ -29,9 +28,8 @@ export const ModerationForms: FC<ModerationFormsProps> = ({ userId, controls, pe
   const [message, action, pending] = useActionState(moderate, "");
   const feedback = useRef<HTMLParagraphElement>(null);
 
-  // React's native form reset also resets the selected option. Only clear confirmation
-  // when the ban form remains mounted after a failed attempt.
-  const handleBanReset = (event: SyntheticEvent<HTMLFormElement>): void => {
+  // Keep drafts on failure. A changed name or ban revision remounts the affected form.
+  const handleEditReset = (event: SyntheticEvent<HTMLFormElement>): void => {
     const confirmation = event.currentTarget.elements.namedItem("confirmed");
     if (confirmation instanceof HTMLInputElement) {
       event.preventDefault();
@@ -51,24 +49,22 @@ export const ModerationForms: FC<ModerationFormsProps> = ({ userId, controls, pe
       </p>
       {controls.map((control) => (
         <form
-          key={control.operation === "unban" ? control.banRevision : control.operation}
+          key={`${control.operation}:${control.version ?? ""}`}
           action={action}
-          onReset={control.operation === "ban" ? handleBanReset : undefined}
+          onReset={
+            control.operation === "ban" ||
+            control.operation === "editBan" ||
+            control.operation === "updateDisplayName"
+              ? handleEditReset
+              : undefined
+          }
           onSubmit={pending ? (event) => event.preventDefault() : undefined}
         >
           <fieldset>
             <legend>{control.label}</legend>
             <input name="userId" type="hidden" value={userId} />
             <input name="operation" type="hidden" value={control.operation} />
-            {control.operation === "ban" && (
-              <BanFields durationLabel={control.durationLabel} reasonLabel={control.reasonLabel}>
-                {control.options}
-              </BanFields>
-            )}
-            {control.operation === "unban" && (
-              <input name="banRevision" type="hidden" value={control.banRevision} />
-            )}
-            {control.operation === "revokeSession" && control.fields}
+            {control.fields}
             <label>
               <input name="confirmed" required type="checkbox" value="yes" /> {control.confirm}
             </label>{" "}

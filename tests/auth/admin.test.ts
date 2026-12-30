@@ -119,6 +119,8 @@ test("operator-assigned administration", async (t) => {
       await admin.goto(profile);
       await ban("permanent");
       await expect(button(labels.unban)).toBeVisible();
+      await expect(button(labels.editBan)).toHaveCount(0);
+      await expect(button(labels.updateName)).toHaveCount(0);
       const original = await context.newPage();
       await original.goto(profile);
       await original.getByLabel(labels.confirmUnban).check();
@@ -382,7 +384,7 @@ test("operator-assigned administration", async (t) => {
 
   // WebKit can reuse a dead connection after a restart. Confirm the same login with a
   // read-only request from the open page before submitting the form exactly once.
-  const submitAfterRestart = async (): Promise<void> => {
+  const submitAfterRestart = async (action: string = labels.unban): Promise<void> => {
     await expect
       .poll(() =>
         admin.evaluate(async () => {
@@ -391,7 +393,7 @@ test("operator-assigned administration", async (t) => {
         }),
       )
       .toBe(alex);
-    await button(labels.unban).click();
+    await button(action).click();
   };
 
   const beforeDeniedChanges = query("SELECT count(*) FROM audit_event");
@@ -452,5 +454,159 @@ test("operator-assigned administration", async (t) => {
     await signInDirectly(client, "sam");
     await expect(client).toHaveURL("/account");
   });
+
+  const profile = "/admin/test-5";
+  const row = `FROM "user" WHERE id = 'test-5'`;
+  const name = admin.getByLabel(messages.Account.name, { exact: true });
+  const confirmName = admin.getByLabel(labels.confirmName);
+  const confirmEdit = admin.getByLabel(labels.confirmEditBan);
+  const duration = admin.getByLabel(labels.newDuration);
+  {
+    await using server = new AsyncDisposableStack();
+    await start(server, "closed", {
+      adminIds: [alex, "peer"],
+      adminPermissions: { editBan: true, updateDisplayName: true },
+    });
+
+    await t.test(
+      "display name edits require confirmation and the name originally shown",
+      async () => {
+        query(`INSERT INTO account (id, provider_id, account_id, user_id, updated_at)
+          VALUES ('linked', 'github', '555', 'test-5', now());
+          INSERT INTO session (id, token, user_id, expires_at, updated_at)
+          VALUES ('active', 'synthetic-active', 'test-5', now() + interval '1 day', now())`);
+        await admin.goto("/admin/peer");
+        await expect(admin.locator("form")).toHaveCount(0);
+        await admin.goto(profile);
+        await expect(name).toHaveValue("Test 5");
+        await name.fill("   ");
+        await button(labels.updateName).click();
+        await expect(confirmName).toBeFocused();
+        await confirmName.check();
+        await button(labels.updateName).click();
+        await expect(status(messages.Account.invalidName)).toBeFocused();
+        await expect(confirmName).not.toBeChecked();
+
+        await name.fill("Old draft");
+        query(`UPDATE "user" SET name = 'Newer name' WHERE id = 'test-5'`);
+        await confirmName.check();
+        await button(labels.updateName).click();
+        await expect(status(labels.stale)).toBeVisible();
+        await expect(name).toHaveValue("Newer name");
+        equal(events("test-5"), "");
+
+        await name.fill("  רוני O’Neil  ");
+        await confirmName.check();
+        await button(labels.updateName).click();
+        await expect(status(labels.success)).toBeFocused();
+        await expect(name).toHaveValue("רוני O’Neil");
+        await expect(confirmName).not.toBeChecked();
+        equal(query(`SELECT name, email ${row}`), "רוני O’Neil|5@example.org");
+        equal(
+          query(`SELECT provider_id, account_id FROM account WHERE user_id = 'test-5'`),
+          "github|555",
+        );
+        equal(query(`SELECT id FROM session WHERE user_id = 'test-5'`), "active");
+        equal(events("test-5"), "updateDisplayName:0");
+      },
+    );
+
+    await t.test(
+      "editing an active ban keeps its expiry by default and invalidates old forms",
+      async () => {
+        await ban("7");
+        await expect(duration).toHaveValue("keep");
+        await expect(admin.getByLabel(labels.reason)).toHaveValue(reason);
+        await noOverflow();
+        const expiry = query(`SELECT ban_expires ${row}`);
+        const original = await context.newPage();
+        await original.goto(profile);
+        await original.getByLabel(labels.confirmUnban).check();
+        await admin.getByLabel(labels.reason).fill("Updated reason");
+        await confirmEdit.check();
+        await button(labels.editBan).click();
+        await expect(admin.getByText("Updated reason")).toBeVisible();
+        await expect(confirmEdit).not.toBeChecked();
+        equal(query(`SELECT banned, ban_expires, ban_revision ${row}`), `t|${expiry}|2`);
+
+        await original.getByRole("button", { name: labels.unban }).click();
+        await expect(original.getByText(labels.stale)).toBeVisible();
+        await original.getByLabel(labels.reason).fill("Stale reason");
+        await original.getByLabel(labels.confirmEditBan).check();
+        await duration.selectOption("permanent");
+        await confirmEdit.check();
+        await button(labels.editBan).click();
+        await expect(duration).toHaveValue("keep");
+        await original.getByRole("button", { name: labels.editBan }).click();
+        await expect(original.getByLabel(labels.reason)).toHaveValue("Updated reason");
+        await expect(original.getByLabel(labels.confirmEditBan)).not.toBeChecked();
+        await original.close();
+        equal(query(`SELECT banned, ban_expires, ban_revision ${row}`), "t||3");
+        equal(events("test-5"), "updateDisplayName:0,ban:1,editBan:0,editBan:0");
+      },
+    );
+
+    await name.fill("Unapproved");
+    await confirmName.check();
+    await admin.getByLabel(labels.reason).fill("Unapproved");
+  }
+
+  await t.test("disabled edits are denied even from previously rendered forms", async () => {
+    for (const adminPermissions of [
+      { ban: false, editBan: true },
+      { editBan: true, unban: false },
+      { editBan: true, getUser: false, updateDisplayName: true },
+      {},
+    ]) {
+      await using server = new AsyncDisposableStack();
+      await start(server, "closed", { adminIds: [alex], adminPermissions });
+      await confirmEdit.check();
+      await submitAfterRestart(labels.editBan);
+      await expect(status(labels.denied)).toBeFocused();
+      await expect(confirmEdit).not.toBeChecked();
+      await button(labels.updateName).click();
+      await expect(confirmName).not.toBeChecked();
+      await expect(status(labels.denied)).toBeVisible();
+      await confirmName.check();
+    }
+    equal(query(`SELECT name, ban_revision ${row}`), "רוני O’Neil|3");
+    equal(events("test-5"), "updateDisplayName:0,ban:1,editBan:0,editBan:0");
+  });
+
+  for (const operation of ["updateDisplayName", "editBan"] as const) {
+    await t.test(`${operation} works independently of the other optional permission`, async () => {
+      await using server = new AsyncDisposableStack();
+      await start(server, "closed", { adminIds: [alex], adminPermissions: { [operation]: true } });
+      const rename = operation === "updateDisplayName";
+      const denied = rename ? labels.editBan : labels.updateName;
+      const before = events("test-5");
+
+      // Submit the disabled operation from the tab that still has both forms.
+      const confirmation = rename ? confirmEdit : confirmName;
+      await confirmation.check();
+      await submitAfterRestart(denied);
+      await expect(confirmation).not.toBeChecked();
+      await expect(status(labels.denied)).toBeFocused();
+      equal(events("test-5"), before);
+
+      const page = await context.newPage();
+      await page.goto(profile);
+      await expect(page.getByRole("button", { exact: true, name: denied })).toHaveCount(0);
+      if (rename) {
+        await page.getByLabel(messages.Account.name, { exact: true }).fill("Renamed");
+      } else {
+        await page.getByLabel(labels.newDuration).selectOption("1");
+      }
+      await page.getByLabel(rename ? labels.confirmName : labels.confirmEditBan).check();
+      await page.getByRole("button", { name: rename ? labels.updateName : labels.editBan }).click();
+      await expect(page.getByText(labels.success)).toBeVisible();
+      equal(
+        query(`SELECT name, ban_revision, ban_expires IS NOT NULL ${row}`),
+        rename ? "Renamed|3|f" : "Renamed|4|t",
+      );
+      equal(events("test-5"), `${before},${operation}:0`);
+      await page.close();
+    });
+  }
   equal(query("SELECT DISTINCT actor_id FROM audit_event"), alex);
 });

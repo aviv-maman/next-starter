@@ -8,7 +8,7 @@ const resources = new AsyncDisposableStack();
 let app: Application;
 
 before(async () => {
-  app = await buildApplication(false, resources);
+  app = await buildApplication("auth", resources);
 });
 after(() => resources.disposeAsync());
 

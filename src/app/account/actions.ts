@@ -6,13 +6,7 @@ import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { revokeOtherSessions } from "@/db/sessions";
 import { getAccountSession, getSession } from "@/features/auth/session";
-
-const displayName = z
-  .string()
-  .trim()
-  .min(1)
-  .max(100)
-  .regex(/^[^\p{Cc}\p{Zl}\p{Zp}]+$/u);
+import { displayName, sessionId } from "@/lib/account-validation";
 
 type NameResult = Readonly<{ message: string; draft?: string; invalid?: boolean }>;
 
@@ -60,7 +54,7 @@ export async function updateDisplayName(
 }
 
 const target = z.discriminatedUnion("scope", [
-  z.object({ scope: z.literal("one"), sessionId: z.string().min(1).max(128) }),
+  z.object({ scope: z.literal("one"), sessionId }),
   z.object({ scope: z.literal("all"), sessionId: z.null() }),
 ]);
 

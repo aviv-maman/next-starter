@@ -3,23 +3,26 @@ import "server-only";
 // Server-side policy for the directory, user details and moderation. Rebuild after changes.
 export const permissions = {
   ban: true,
+  editBan: false,
   getUser: true,
   listSessions: true,
   listUsers: true,
   revokeAll: true,
   revokeSession: true,
   unban: true,
+  updateDisplayName: false,
 } as const;
 
-type ModerationOperation = Exclude<
+export type ModerationOperation = Exclude<
   keyof typeof permissions,
   "listUsers" | "getUser" | "listSessions"
 >;
 
 export function canModerate(operation: ModerationOperation): boolean {
-  return (
-    permissions.getUser &&
-    permissions[operation] &&
-    (operation !== "revokeSession" || permissions.listSessions)
-  );
+  if (!permissions.getUser || !permissions[operation]) return false;
+  if (operation === "revokeSession") return permissions.listSessions;
+  // Editing the expiry can either extend or shorten the restriction.
+  if (operation === "editBan") return permissions.ban && permissions.unban;
+
+  return true;
 }

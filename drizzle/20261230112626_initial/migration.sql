@@ -1,4 +1,4 @@
-CREATE TYPE "audit_action" AS ENUM('ban', 'unban', 'revokeSession', 'revokeAll');--> statement-breakpoint
+CREATE TYPE "audit_action" AS ENUM('ban', 'unban', 'revokeSession', 'revokeAll', 'updateDisplayName', 'editBan');--> statement-breakpoint
 CREATE TABLE "audit_event" (
 	"action" "audit_action" NOT NULL,
 	"actor_id" text NOT NULL,

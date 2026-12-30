@@ -1,8 +1,9 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempDisposableSync, rmSync, writeSync } from "node:fs";
+import { appendFileSync, mkdtempDisposableSync, rmSync, writeSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import type { permissions } from "../src/lib/permissions.ts";
 import {
   authEnvironment,
   browserURL,
@@ -16,7 +17,11 @@ const cli = fileURLToPath(import.meta.resolve("next/dist/bin/next"));
 type StartServer = (
   lifetime: AsyncDisposableStack,
   mode: "open" | "invitation" | "closed",
-  options?: { adminIds?: string[]; clockLagMs?: number },
+  options?: {
+    adminIds?: string[];
+    adminPermissions?: Partial<Record<keyof typeof permissions, boolean>>;
+    clockLagMs?: number;
+  },
 ) => Promise<void>;
 
 export type Application = {
@@ -25,11 +30,19 @@ export type Application = {
 };
 
 export async function buildApplication(
-  errors: boolean,
+  fixture: "app" | "auth" | "errors",
   resources: AsyncDisposableStack,
 ): Promise<Application> {
+  const errors = fixture === "errors";
   const app = resources.use(mkdtempDisposableSync(resolve(projectRoot, ".browser-")));
   const buildEnv = prepareBrowserBuild(app.path, errors, process.env);
+  // Only the disposable auth copy can switch policies between servers sharing one build.
+  if (fixture === "auth") {
+    appendFileSync(
+      resolve(app.path, "src/lib/permissions.ts"),
+      '\nObject.assign(permissions, JSON.parse(process.env.TEST_ADMIN_PERMISSIONS ?? "{}"));\n',
+    );
+  }
   const url = new URL(browserURL(errors));
   // Start Next directly so disconnect cleanup owns the build process too.
   let child: ChildProcess = spawn(process.execPath, [cli, "build"], {
@@ -59,7 +72,11 @@ export async function buildApplication(
     const env = { ...buildEnv, ...authEnvironment(url.origin, database) };
     const github = pathToFileURL(resolve(projectRoot, "tests/github.ts")).href;
 
-    return async (lifetime, mode, { adminIds = [], clockLagMs = 0 } = {}) => {
+    return async (
+      lifetime,
+      mode,
+      { adminIds = [], adminPermissions = {}, clockLagMs = 0 } = {},
+    ) => {
       const server = spawn(
         process.execPath,
         ["--import", github, cli, "start", "--hostname", url.hostname, "--port", url.port || "80"],
@@ -69,6 +86,7 @@ export async function buildApplication(
             ...env,
             ADMIN_USER_IDS: adminIds.join(", "),
             REGISTRATION_MODE: mode,
+            TEST_ADMIN_PERMISSIONS: JSON.stringify(adminPermissions),
             TEST_CLOCK_LAG_MS: String(clockLagMs),
           },
           stdio: ["ignore", "pipe", "inherit"],
@@ -107,8 +125,8 @@ export async function buildApplication(
 export default async function setup(): Promise<() => Promise<void>> {
   const resources = new AsyncDisposableStack();
   try {
-    for (const errors of [false, true]) {
-      const app = await buildApplication(errors, resources);
+    for (const fixture of ["app", "errors"] as const) {
+      const app = await buildApplication(fixture, resources);
       const start = app.createServer(unusedDatabase);
       await start(resources, "closed");
     }
