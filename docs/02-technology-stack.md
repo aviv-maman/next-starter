@@ -9,14 +9,13 @@ Next.js advises against production use of this option and rejects it with webpac
 switch to webpack, remove both `reactCompiler` and `experimental.turbopackRustReactCompiler` from
 [next.config.ts](../next.config.ts) and rebuild.
 
-Use [Node.js](../.node-version) for the application and tests. Use [Bun](../package.json) to install
-dependencies and run package scripts. Commit [bun.lock](../bun.lock) and use frozen installs in CI.
-Keep stable caret ranges and [pair Drizzle versions](03-database.md#compatibility). The
-[eight-hour delay](../bunfig.toml) applies to newly resolved versions with a publication time.
+Use [Node.js](../.node-version) for the application and tests. Use the bundled npm version. Commit
+[package-lock.json](../package-lock.json) and run `npm ci` for a clean install. Keep stable caret
+ranges and [pair Drizzle versions](03-database.md#compatibility).
 
-Run `bun install --verbose` when resolving dependency changes and review peer warnings and the
-`bun.lock` diff. Use `bun pm untrusted` to inspect blocked scripts. Review each script before
-trusting it.
+The [npm configuration](../.npmrc) sets a six-hour minimum age for newly resolved releases and
+disables automatic install scripts. Run `npm install` when changing dependencies. Review peer
+warnings and the lockfile diff. Explicit commands such as `npm run build` still run.
 
 Use a single strict TypeScript configuration with `@/*` mapped to `src/*`. Use TypeScript for type
 checking and lightweight automated pre-commit checks. Enforce supported formatting, lint, import and
@@ -32,7 +31,7 @@ both Next.js [skill pins](skills.md) against the installed release. Use relative
 [Node-run files](https://nodejs.org/api/typescript.html) because the application alias depends on
 the bundler.
 
-Run `bun run typecheck` after editing [page](../messages/en.json) or
+Run `npm run typecheck` after editing [page](../messages/en.json) or
 [shared](../messages/en-shared.json) translations to regenerate the ignored
 [typed message arguments](https://next-intl.dev/docs/workflows/typescript#messages-arguments). The
 [workspace settings](../.vscode/settings.json) apply Biome formatting and code actions on save. The
@@ -59,5 +58,5 @@ same [configuration](../biome.json) governs command-line checks.
 
 ## Dependencies
 
-See [package.json](../package.json) for direct dependencies and the [lockfile](../bun.lock) for
-resolved versions. Check compatibility and advisories before upgrades.
+See [package.json](../package.json) for direct dependencies and the [lockfile](../package-lock.json)
+for resolved versions. Check compatibility and advisories before upgrades.

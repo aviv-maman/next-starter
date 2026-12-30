@@ -29,9 +29,10 @@ no permission to install tools, open personal browser profiles, upload artifacts
 | Investigation and review            | `diagnosing-bugs`, `ponytail-review`, `ponytail-audit`                                |
 | Agent instructions                  | `writing-for-agents`                                                                  |
 
-Match Better Auth examples to the versions in [bun.lock](../bun.lock). For Drizzle changes, consult
-the [adapter guide](https://better-auth.com/docs/adapters/drizzle#drizzle-relations-v2) and follow
-the project's [schema and migration workflow](03-database.md#migration-ownership).
+Match Better Auth examples to the versions in [package-lock.json](../package-lock.json). For Drizzle
+changes, consult the
+[adapter guide](https://better-auth.com/docs/adapters/drizzle#drizzle-relations-v2) and follow the
+project's [schema and migration workflow](03-database.md#migration-ownership).
 
 Check framework examples against the installed Next.js documentation. Use the development loop only
 with an authorized local server and existing tools. Prefer the project's Playwright tests and

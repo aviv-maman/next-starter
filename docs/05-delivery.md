@@ -2,19 +2,19 @@
 
 ## Development commands
 
-Run `bun run dev` to develop. Use `bun run check` for lint, type checks and unit tests, or
-`bun run test:unit` for the Node unit tests alone. Before review, run all four commands in order.
+Run `npm run dev` to develop. Use `npm run check` for lint, type checks and unit tests, or
+`npm run test:unit` for the Node unit tests alone. Before review, run all four commands in order.
 
 ```sh
-bun run check
-bun run test:db
-bun run test:auth
-bun run test:e2e
+npm run check
+npm run test:db
+npm run test:auth
+npm run test:e2e
 ```
 
 ## Git hooks
 
-Run `bun run hooks:install` once per clone. If it detects a conflict, inspect
+Run `npm run hooks:install` once per clone. If it detects a conflict, inspect
 `git config --show-origin --get core.hooksPath`. Keep your existing hooks until you decide how to
 combine them. Commit on a feature branch.
 
@@ -44,10 +44,10 @@ Test important behavior, security boundaries and real regressions. Keep setup sm
 credentials and disposable databases. Verify authorization on the server.
 
 [CI](../.github/workflows/ci.yml) runs the same commands. It prepares PostgreSQL after `check`
-passes and installs Chromium and WebKit after the database tests pass. Local `bun run test:e2e` also
-covers Firefox and emulated mobile Chrome. Filter by path with `bun run test:e2e tests/errors`.
+passes and installs Chromium and WebKit after the database tests pass. Local `npm run test:e2e` also
+covers Firefox and emulated mobile Chrome. Filter by path with `npm run test:e2e -- tests/errors`.
 
-Run `bun run test:db` as a non-root user with
+Run `npm run test:db` as a non-root user with
 [PostgreSQL 19](06-configuration.md#prepare-postgresql) and `openssl` on `PATH`. Both `test:db` and
 `test:auth` check the major version of `postgres`, `initdb`, `pg_ctl` and `psql` before starting a
 cluster. The [database test](../tests/database.test.ts) creates a temporary loopback cluster and its
@@ -58,7 +58,7 @@ migration commands must reject untrusted and mismatched certificates. These chec
 grants. The suite also verifies the audit table's column permissions and the retention cutoff.
 Verify each deployment's grants separately.
 
-Run `bun run test:auth` with the same tools and Playwright Chromium, WebKit and locally Firefox. The
+Run `npm run test:auth` with the same tools and Playwright Chromium, WebKit and locally Firefox. The
 [auth tests](../tests/auth/) run serially in one Node process. They share one temporary production
 build per run. Each integration suite starts its own PostgreSQL cluster and Next.js server with
 fresh credentials. The [startup test](../tests/auth/startup.test.ts) checks once that invalid
@@ -120,12 +120,12 @@ a filtered run.
 
 | Command or runner            | App  | Error fixture |
 | ---------------------------- | ---- | ------------- |
-| `bun run test:auth`          | 3101 | Unused        |
-| `bun run test:e2e`           | 3099 | 3100          |
+| `npm run test:auth`          | 3101 | Unused        |
+| `npm run test:e2e`           | 3099 | 3100          |
 | Direct Playwright or VS Code | 3101 | 3102          |
 
 Auth and editor tests both default to port 3101. To run them together, open a separate PowerShell
-terminal and set `$env:E2E_WEB_PORT = "3103"` before running `bun run test:auth`. Leave the editor
+terminal and set `$env:E2E_WEB_PORT = "3103"` before running `npm run test:auth`. Leave the editor
 on its defaults. The setting applies to subsequent commands in that terminal. Playwright uses the
 selected port for the app and the next port for the error fixture.
 

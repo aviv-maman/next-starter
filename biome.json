@@ -43,7 +43,7 @@
     "includes": [
       "**",
       "!!.tmp",
-      "!!bun.lock",
+      "!!package-lock.json",
       "!!drizzle/*/snapshot.json",
       "!!AGENTS.md",
       "!!messages/*.d.json.ts"

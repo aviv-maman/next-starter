@@ -17,12 +17,12 @@ Review the [two-year HSTS policy](07-security.md#http-strict-transport-security)
    site, point DNS at the server and open TCP ports 80 and 443 for
    [automatic HTTPS](https://caddyserver.com/docs/automatic-https). For a
    [home network](#raspberry-pi), use local DNS and keep public access closed.
-2. Run `bun install --frozen-lockfile` and `bun run build` in the project directory.
+2. Run `npm ci` and `npm run build` in the project directory.
 3. [Prepare PostgreSQL](06-configuration.md#prepare-postgresql) and set the
    [runtime variables](06-configuration.md#environment-files) in the app service. Use
    `BETTER_AUTH_URL=https://app.example.com` and register
    `https://app.example.com/api/auth/callback/github` with the GitHub OAuth app.
-4. Run `bun run start` as a non-root service with `PORT=3000`. The app listens on `127.0.0.1`.
+4. Run `npm run start` as a non-root service with `PORT=3000`. The app listens on `127.0.0.1`.
 5. With the [official Caddy service](https://caddyserver.com/docs/running#using-the-service)
    running, save the edited example as `/etc/caddy/Caddyfile`. Validate it before reloading.
 
