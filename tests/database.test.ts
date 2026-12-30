@@ -1,8 +1,8 @@
-import { equal, match, ok } from "node:assert/strict";
+import { equal, match, ok, rejects } from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { revokeSessions } from "../src/db/admin.ts";
+import { editBan, revokeSessions, updateDisplayName } from "../src/db/admin.ts";
 import { closeDb, getDb } from "../src/db/client.ts";
 import { revokeOtherSessions } from "../src/db/sessions.ts";
 import { authEnvironment, projectRoot, testEnvironment } from "./env.ts";
@@ -167,6 +167,74 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
        ${cleanup}`,
     );
     equal(query(retained), "other");
+  });
+
+  await t.test(
+    "unchanged, expired and unaudited edits leave the user and audit log intact",
+    async () => {
+      const ids = { actorId: "test", targetId: "other" };
+      equal(await updateDisplayName(ids, "Sam", "Sam"), false);
+      equal(await editBan(ids, 0, "New reason", null), false);
+      query(`UPDATE "user" SET banned = true, ban_reason = 'Original', ban_revision = 1,
+      ban_expires = (now() AT TIME ZONE 'UTC') - interval '1 day' WHERE id = 'other'`);
+      equal(await editBan(ids, 1, "New reason", null), false);
+      query(`UPDATE "user" SET ban_expires = NULL WHERE id = 'other'`);
+      equal(await editBan(ids, 1, "Original", "keep"), false);
+      query("REVOKE INSERT (action) ON audit_event FROM starter_app");
+      try {
+        await rejects(updateDisplayName(ids, "Sam", "Replacement"));
+        await rejects(editBan(ids, 1, "Replacement", "keep"));
+      } finally {
+        query("GRANT INSERT (action) ON audit_event TO starter_app");
+      }
+      equal(
+        query(`SELECT name, ban_reason, ban_revision FROM "user" WHERE id = 'other'`),
+        "Sam|Original|1",
+      );
+      equal(query("SELECT count(*) FROM audit_event"), "1");
+    },
+  );
+
+  await t.test("ban edits check expiry and start the new duration after locking", async (t) => {
+    const ids = { actorId: "test", targetId: "timed" };
+    query(`INSERT INTO "user" (id, name, email, banned, ban_reason)
+      VALUES ('timed', 'Timed', 'timed@example.com', true, 'Original')`);
+    const day = 86_400_000;
+    let now = Date.UTC(2030, 0, 1);
+    t.mock.method(Date, "now", () => now);
+
+    const pool = getDb().$client;
+    const editAfterWait = async (revision: number, waitMs: number): Promise<boolean> => {
+      const { pending } = await pool.transaction(async (tx) => {
+        const lock = await tx.query(
+          `SELECT pg_backend_pid() FROM "user" WHERE id = 'timed' FOR UPDATE`,
+        );
+        const holder = lock.rows[0]?.[0];
+        ok(typeof holder === "number");
+        const pending = pool.outsideTransaction(() => editBan(ids, revision, "Revised", day));
+        const blocked = `SELECT EXISTS (
+          SELECT FROM pg_stat_activity WHERE usename = 'starter_app'
+            AND ${holder} = ANY(pg_blocking_pids(pid))
+        )`;
+        await t.waitFor(() => equal(query(blocked), "t"));
+        now += waitMs;
+
+        return { pending };
+      });
+
+      return pending;
+    };
+
+    equal(await editAfterWait(0, 30_000), true);
+    const state = `SELECT ban_revision, (extract(epoch FROM ban_expires) * 1000)::bigint
+      FROM "user" WHERE id = 'timed'`;
+    const expected = `1|${now + day}`;
+    equal(query(state), expected);
+    // Submit one millisecond before expiry and release the lock one millisecond after.
+    now += day - 1;
+    equal(await editAfterWait(1, 2), false);
+    equal(query(state), expected);
+    equal(query("SELECT action FROM audit_event WHERE target_id = 'timed'"), "editBan");
   });
 
   const runtimeArgs = ["--conditions=react-server", "scripts/check-db.ts"];

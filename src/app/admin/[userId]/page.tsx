@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
+import { BanFields } from "@/features/admin/ban-fields";
 import { type Control, ModerationForms } from "@/features/admin/moderation-forms";
 import { getAdminUser } from "@/features/admin/users";
 import { SessionStatus } from "@/features/auth/session-status";
@@ -28,31 +29,66 @@ export default async function AdminUserPage({
     </time>
   );
   const controls: Control[] = [];
-  if (!profile.banned && canModerate("ban")) {
+  if (canModerate("updateDisplayName")) {
     controls.push({
-      confirm: t("Admin.confirmBan"),
-      durationLabel: t("Admin.duration"),
-      label: t("Admin.ban"),
-      operation: "ban",
-      options: (
+      confirm: t("Admin.confirmName"),
+      fields: (
+        <p>
+          <input name="expectedName" type="hidden" value={profile.name} />
+          <label htmlFor="name">{t("Account.name")}</label>{" "}
+          <input
+            aria-describedby="name-hint"
+            autoComplete="off"
+            defaultValue={profile.name}
+            dir="auto"
+            id="name"
+            name="name"
+            required
+            type="text"
+          />{" "}
+          <span id="name-hint">{t("Account.invalidName")}</span>
+        </p>
+      ),
+      label: t("Admin.updateName"),
+      operation: "updateDisplayName",
+      version: profile.name,
+    });
+  }
+  const banOperation = profile.banned ? "editBan" : "ban";
+  if (canModerate(banOperation)) {
+    controls.push({
+      confirm: profile.banned ? t("Admin.confirmEditBan") : t("Admin.confirmBan"),
+      fields: (
         <>
-          {[1, 7, 30].map((days) => (
-            <option key={days} value={days}>
-              {t("Admin.days", { days })}
-            </option>
-          ))}
-          <option value="permanent">{t("Admin.permanent")}</option>
+          {profile.banned && <input name="banRevision" type="hidden" value={profile.banRevision} />}
+          <BanFields
+            durationLabel={profile.banned ? t("Admin.newDuration") : t("Admin.duration")}
+            initialDuration={profile.banned ? "keep" : "1"}
+            initialReason={profile.banned ? (profile.banReason ?? "") : ""}
+            reasonLabel={t("Admin.reason")}
+          >
+            {profile.banned && <option value="keep">{t("Admin.keepExpiry")}</option>}
+            {[1, 7, 30].map((days) => (
+              <option key={days} value={days}>
+                {t("Admin.days", { days })}
+              </option>
+            ))}
+            <option value="permanent">{t("Admin.permanent")}</option>
+          </BanFields>
         </>
       ),
-      reasonLabel: t("Admin.reason"),
+      label: profile.banned ? t("Admin.editBan") : t("Admin.ban"),
+      operation: banOperation,
+      version: profile.banRevision,
     });
   }
   if (profile.banned && canModerate("unban")) {
     controls.push({
-      banRevision: profile.banRevision,
       confirm: t("Admin.confirmUnban"),
+      fields: <input name="banRevision" type="hidden" value={profile.banRevision} />,
       label: t("Admin.unban"),
       operation: "unban",
+      version: profile.banRevision,
     });
   }
   if (sessions.length > 0 && canModerate("revokeSession")) {

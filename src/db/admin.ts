@@ -67,6 +67,26 @@ async function recordChange(
   if (result.rowCount !== 1) throw new Error("Audit event was not recorded");
 }
 
+export async function updateDisplayName(
+  ids: ModerationIds,
+  expectedName: string,
+  name: string,
+): Promise<boolean> {
+  if (name === expectedName) return false;
+
+  return getDb().transaction(async (tx) => {
+    const [updated] = await tx
+      .update(user)
+      .set({ name })
+      .where(and(eq(user.id, ids.targetId), eq(user.name, expectedName)))
+      .returning({ id: user.id });
+    if (!updated) return false;
+    await recordChange(tx, ids, "updateDisplayName", 0);
+
+    return true;
+  });
+}
+
 export async function banUser(
   ids: ModerationIds,
   reason: string,
@@ -87,6 +107,41 @@ export async function banUser(
     if (!updated) return false;
     const removed = await tx.delete(session).where(eq(session.userId, ids.targetId));
     await recordChange(tx, ids, "ban", removed.rowCount);
+
+    return true;
+  });
+}
+
+export async function editBan(
+  ids: ModerationIds,
+  revision: number,
+  reason: string,
+  durationMs: number | null | "keep",
+): Promise<boolean> {
+  return getDb().transaction(async (tx) => {
+    const [ban] = await tx
+      .select({ expires: user.banExpires, reason: user.banReason })
+      .from(user)
+      .where(and(eq(user.id, ids.targetId), eq(user.banned, true), eq(user.banRevision, revision)))
+      .for("update");
+    // Check the old deadline and start the new duration after any lock wait.
+    const now = Date.now();
+    if (!ban || (ban.expires && ban.expires.getTime() < now)) return false;
+    const expires = typeof durationMs === "number" ? new Date(now + durationMs) : durationMs;
+    const sameExpiry = expires === "keep" || expires?.getTime() === ban.expires?.getTime();
+    if (reason === ban.reason && sameExpiry) return false;
+
+    const [updated] = await tx
+      .update(user)
+      .set({
+        banExpires: expires === "keep" ? user.banExpires : expires,
+        banReason: reason,
+        banRevision: sql`${user.banRevision} + 1`,
+      })
+      .where(eq(user.id, ids.targetId))
+      .returning({ id: user.id });
+    if (!updated) return false;
+    await recordChange(tx, ids, "editBan", 0);
 
     return true;
   });

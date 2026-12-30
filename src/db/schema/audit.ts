@@ -1,7 +1,14 @@
 import { sql } from "drizzle-orm";
 import { bigint, check, integer, pgEnum, pgTable, text, timestamp } from "drizzle-orm/pg-core";
 
-export const auditAction = pgEnum("audit_action", ["ban", "unban", "revokeSession", "revokeAll"]);
+export const auditAction = pgEnum("audit_action", [
+  "ban",
+  "unban",
+  "revokeSession",
+  "revokeAll",
+  "updateDisplayName",
+  "editBan",
+]);
 
 export const auditEvent = pgTable(
   "audit_event",

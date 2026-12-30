@@ -107,6 +107,14 @@ log. Denying session deletion or audit insertion during a ban rolls back the cha
 intentionally produces a fixed diagnostic. The suite checks the saved reason and expiry after
 revoking sessions between a failed ban and its retry, with both edited and untouched drafts.
 
+Only the disposable auth build lets the test server change administrator permissions between
+restarts. The suite enables each optional edit independently and checks that only the permitted edit
+succeeds and adds an audit event. It also checks stale names, ban revisions, preserved expiry dates
+and open forms after permission changes. The database suite verifies that failed audit inserts roll
+back both edits and that unchanged or expired targets create no events. It holds the user row lock
+and advances the application clock to check that a temporary edit gets its full duration and that a
+ban expiring during the wait stays expired.
+
 CI selects `/usr/lib/postgresql/19/bin` on Ubuntu 26.04. If the server or client is missing, CI
 installs the versioned packages from the
 [PostgreSQL APT repository](https://www.postgresql.org/download/linux/ubuntu/). The workflow prints

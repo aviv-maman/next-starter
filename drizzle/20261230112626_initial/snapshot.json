@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "fbab0515-d9e2-4861-9f27-875f8b6503a6",
+  "id": "8dd74b9b-9410-45fa-b1aa-4a7b07b354b4",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -294,7 +294,9 @@
         "ban",
         "unban",
         "revokeSession",
-        "revokeAll"
+        "revokeAll",
+        "updateDisplayName",
+        "editBan"
       ],
       "entityType": "enums"
     },

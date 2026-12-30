@@ -2,25 +2,43 @@
 import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
-import { banUser, type ModerationIds, revokeSessions, unbanUser } from "@/db/admin";
+import {
+  banUser,
+  editBan,
+  type ModerationIds,
+  revokeSessions,
+  unbanUser,
+  updateDisplayName,
+} from "@/db/admin";
+import { displayName, sessionId } from "@/lib/account-validation";
 import { canModerate } from "@/lib/permissions";
 import { requireAdmin, userId } from "./users";
 
+const banRevision = z
+  .string()
+  .regex(/^\d{1,10}$/)
+  .transform(Number)
+  .pipe(z.int32().nonnegative());
+const reason = z.string().trim().min(1).max(500);
+const duration = z
+  .enum(["1", "7", "30", "permanent"])
+  .transform((value) => (value === "permanent" ? null : Number(value) * 86_400_000));
+
 const command = z.discriminatedUnion("operation", [
+  z.object({ duration, operation: z.literal("ban"), reason }),
   z.object({
-    duration: z.enum(["1", "7", "30", "permanent"]),
-    operation: z.literal("ban"),
-    reason: z.string().trim().min(1).max(500),
+    banRevision,
+    duration: duration.or(z.literal("keep")),
+    operation: z.literal("editBan"),
+    reason,
   }),
+  z.object({ banRevision, operation: z.literal("unban") }),
   z.object({
-    banRevision: z
-      .string()
-      .regex(/^\d{1,10}$/)
-      .transform(Number)
-      .pipe(z.int32().nonnegative()),
-    operation: z.literal("unban"),
+    expectedName: z.string(),
+    name: displayName,
+    operation: z.literal("updateDisplayName"),
   }),
-  z.object({ operation: z.literal("revokeSession"), sessionId: z.string().min(1).max(128) }),
+  z.object({ operation: z.literal("revokeSession"), sessionId }),
   z.object({ operation: z.literal("revokeAll") }),
 ]);
 
@@ -30,12 +48,14 @@ async function applyChange(ids: ModerationIds, change: z.infer<typeof command>):
       return banUser(
         ids,
         change.reason,
-        change.duration === "permanent"
-          ? null
-          : new Date(Date.now() + Number(change.duration) * 86_400_000),
+        change.duration === null ? null : new Date(Date.now() + change.duration),
       );
+    case "editBan":
+      return editBan(ids, change.banRevision, change.reason, change.duration);
     case "unban":
       return unbanUser(ids, change.banRevision);
+    case "updateDisplayName":
+      return updateDisplayName(ids, change.expectedName, change.name);
     case "revokeSession":
       return revokeSessions(ids, change.sessionId);
     case "revokeAll":
@@ -50,7 +70,16 @@ export async function moderate(_previous: string, form: FormData): Promise<strin
   if (!(form instanceof FormData) || form.get("confirmed") !== "yes") return t("invalid");
   const target = userId.safeParse(form.get("userId"));
   const change = command.safeParse(Object.fromEntries(form));
-  if (!target.success || !change.success) return t("invalid");
+  if (!target.success) return t("invalid");
+  if (!change.success) {
+    if (change.error.issues.some((issue) => issue.path[0] === "name")) {
+      const account = await getTranslations("Account");
+
+      return account("invalidName");
+    }
+
+    return t("invalid");
+  }
   if (!canModerate(change.data.operation) || isAdmin(target.data)) return t("denied");
 
   let changed: boolean;
