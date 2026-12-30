@@ -486,13 +486,13 @@ test("operator-assigned administration", async (t) => {
     await expect(client).toHaveURL("/account");
   });
 
-  const profile = "/admin/test-5";
-  const row = `FROM "user" WHERE id = 'test-5'`;
   const name = admin.getByLabel(messages.Account.name, { exact: true });
   const confirmName = admin.getByLabel(labels.confirmName);
   const confirmEdit = admin.getByLabel(labels.confirmEditBan);
   const duration = admin.getByLabel(labels.newDuration);
   {
+    const profile = "/admin/test-5";
+    const row = `FROM "user" WHERE id = 'test-5'`;
     await using server = new AsyncDisposableStack();
     await start(server, "closed", {
       adminIds: [alex, "peer"],
@@ -578,10 +578,23 @@ test("operator-assigned administration", async (t) => {
       },
     );
 
+    // Keep the open forms and each allowed operation independent of the earlier ban edits.
+    query(`UPDATE "user" SET banned = true, ban_reason = 'Existing ban', ban_revision = 1
+      WHERE id IN ('test-6', 'test-7', 'test-8')`);
+    await admin.goto("/admin/test-6");
     await name.fill("Unapproved");
     await confirmName.check();
     await admin.getByLabel(labels.reason).fill("Unapproved");
   }
+
+  const assertDeniedTargetUnchanged = (): void => {
+    equal(
+      query(`SELECT name, banned, ban_reason, ban_revision, ban_expires
+        FROM "user" WHERE id = 'test-6'`),
+      "Test 6|t|Existing ban|1|",
+    );
+    equal(events("test-6"), "");
+  };
 
   await t.test("disabled edits are denied even from previously rendered forms", async () => {
     for (const adminPermissions of [
@@ -596,13 +609,13 @@ test("operator-assigned administration", async (t) => {
       await submitAfterRestart(labels.editBan);
       await expect(status(labels.denied)).toBeFocused();
       await expect(confirmEdit).not.toBeChecked();
+      assertDeniedTargetUnchanged();
       await button(labels.updateName).click();
       await expect(confirmName).not.toBeChecked();
       await expect(status(labels.denied)).toBeVisible();
+      assertDeniedTargetUnchanged();
       await confirmName.check();
     }
-    equal(query(`SELECT name, ban_revision ${row}`), "רוני O’Neil|3");
-    equal(events("test-5"), "updateDisplayName:0,ban:1,editBan:0,editBan:0");
   });
 
   for (const operation of ["updateDisplayName", "editBan"] as const) {
@@ -611,7 +624,7 @@ test("operator-assigned administration", async (t) => {
       await start(server, "closed", { adminIds: [alex], adminPermissions: { [operation]: true } });
       const rename = operation === "updateDisplayName";
       const denied = rename ? labels.editBan : labels.updateName;
-      const before = events("test-5");
+      const id = rename ? "test-7" : "test-8";
 
       // Submit the disabled operation from the tab that still has both forms.
       const confirmation = rename ? confirmEdit : confirmName;
@@ -619,10 +632,10 @@ test("operator-assigned administration", async (t) => {
       await submitAfterRestart(denied);
       await expect(confirmation).not.toBeChecked();
       await expect(status(labels.denied)).toBeFocused();
-      equal(events("test-5"), before);
+      assertDeniedTargetUnchanged();
 
       const page = await context.newPage();
-      await page.goto(profile);
+      await page.goto(`/admin/${id}`);
       await expect(page.getByRole("button", { exact: true, name: denied })).toHaveCount(0);
       if (rename) {
         await page.getByLabel(messages.Account.name, { exact: true }).fill("Renamed");
@@ -633,10 +646,10 @@ test("operator-assigned administration", async (t) => {
       await page.getByRole("button", { name: rename ? labels.updateName : labels.editBan }).click();
       await expect(page.getByText(labels.success)).toBeVisible();
       equal(
-        query(`SELECT name, ban_revision, ban_expires IS NOT NULL ${row}`),
-        rename ? "Renamed|3|f" : "Renamed|4|t",
+        query(`SELECT name, ban_revision, ban_expires IS NOT NULL FROM "user" WHERE id = '${id}'`),
+        rename ? "Renamed|1|f" : "Test 8|2|t",
       );
-      equal(events("test-5"), `${before},${operation}:0`);
+      equal(events(id), `${operation}:0`);
       await page.close();
     });
   }
@@ -646,13 +659,12 @@ test("operator-assigned administration", async (t) => {
     await using native = await browser.newContext({ baseURL, javaScriptEnabled: false });
     const page = await native.newPage();
     await signInDirectly(page, "alex");
-    await page.goto(profile);
+    await page.goto("/admin/test-6");
     await page.getByLabel(labels.confirmUnban).check();
-    const before = events("test-5");
     await signInDirectly(await native.newPage(), "alex");
     await page.getByRole("button", { name: labels.unban }).click();
     await expect(page).toHaveURL("/account");
-    equal(events("test-5"), before);
+    assertDeniedTargetUnchanged();
   });
   equal(query("SELECT DISTINCT actor_id FROM audit_event"), alex);
 });
