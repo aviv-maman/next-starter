@@ -191,7 +191,7 @@ test("email codes through the production routes and a loopback SMTP receiver", a
     },
   );
 
-  await t.test("a code sent before GitHub registration cannot grant implicit access", async () => {
+  await t.test("GitHub users can connect email explicitly from two tabs", async () => {
     await using server = new AsyncDisposableStack();
     await startWithGitHub(server, "open", { smtpPort });
     const data = { email: alex, type: "sign-in" };
@@ -226,6 +226,11 @@ test("email codes through the production routes and a loopback SMTP receiver", a
     equal(query(`SELECT email_otp_enabled FROM "user" WHERE id = '${owner}'`), "f");
     await page.setExtraHTTPHeaders({ "x-forwarded-for": "192.0.2.24" });
     await page.reload();
+    await using other = await context.newPage();
+    await other.setExtraHTTPHeaders({ "x-forwarded-for": "192.0.2.25" });
+    await other.goto("/account");
+    const connectOther = other.getByRole("button", { name: EmailOtp.connect });
+    await expect(connectOther).toBeVisible();
     await button(EmailOtp.connect).click();
     let connected: unknown;
     await page.route(
@@ -241,6 +246,17 @@ test("email codes through the production routes and a loopback SMTP receiver", a
     await button(EmailOtp.verify).click();
     await expect(page.getByText(EmailOtp.method, { exact: true })).toBeVisible();
     deepStrictEqual(connected, { success: true });
+    equal((await page.request.post(link, { data: confirmation, headers: current })).status(), 400);
+
+    // An older form can request a new code after the first tab connected email.
+    await connectOther.click();
+    await other.getByLabel(EmailOtp.code).fill(await readCode(alex, messages.Email.connectSubject));
+    const [repeated] = await Promise.all([
+      other.waitForResponse(link),
+      other.getByRole("button", { name: EmailOtp.verify }).click(),
+    ]);
+    equal(repeated.status(), 200);
+    await expect(other.getByText(EmailOtp.method, { exact: true })).toBeVisible();
     equal(query("SELECT id FROM session"), id);
     await button(Account.signOut).click();
     await page.getByLabel(EmailOtp.email).fill(alex);
@@ -250,6 +266,15 @@ test("email codes through the production routes and a loopback SMTP receiver", a
     await button(EmailOtp.confirm).click();
     await expect(account).toHaveText(owner);
     equal(query('SELECT count(*) FROM "user"'), "2");
+    const activity = messages.SecurityActivity;
+    await page.getByRole("link", { name: activity.title }).click();
+    await expect(page.getByRole("listitem")).toContainText([
+      activity.signIn.replace("{method}", EmailOtp.method),
+      activity.signOut,
+      activity.link.replace("{method}", EmailOtp.method),
+      activity.signIn.replace("{method}", "GitHub"),
+    ]);
+    await expect(page.getByRole("listitem")).toHaveCount(4);
   });
 
   await t.test("a late GitHub callback preserves the same user's newer session", async () => {

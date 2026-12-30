@@ -7,11 +7,10 @@ export const { GET, POST } = toNextJsHandler(async (request: Request): Promise<R
   const route = `${request.method} ${new URL(request.url).pathname}`;
   const { auth, emailSignInEnabled, handleSignIn } = await import("@/lib/auth");
   const { socialProviders } = await auth.$context;
-  if (socialProviders.some(({ id }) => route === `GET /api/auth/callback/${id}`)) {
-    return handleSignIn(request, "oauth");
-  }
+  const provider = socialProviders.find(({ id }) => route === `GET /api/auth/callback/${id}`);
+  if (provider) return handleSignIn(request, { method: "oauth", provider: provider.name });
   if (emailSignInEnabled && route === "POST /api/auth/sign-in/email-otp")
-    return handleSignIn(request, "email-otp");
+    return handleSignIn(request, { method: "email-otp" });
   const emailRoute =
     emailSignInEnabled &&
     (route === "POST /api/auth/email-otp/send-verification-otp" ||

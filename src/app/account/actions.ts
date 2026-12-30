@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
+import { recordSecurityEvent } from "@/db/security-events";
 import { revokeOtherSessions } from "@/db/sessions";
 import { getAccountSession, getSession } from "@/features/auth/session";
 import { displayName, sessionId } from "@/lib/account-validation";
@@ -77,6 +78,12 @@ async function revoke(form: FormData): Promise<RevocationResult> {
     return "failed";
   }
 
+  if (removed) {
+    await recordSecurityEvent(
+      session.user.id,
+      parsed.data.scope === "one" ? "revokeSession" : "revokeAll",
+    );
+  }
   revalidatePath("/account");
 
   return removed ? parsed.data.scope : "unchanged";

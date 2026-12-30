@@ -141,6 +141,7 @@ export async function startPostgres(resources: AsyncDisposableStack): Promise<{
       GRANT SELECT, INSERT, UPDATE ON "user", account TO starter_app;
       GRANT SELECT, INSERT, UPDATE, DELETE ON session, verification TO starter_app;
       GRANT SELECT, DELETE ON invitation TO starter_app;
+      GRANT SELECT, INSERT (action, provider, user_id) ON security_event TO starter_app;
       GRANT INSERT (action, actor_id, target_id, affected_sessions) ON audit_event TO starter_app;
       GRANT INSERT, SELECT (id, expires_at), DELETE ON invitation TO starter_issuer;`,
   );

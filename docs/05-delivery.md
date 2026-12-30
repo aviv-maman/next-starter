@@ -55,9 +55,9 @@ own credentials. It applies migrations twice, checks provider identity ownership
 runtime role and pool. It counts driver calls after setup to verify that a successful session lookup
 and a provider account lookup each load their user in one `SELECT`. Both the application and
 migration commands must reject untrusted and mismatched certificates. These checks cover the test
-grants. The suite also checks the audit table's column permissions and verifies that cleanup removes
-invitations at expiry and keeps audit events at the retention cutoff. Verify each deployment's
-grants separately.
+grants. The suite checks permissions for both event tables, the latest 20 personal events and the
+ordering of events with matching timestamps. Cleanup must remove invitations at expiry and keep both
+kinds of events at the retention cutoff. Verify each deployment's grants separately.
 
 Run `npm run test:auth` with the same tools and Playwright Chromium, WebKit and locally Firefox. The
 [auth tests](../tests/auth/) run serially in one Node process. They share one temporary production
@@ -104,6 +104,14 @@ returning to GitHub. Chromium checks retries after denied session reads and dele
 submissions across account changes. The database suite verifies that a single delete preserves the
 current session, expired rows and other users' sessions, even when a sign-in replaces the request's
 session between authorization and deletion.
+
+The authentication suites also check
+[personal activity](04-authentication.md#personal-security-activity). The list shows the signed-in
+user's successful sign-ins, connections and sign-outs. Session renewal adds no sign-in. Two
+simultaneous sign-outs of one session must record a single event. Two tabs confirming separate codes
+for the same email address must also record one connection. Denying access to personal activity must
+leave sign-in and sign-out working. A separate test holds a table lock until sign-out finishes and
+checks that no blocked activity insert remains.
 
 The [invitation tests](../tests/auth/invitations.test.ts) check issuance and revocation with the
 operator role, registration mode changes during GitHub authorization, expiry, cancellation,

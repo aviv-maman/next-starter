@@ -63,8 +63,8 @@ the session cookie for access. Password resets and email changes stay disabled.
 ### Recent authentication
 
 Once 15 minutes have passed since sign-in, you need to sign in again to connect a sign-in method,
-view or end other sessions, or make an administrative change. The server uses the original sign-in
-time and Better Auth's
+view your security activity, view or end other sessions, or make an administrative change. The
+server uses the original sign-in time and Better Auth's
 [`freshAge`](https://better-auth.com/docs/concepts/session-management#session-freshness). Renewing a
 session leaves that time unchanged. You can still edit your display name, sign out of the current
 session and browse the administration directory if you have access.
@@ -101,6 +101,10 @@ An email-first registration enables `user.emailOtpEnabled`. For existing users, 
 field only after verifying the connection code and checking the session and address again. Better
 Auth identifies email sign-ins by address, so the session transaction also checks this field. A
 verified provider email alone grants no access through email codes.
+
+If another tab has already connected email, confirming a new, valid code for the same address
+succeeds without adding a second activity entry. The server still checks the session and address.
+Each code works only once.
 
 Automatic linking is disabled. Signing in with an unconnected OAuth identity whose email matches an
 existing user returns `account_not_linked`. All enabled options remain visible with instructions to
@@ -174,11 +178,24 @@ bulk sign-out. It derives the owner from the still-active current session and ex
 from deletion. A revoked browser loses access on its next server check. An open page can remain
 visible until a session check or navigation. Reload to see sessions opened elsewhere.
 
+### Personal security activity
+
+Open **My account** and select **Recent security activity**. [Sign in again](#recent-authentication)
+if prompted. The [page](../src/app/account/activity/page.tsx) shows up to 20 of your own events,
+newest first, with times in UTC. It records successful sign-ins, new sign-in methods, sign-outs and
+sessions you ended elsewhere. Signing in again creates a new entry. Ending all other sessions
+creates one entry.
+
+Failed attempts, automatic session renewals and administrator actions stay out of this list. History
+can have gaps if a write failed or [cleanup](03-database.md#event-retention) removed older events.
+Check **Other active sessions** to see which sessions are still active.
+
 ### Access and recovery
 
 Use another connected method or recover access through the provider. Losing all connected methods
-can mean losing access to the application. The starter has no separate recovery flow, email changes
-or account deletion.
+can mean losing access to the application. Neither a recovery code nor an administrator can replace
+a linked GitHub or Google identity. The starter has no separate recovery flow, email changes or
+account deletion.
 
 ### Sessions and abuse controls
 
@@ -219,11 +236,13 @@ but its response is lost, the browser can keep the old expiry and require sign-i
 
 ### Sign-out and account changes
 
-Better Auth 1.7.32 can report sign-out success when the database rejects deletion. The sign-out hook
-reads the current session on the server and checks the result of
-[`revokeSession`](https://better-auth.com/docs/concepts/session-management) before clearing the
-cookie. A missing or expired session already has no access. If revocation cannot be confirmed,
-sign-out returns 503, records a fixed diagnostic without request data and lets the user retry.
+Better Auth 1.7.32 can report sign-out success when the database rejects deletion. The
+[sign-out hook](../src/lib/auth.ts) verifies the session with Better Auth and uses
+[`DELETE … RETURNING`](https://www.postgresql.org/docs/19/sql-delete.html) to end it. When two tabs
+sign out together, only the request that deletes the session records an event. If no row was
+deleted, the hook checks that the session is gone before clearing the cookie. If revocation cannot
+be confirmed, sign-out returns 503, records a fixed diagnostic without request data and lets the
+user retry.
 
 The [sign-in handler](../src/lib/auth.ts) uses
 [request-scoped storage](https://nodejs.org/api/async_context.html) to pass the browser's headers to

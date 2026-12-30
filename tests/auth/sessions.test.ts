@@ -1,6 +1,7 @@
 import { equal, ok } from "node:assert/strict";
 import { test } from "node:test";
 import { chromium, expect, firefox, type Page, webkit } from "@playwright/test";
+import { connect } from "drizzle-orm/postgres";
 import messages from "../../messages/en.json" with { type: "json" };
 import { browserURL } from "../env.ts";
 import { startPostgres } from "../postgres.ts";
@@ -8,12 +9,13 @@ import { application, mockGitHubApproval, signInDirectly } from "./setup.ts";
 
 const baseURL = browserURL(false);
 const labels = messages.Account;
+const activity = messages.SecurityActivity;
 const others = (page: Page) => page.getByRole("region", { name: labels.otherSessions });
 const button = (page: Page, name: string) => page.getByRole("button", { exact: true, name });
 
 test("personal session management", async (t) => {
   await using resources = new AsyncDisposableStack();
-  const { query, runtime } = await startPostgres(resources);
+  const { migration, query, runtime } = await startPostgres(resources);
   const start = application().createServer(runtime);
   // Freeze the server clock for the exact freshness boundary and same-time sign-ins.
   await start(resources, "open", { clockLagMs: 10_000 });
@@ -24,7 +26,7 @@ test("personal session management", async (t) => {
   });
 
   t.beforeEach(() => {
-    query("DELETE FROM session");
+    query("DELETE FROM session; DELETE FROM security_event");
   });
 
   const engines = process.env.CI === "true" ? [chromium, webkit] : [chromium, webkit, firefox];
@@ -94,6 +96,13 @@ test("personal session management", async (t) => {
         await expect(retained).toHaveURL("/account");
       }
       equal(query("SELECT count(*) FROM session"), "2");
+      await profile.getByRole("link", { name: activity.title }).click();
+      const events = profile.getByRole("listitem");
+      await expect(events).toHaveCount(5);
+      await expect(events.first()).toContainText(activity.revokeAll);
+      await expect(events.nth(1)).toContainText(activity.revokeSession);
+      await sam.goto("/account/activity");
+      await expect(sam.getByRole("listitem")).toHaveCount(1);
     });
 
     await scenario("warns before sign-out while scripts are loading", async () => {
@@ -151,6 +160,10 @@ test("personal session management", async (t) => {
       query("UPDATE session SET created_at = created_at - interval '1 millisecond'");
       await button(profile, labels.signOutAll).click();
       await expect(list.getByText(labels.recentSignIn)).toBeVisible();
+      await expect(profile.getByText(activity.recentSignIn)).toBeVisible();
+      const stale = await profile.request.get("/account/activity", { maxRedirects: 0 });
+      equal(stale.status(), 307);
+      equal(stale.headers().location, "/account#sign-in-methods");
       await expect(list.getByRole("checkbox")).toHaveCount(0);
       await expect(button(profile, labels.signOut)).toBeEnabled();
       await expect(button(profile, labels.save)).toBeEnabled();
@@ -211,6 +224,64 @@ test("personal session management", async (t) => {
     }
 
     if (engine !== chromium) continue;
+
+    const owner = await connect({ ssl: false, url: migration });
+    resources.defer(() => owner.end());
+    await scenario("concurrent sign-outs of the same session record one event", async () => {
+      const profile = await browser.newPage(options());
+      await signInDirectly(profile, "alex");
+      const signOut = () =>
+        profile.request.post("/api/auth/sign-out", { headers: { origin: baseURL } });
+      const { pending } = await owner.transaction(async (tx) => {
+        // Let both requests verify the session before either can delete it.
+        await tx.query("LOCK TABLE session IN SHARE MODE");
+        const pending = Promise.all([signOut(), signOut()]);
+        const waiting =
+          "SELECT count(*) FROM pg_locks WHERE relation = 'session'::regclass AND NOT granted";
+        await expect.poll(() => query(waiting)).toBe("2");
+
+        return { pending };
+      });
+      for (const response of await pending) equal(response.status(), 200);
+      equal(query("SELECT count(*) FROM session"), "0");
+      equal(query("SELECT count(*) FROM security_event WHERE action = 'signOut'"), "1");
+    });
+
+    await scenario("sign-out finishes while the activity table remains locked", async () => {
+      const profile = await browser.newPage(options());
+      await signInDirectly(profile, "alex");
+      await owner.transaction(async (tx) => {
+        await tx.query("LOCK TABLE security_event IN SHARE MODE");
+        await button(profile, labels.signOut).click();
+        await expect(profile).toHaveURL("/");
+        equal(query("SELECT count(*) FROM session"), "0");
+        equal(
+          query(
+            "SELECT count(*) FROM pg_locks WHERE relation = 'security_event'::regclass AND NOT granted",
+          ),
+          "0",
+        );
+      });
+      equal(query("SELECT count(*) FROM security_event WHERE action = 'signOut'"), "0");
+    });
+
+    await scenario("activity failures do not block sign-in or sign-out", async () => {
+      const profile = await browser.newPage(options());
+      query("REVOKE SELECT, INSERT (action, provider, user_id) ON security_event FROM starter_app");
+      try {
+        await signInDirectly(profile, "alex");
+        await profile.getByRole("link", { name: activity.title }).click();
+        await expect(profile.getByText(activity.unavailable)).toBeVisible();
+        await profile.getByRole("link", { name: labels.title }).click();
+        await button(profile, labels.signOut).click();
+        await expect(profile).toHaveURL("/");
+        equal(query("SELECT count(*) FROM session"), "0");
+        await profile.goto("/account/activity");
+        await expect(profile).toHaveURL("/");
+      } finally {
+        query("GRANT SELECT, INSERT (action, provider, user_id) ON security_event TO starter_app");
+      }
+    });
 
     await scenario(
       "a failed revocation requires fresh confirmation and can be retried",
