@@ -12,7 +12,9 @@ build private until the [release checks](docs/07-security.md#release-checks) pas
 Use the [Node.js version](.node-version) and [Bun version](package.json) pinned in the repository.
 
 1. Run `bun install --frozen-lockfile`.
-2. [Prepare PostgreSQL](docs/06-configuration.md#prepare-postgresql) and apply migrations.
+2. Choose [Native PostgreSQL 19](docs/06-configuration.md#native-postgresql-19) or
+   [Docker Compose](docs/06-configuration.md#docker-compose) and follow the setup instructions to
+   create the database roles and apply migrations.
 3. Copy `.env.example` to `.env.local` if missing. Set the runtime database URL, origin, secret,
    GitHub credentials and registration mode. See [configuration](docs/06-configuration.md).
 4. For a new account in invitation mode, [issue a code](docs/04-authentication.md#invitation-codes)

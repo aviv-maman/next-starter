@@ -1,0 +1,43 @@
+name: PostgreSQL Compose
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - compose.yaml
+      - scripts/create-postgres-password.ts
+      - .github/workflows/compose.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  persistence:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check loopback access, password authentication and persistence
+        run: |
+          node scripts/create-postgres-password.ts
+          export PGHOST=127.0.0.1 PGUSER=postgres PGDATABASE=postgres
+          docker compose up --wait --wait-timeout 90
+          test "$(docker compose port db 5432)" = "127.0.0.1:5434"
+          if rejection=$(PGPASSWORD=invalid PGPORT=5434 psql -Xw -c 'SELECT 1' 2>&1); then
+            echo "PostgreSQL accepted an incorrect password" >&2
+            exit 1
+          fi
+          if [[ "$rejection" != *"password authentication failed"* ]]; then
+            echo "Expected PostgreSQL to reject the password, but the connection failed for another reason" >&2
+            exit 1
+          fi
+          password=$(cat .docker-secrets/postgres-password)
+          PGPASSWORD="$password" PGPORT=5434 psql -Xw -c 'CREATE DATABASE persistence_test'
+          docker compose down
+          export STARTER_DB_PORT=5435
+          docker compose up --wait --wait-timeout 90
+          test "$(docker compose port db 5432)" = "127.0.0.1:$STARTER_DB_PORT"
+          version=$(PGPASSWORD="$password" PGPORT="$STARTER_DB_PORT" psql -XAtw -d persistence_test -c 'SHOW server_version_num')
+          test "$((version / 10000))" = 19

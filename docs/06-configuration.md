@@ -77,6 +77,15 @@ credentials separate.
 
 ## Prepare PostgreSQL
 
+Choose one database setup for local development.
+
+- [Native PostgreSQL 19](#native-postgresql-19) runs directly on your computer.
+- [Docker Compose](#docker-compose) runs PostgreSQL 19 in a container with its own storage.
+
+Both options run Next.js on your computer with `bun run dev`.
+
+### Native PostgreSQL 19
+
 Install [PostgreSQL 19](https://www.postgresql.org/download/) and put its `bin` directory first on
 `PATH`. Check `postgres --version` and `psql --version`. Both should report 19.x. For example, in
 PowerShell with the default Windows installation, use this for the current terminal.
@@ -87,6 +96,8 @@ $env:Path = "C:\Program Files\PostgreSQL\19\bin;$env:Path"
 
 The [integration tests](05-delivery.md#verification) start their own servers. You can leave the
 local PostgreSQL service stopped when running them.
+
+### Roles and migrations
 
 Use a fresh database or an existing database dedicated to this deployment. For self-managed
 PostgreSQL, an operator can run the following in
@@ -119,6 +130,8 @@ the provider's controls. The examples assume the default `public` schema.
    role the required table and sequence privileges. Review grants for new objects after each schema
    change. Verify a normal application query and confirm the runtime role cannot create tables.
 4. Start the application with only its runtime credentials.
+
+### Runtime grants
 
 For the current schema, the [disposable database](../tests/postgres.ts) uses these runtime grants.
 
@@ -161,6 +174,51 @@ GRANT INSERT, SELECT (id, expires_at), DELETE ON invitation TO starter_issuer;
 In a separate shell, supply the issuer connection as `DATABASE_URL` only to the invitation command.
 Check the database name, host and role before issuing a code. Keep issuer credentials out of the web
 server environment and its `.env.local`. The runtime role can redeem codes but cannot issue them.
+
+## Docker Compose
+
+Docker Compose reads [compose.yaml](../compose.yaml) and starts a
+[PostgreSQL 19](https://hub.docker.com/_/postgres) container. Next.js and Drizzle connect to it at
+`127.0.0.1:5434`. To change the port, set `STARTER_DB_PORT` in your terminal before starting Compose
+and use the same port in every connection URL.
+
+With Docker running, run these commands once from the project root.
+
+```sh
+node scripts/create-postgres-password.ts
+docker compose up --wait
+docker compose exec db psql -U postgres -d postgres
+```
+
+The first command creates a random administrator password in the Git-ignored `.docker-secrets/`
+directory. Keep it private. Compose mounts the file as a
+[secret](https://docs.docker.com/compose/how-tos/use-secrets/). PostgreSQL reads it when
+initializing an empty volume. Replacing the file does not change an existing database password.
+
+If password generation stops with `EEXIST`, check `.docker-secrets/` for files, including hidden
+ones. Only when the directory is empty, run `rmdir .docker-secrets` and retry the first command.
+Keep any existing password file.
+
+1. In the container's `psql` prompt, run the [role and database setup](#roles-and-migrations) one
+   command at a time. Choose separate passwords for the migrator and the app. Exit with `\q`.
+2. On the host, set `MIGRATION_DATABASE_URL` to
+   `postgresql://starter_migrator:<password>@127.0.0.1:5434/starter` in a separate shell. Run
+   `bun run db:migrate`, then close that shell.
+3. Run `docker compose exec db psql -U starter_migrator -d starter` and apply the
+   [runtime grants](#runtime-grants). For invitation mode, use
+   `docker compose exec db psql -U postgres -d starter` for the
+   [invitation operator](#invitation-operator).
+4. Set `DATABASE_URL` in `.env.local` to
+   `postgresql://starter_app:<password>@127.0.0.1:5434/starter`. Follow the
+   [environment instructions](#environment-files) for the remaining settings.
+
+Use `docker compose down` to stop and remove the container and `docker compose up --wait` to start
+it again. The named volume keeps your data. **Adding `--volumes` to `down` deletes that data.** Use
+a distinct [Compose project name](https://docs.docker.com/compose/how-tos/project-name/) and port
+for each copy of the starter.
+
+The [integration tests](05-delivery.md#verification) still use native PostgreSQL 19 tools and create
+separate disposable clusters.
 
 ## Everyday work
 
