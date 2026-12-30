@@ -2,8 +2,6 @@
 
 ## Account security
 
-- **Recent authentication** — Extend the existing session freshness checks to sensitive account
-  changes. Ask users to confirm their identity again when needed.
 - **Account recovery** — Provide single-use recovery codes for users who lose access to a sign-in
   method or second factor.
 - **Personal security activity** — Let users review their own recent sign-ins and security events

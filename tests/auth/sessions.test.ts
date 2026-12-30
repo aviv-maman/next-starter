@@ -4,7 +4,7 @@ import { chromium, expect, firefox, type Page, webkit } from "@playwright/test";
 import messages from "../../messages/en.json" with { type: "json" };
 import { browserURL } from "../env.ts";
 import { startPostgres } from "../postgres.ts";
-import { application, signInDirectly } from "./setup.ts";
+import { application, mockGitHubApproval, signInDirectly } from "./setup.ts";
 
 const baseURL = browserURL(false);
 const labels = messages.Account;
@@ -132,12 +132,12 @@ test("personal session management", async (t) => {
       }
     });
 
-    await scenario("requires a new sign-in and confirmation at 24 hours", async () => {
+    await scenario("requires a new sign-in and confirmation at 15 minutes", async () => {
       await signInDirectly(await browser.newPage(options()), "alex");
       const profile = await browser.newPage(options());
       await signInDirectly(profile, "alex");
       query(
-        "UPDATE session SET created_at = created_at - interval '24 hours' + interval '1 millisecond'",
+        "UPDATE session SET created_at = created_at - interval '15 minutes' + interval '1 millisecond'",
       );
       await Promise.all([
         profile.waitForResponse(`${baseURL}/api/auth/get-session`),
@@ -156,23 +156,12 @@ test("personal session management", async (t) => {
       await expect(button(profile, labels.save)).toBeEnabled();
       equal(query("SELECT count(*) FROM session"), "2");
       await expect(draft).toHaveValue(name);
-      await expect(list.getByText(labels.reauthWarning)).toBeVisible();
+      await expect(profile.getByText(labels.reauthWarning)).toBeVisible();
       await button(profile, labels.save).click();
       await expect(profile.getByText(labels.nameSaved)).toBeVisible();
-      await profile.route("https://github.com/login/oauth/authorize**", async (route) => {
-        const state = new URL(route.request().url()).searchParams.get("state");
-        ok(state);
-        const location = new URL("/api/auth/callback/github", baseURL);
-        location.searchParams.set("state", state);
-        location.searchParams.set("code", "alex");
-        // WebKit cannot fulfill an intercepted request with a redirect.
-        await route.fulfill({
-          body: `<a href="${location.href}">Approve sign-in</a>`,
-          contentType: "text/html",
-        });
-      });
+      const approve = await mockGitHubApproval(profile, "alex");
       await button(profile, labels.reauthenticate.replace("{provider}", "GitHub")).click();
-      await profile.getByRole("link", { name: "Approve sign-in" }).click();
+      await approve.click();
       await expect(list.getByLabel(labels.confirmAll)).toBeVisible();
       await expect(draft).toHaveValue(name);
       await expect(list.getByLabel(labels.confirmAll)).not.toBeChecked();

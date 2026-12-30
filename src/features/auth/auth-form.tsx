@@ -1,6 +1,7 @@
 "use client";
 import { type FC, useActionState, useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import type { Messages } from "next-intl";
 import { linkSocial, signIn, signOut } from "@/lib/auth-client";
 import { EmailOtpForm } from "./email-otp-form";
@@ -20,7 +21,11 @@ type AuthFormProps = Readonly<
   } & (
     | { operation: "sign-out"; label: string }
     | { operation: "sign-in"; providers: readonly ProviderButton[] }
-    | { operation: "link"; providers: readonly ProviderButton[]; sessionId: string }
+    | {
+        operation: "link" | "reauthenticate";
+        providers: readonly ProviderButton[];
+        sessionId: string;
+      }
   )
 >;
 
@@ -37,9 +42,13 @@ export const AuthForm: FC<AuthFormProps> = ({
   const formId = useId();
   const codeId = useId();
   const input = useRef<HTMLInputElement>(null);
+  const router = useRouter();
   // A failed request must leave the pasted code available for a retry.
   const [code, setCode] = useState("");
   const [invalidInvitation, setInvalidInvitation] = useState(invitation?.invalid ?? false);
+  const headers: Record<string, string> = {};
+  if ("sessionId" in props) headers["expected-session-id"] = props.sessionId;
+  else if (code) headers["invitation-code"] = code;
 
   async function submitAuth(_previous: string, form: FormData): Promise<string> {
     try {
@@ -53,16 +62,21 @@ export const AuthForm: FC<AuthFormProps> = ({
       const provider = form.get("provider");
       if (typeof provider !== "string" || !props.providers.some(({ id }) => id === provider))
         return failure;
-      const { error } =
-        props.operation === "link"
-          ? await linkSocial(
-              { callbackURL: "/account", errorCallbackURL: "/account", provider },
-              { headers: { "expected-session-id": props.sessionId } },
-            )
-          : await signIn.social(
-              { callbackURL: "/account", provider },
-              { headers: code ? { "invitation-code": code } : {} },
-            );
+      const authorize = props.operation === "link" ? linkSocial : signIn.social;
+      const { error } = await authorize(
+        {
+          callbackURL: "/account",
+          errorCallbackURL: props.operation === "sign-in" ? "/" : "/account",
+          provider,
+        },
+        { headers },
+      );
+      if (
+        props.operation !== "sign-in" &&
+        (error?.code === "SESSION_NOT_FRESH" || error?.status === 401)
+      ) {
+        router.refresh();
+      }
       if (error) return error.status === 429 ? rateLimited : failure;
 
       return "";
@@ -147,16 +161,16 @@ export const AuthForm: FC<AuthFormProps> = ({
       <p id={feedbackId} role="status">
         {pending ? pendingLabel : message}
       </p>
-      {email && (
+      {email && props.operation !== "sign-out" && (
         <EmailOtpForm
           address={email.address}
           banned={email.banned}
           formId={formId}
-          invitationCode={code}
+          headers={headers}
           labels={email.labels}
           onInvalidInvitation={() => setInvalidInvitation(true)}
+          operation={props.operation}
           rateLimited={rateLimited}
-          sessionId={props.operation === "link" ? props.sessionId : undefined}
         />
       )}
     </>

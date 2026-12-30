@@ -1,5 +1,6 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import {
@@ -68,6 +69,8 @@ export async function moderate(_previous: string, form: FormData): Promise<strin
   const t = await getTranslations("Admin");
   const { isAdmin } = await import("@/lib/auth");
   if (!(form instanceof FormData) || form.get("confirmed") !== "yes") return t("invalid");
+  if (form.get("expectedSessionId") !== admin.id) redirect("/account");
+  if (!admin.isFresh) redirect("/account#sign-in-methods");
   const target = userId.safeParse(form.get("userId"));
   const change = command.safeParse(Object.fromEntries(form));
   if (!target.success) return t("invalid");

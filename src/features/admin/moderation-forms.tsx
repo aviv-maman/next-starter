@@ -20,11 +20,17 @@ export type Control = Readonly<{
 
 type ModerationFormsProps = Readonly<{
   userId: string;
+  currentId: string;
   controls: readonly Control[];
   pendingLabel: string;
 }>;
 
-export const ModerationForms: FC<ModerationFormsProps> = ({ userId, controls, pendingLabel }) => {
+export const ModerationForms: FC<ModerationFormsProps> = ({
+  userId,
+  currentId,
+  controls,
+  pendingLabel,
+}) => {
   const [message, action, pending] = useActionState(moderate, "");
   const feedback = useRef<HTMLParagraphElement>(null);
 
@@ -62,6 +68,7 @@ export const ModerationForms: FC<ModerationFormsProps> = ({ userId, controls, pe
         >
           <fieldset>
             <legend>{control.label}</legend>
+            <input name="expectedSessionId" type="hidden" value={currentId} />
             <input name="userId" type="hidden" value={userId} />
             <input name="operation" type="hidden" value={control.operation} />
             {control.fields}

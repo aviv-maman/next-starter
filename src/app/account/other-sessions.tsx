@@ -1,59 +1,30 @@
 import type { FC, ReactElement } from "react";
-import { getFormatter, getMessages, getTranslations } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { listActiveSessions } from "@/db/sessions";
-import { AuthForm } from "@/features/auth/auth-form";
-import type { Session, SignInProvider } from "@/features/auth/session";
+import type { Session } from "@/features/auth/session";
 import { type SessionControl, SessionForms } from "./session-forms";
 
 type OtherSessionsProps = Readonly<{
   notice: string | string[] | undefined;
-  providers: readonly SignInProvider[];
   session: Session;
 }>;
 
-export const OtherSessions: FC<OtherSessionsProps> = async ({ notice, providers, session }) => {
+export const OtherSessions: FC<OtherSessionsProps> = async ({ notice, session }) => {
+  if (!session.isFresh) {
+    const t = await getTranslations("Account");
+
+    return <a href="#sign-in-methods">{t("recentSignIn")}</a>;
+  }
+
   const [t, format, sessions] = await Promise.all([
     getTranslations(),
     getFormatter(),
-    session.isFresh
-      ? listActiveSessions(session.user.id).catch(() => {
-          process.stderr.write("Could not load account sessions.\n");
+    listActiveSessions(session.user.id).catch(() => {
+      process.stderr.write("Could not load account sessions.\n");
 
-          return undefined;
-        })
-      : undefined,
+      return undefined;
+    }),
   ]);
-  if (!session.isFresh) {
-    if (providers.length === 0 && !session.user.emailOtpEnabled)
-      return <p>{t("Account.sessionsUnavailable")}</p>;
-
-    return (
-      <>
-        <p>{t("Account.recentSignIn")}</p>
-        <p>{t("Account.reauthWarning")}</p>
-        <AuthForm
-          key={session.id}
-          email={
-            session.user.emailOtpEnabled
-              ? {
-                  address: session.user.email,
-                  banned: t("Home.banned"),
-                  labels: (await getMessages()).EmailOtp,
-                }
-              : undefined
-          }
-          failure={t("Home.failed")}
-          operation="sign-in"
-          pendingLabel={t("Home.signingIn")}
-          providers={providers.map(({ id, name }) => ({
-            id,
-            label: t("Account.reauthenticate", { provider: name }),
-          }))}
-          rateLimited={t("Auth.rateLimited")}
-        />
-      </>
-    );
-  }
   if (!sessions?.some((item) => item.id === session.id)) {
     return <p>{t("Account.sessionsUnavailable")}</p>;
   }

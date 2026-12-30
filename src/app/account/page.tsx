@@ -48,13 +48,17 @@ export default async function AccountPage({
         });
   const connected = providers.filter(({ id }) => linked?.has(id));
   const available = linked ? providers.filter(({ id }) => !linked.has(id)) : [];
-  const canConnectEmail = email && !user.emailOtpEnabled;
   const hasMethod = connected.length > 0 || user.emailOtpEnabled;
-  const canLink = hasMethod && (canConnectEmail || available.length > 0);
-  let linkError = "";
-  if (error === "email_does_not_match") linkError = t("Account.emailMismatch");
-  else if (error === "access_denied") linkError = t("Account.linkCancelled");
-  else if (error !== undefined) linkError = t("Account.linkFailed");
+  const choices = session.isFresh ? available : connected;
+  const offerEmail = session.isFresh ? email && !user.emailOtpEnabled : user.emailOtpEnabled;
+  const failure = session.isFresh ? t("Account.linkFailed") : t("Account.reauthFailed");
+  let message = "";
+  if (error === "email_does_not_match") message = t("Account.emailMismatch");
+  else if (error === "SESSION_NOT_FRESH") message = t("Account.linkRequiresSignIn");
+  else if (error === "reauthentication_failed") message = t("Account.reauthFailed");
+  else if (error === "access_denied")
+    message = session.isFresh ? t("Account.linkCancelled") : t("Home.cancelled");
+  else if (error !== undefined) message = failure;
 
   return (
     <main>
@@ -95,37 +99,36 @@ export default async function AccountPage({
         ) : (
           <p>{t("Account.methodsUnavailable")}</p>
         )}
-        {canLink && session.isFresh ? (
+        {hasMethod && (offerEmail || choices.length > 0) ? (
           <>
-            <p>{t("Account.linkHint")}</p>
+            <p>{session.isFresh ? t("Account.linkHint") : t("Account.reauthWarning")}</p>
             <AuthForm
-              key={session.id}
+              key={`${session.id}:${session.isFresh}`}
               email={
-                canConnectEmail
-                  ? { address: user.email, labels: (await getMessages()).EmailOtp }
+                offerEmail
+                  ? {
+                      address: user.email,
+                      banned: t("Home.banned"),
+                      labels: (await getMessages()).EmailOtp,
+                    }
                   : undefined
               }
-              failure={t("Account.linkFailed")}
-              initialMessage={linkError}
-              operation="link"
+              failure={failure}
+              initialMessage={message}
+              operation={session.isFresh ? "link" : "reauthenticate"}
               pendingLabel={t("Home.signingIn")}
-              providers={available.map(({ id, name }) => ({
+              providers={choices.map(({ id, name }) => ({
                 id,
-                label: t("Account.connect", { provider: name }),
+                label: session.isFresh
+                  ? t("Account.connect", { provider: name })
+                  : t("Account.reauthenticate", { provider: name }),
               }))}
               rateLimited={t("Auth.rateLimited")}
               sessionId={session.id}
             />
           </>
         ) : (
-          <>
-            {canLink && (
-              <p>
-                <a href="#other-sessions">{t("Account.linkRequiresSignIn")}</a>
-              </p>
-            )}
-            {linkError && <p role="status">{linkError}</p>}
-          </>
+          message && <p role="status">{message}</p>
         )}
       </section>
       <section aria-labelledby="current-session">
@@ -155,7 +158,7 @@ export default async function AccountPage({
       </section>
       <section aria-labelledby="other-sessions">
         <h2 id="other-sessions">{t("Account.otherSessions")}</h2>
-        <OtherSessions notice={sessions} providers={connected} session={session} />
+        <OtherSessions notice={sessions} session={session} />
       </section>
       <SessionStatus
         failure={t("Auth.sessionError")}

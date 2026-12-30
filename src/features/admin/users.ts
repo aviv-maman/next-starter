@@ -44,7 +44,7 @@ export async function getAdminUser(id: string): Promise<{
   const { isAdmin } = await import("@/lib/auth");
   const [profile, sessions] = await Promise.all([
     findUser(id),
-    permissions.listSessions ? listActiveSessions(id) : [],
+    permissions.listSessions && admin.isFresh ? listActiveSessions(id) : [],
   ]);
   if (!profile) notFound();
 
