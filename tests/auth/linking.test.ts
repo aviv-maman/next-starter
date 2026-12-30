@@ -126,6 +126,13 @@ test("Google and GitHub share an account only after an explicit connection", asy
     await expect(methods.getByRole("listitem")).toHaveCount(2);
     equal(query("SELECT id FROM session"), session);
     equal(query("SELECT count(*) FROM invitation"), "1");
+    // Registration and rejected callbacks must not appear as connections.
+    equal(
+      query(
+        "SELECT string_agg(concat_ws(' ', action, provider), ',' ORDER BY id) FROM security_event",
+      ),
+      "signIn Google,signOut,signIn Google,signIn Google,link GitHub",
+    );
     await button(Account.signOut).click();
     await button(githubSignIn).click();
     await expect(account).toHaveText(user);

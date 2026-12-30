@@ -160,6 +160,15 @@ export default async function AccountPage({
         <h2 id="other-sessions">{t("Account.otherSessions")}</h2>
         <OtherSessions notice={sessions} session={session} />
       </section>
+      <p>
+        {session.isFresh ? (
+          <Link href="/account/activity" prefetch={false}>
+            {t("SecurityActivity.title")}
+          </Link>
+        ) : (
+          <a href="#sign-in-methods">{t("SecurityActivity.recentSignIn")}</a>
+        )}
+      </p>
       <SessionStatus
         failure={t("Auth.sessionError")}
         signedInAt={session.createdAt.getTime()}

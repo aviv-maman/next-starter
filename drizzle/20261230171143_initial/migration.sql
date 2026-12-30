@@ -1,4 +1,5 @@
 CREATE TYPE "audit_action" AS ENUM('ban', 'unban', 'revokeSession', 'revokeAll', 'updateDisplayName', 'editBan');--> statement-breakpoint
+CREATE TYPE "security_action" AS ENUM('signIn', 'link', 'signOut', 'revokeSession', 'revokeAll');--> statement-breakpoint
 CREATE TABLE "audit_event" (
 	"action" "audit_action" NOT NULL,
 	"actor_id" text NOT NULL,
@@ -69,8 +70,18 @@ CREATE TABLE "invitation" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid()
 );
 --> statement-breakpoint
+CREATE TABLE "security_event" (
+	"action" "security_action" NOT NULL,
+	"created_at" timestamp with time zone DEFAULT clock_timestamp() NOT NULL,
+	"id" bigint PRIMARY KEY GENERATED ALWAYS AS IDENTITY (sequence name "security_event_id_seq" INCREMENT BY 1 MINVALUE 1 MAXVALUE 9223372036854775807 START WITH 1 CACHE 1),
+	"provider" text,
+	"user_id" text NOT NULL
+);
+--> statement-breakpoint
 CREATE INDEX "account_userId_idx" ON "account" ("user_id");--> statement-breakpoint
 CREATE INDEX "session_userId_idx" ON "session" ("user_id");--> statement-breakpoint
 CREATE INDEX "verification_identifier_idx" ON "verification" ("identifier");--> statement-breakpoint
+CREATE INDEX "security_event_user_time_idx" ON "security_event" ("user_id","created_at","id");--> statement-breakpoint
 ALTER TABLE "account" ADD CONSTRAINT "account_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
-ALTER TABLE "session" ADD CONSTRAINT "session_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;
+ALTER TABLE "session" ADD CONSTRAINT "session_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "security_event" ADD CONSTRAINT "security_event_user_id_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "user"("id") ON DELETE CASCADE;

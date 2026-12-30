@@ -22,6 +22,7 @@ import { getDb } from "../db/client.ts";
 import { canSendSignInCode, connectEmail } from "../db/email-otp.ts";
 import { findInvitationId, redeemInvitation } from "../db/invitations.ts";
 import * as schema from "../db/schema/auth.ts";
+import { recordSecurityEvent } from "../db/security-events.ts";
 import { validateRuntimeEnv } from "../env.ts";
 import { sendEmail } from "./email.ts";
 
@@ -69,11 +70,14 @@ export function isFreshSession(createdAt: Date): boolean {
   return freshAge === 0 || Date.now() - createdAt.getTime() < freshAge * 1000;
 }
 
-const signIn = new AsyncLocalStorage<{
-  headers: Headers;
-  method: "oauth" | "email-otp";
-  redeem?: () => Promise<boolean>;
-}>();
+type SignInMethod = { method: "oauth"; provider: string } | { method: "email-otp" };
+
+const signIn = new AsyncLocalStorage<
+  SignInMethod & {
+    headers: Headers;
+    redeem?: () => Promise<boolean>;
+  }
+>();
 const adapterConfig = { provider: "pg", schema } as const;
 const database = drizzleAdapter(getDb(), { ...adapterConfig, transaction: true });
 
@@ -116,8 +120,8 @@ async function getStoredSession(headers: Headers): Promise<Session | null> {
 }
 
 // Keep registration and session replacement scoped to the request that proves identity.
-export function handleSignIn(request: Request, method: "oauth" | "email-otp"): Promise<Response> {
-  return signIn.run({ headers: request.headers, method }, () => auth.handler(request));
+export function handleSignIn(request: Request, method: SignInMethod): Promise<Response> {
+  return signIn.run({ headers: request.headers, ...method }, () => auth.handler(request));
 }
 
 const authDatabase: typeof database = (options) => {
@@ -229,11 +233,13 @@ async function revokeCurrentSession(headers: Headers): Promise<void> {
   try {
     const current = await getStoredSession(headers);
     if (!current) return;
-    const { status } = await auth.api.revokeSession({
-      body: { token: current.token },
-      headers,
-    });
-    if (!status) throw new Error("Session still active");
+    // A second tab can also finish signing out. Only the delete that wins records an event.
+    const [removed] = await getDb()
+      .delete(schema.session)
+      .where(eq(schema.session.id, current.id))
+      .returning({ userId: schema.session.userId });
+    if (removed) await recordSecurityEvent(removed.userId, "signOut");
+    else if (await getStoredSession(headers)) throw new Error("Session still active");
   } catch {
     process.stderr.write("Could not confirm session revocation.\n");
     throw new APIError("SERVICE_UNAVAILABLE", { code: "SESSION_REVOCATION_FAILED" });
@@ -252,11 +258,14 @@ const browserResponse = createAuthMiddleware(async (ctx) => {
       !returned ||
       typeof returned !== "object" ||
       !("status" in returned) ||
-      returned.status !== true ||
-      !(await connectEmail(session.session.id, session.user.email))
+      returned.status !== true
     ) {
       throw new APIError("FORBIDDEN");
     }
+
+    const result = await connectEmail(session.session.id, session.user.email);
+    if (result === "invalid") throw new APIError("FORBIDDEN");
+    if (result === "connected") await recordSecurityEvent(session.user.id, "link");
 
     return ctx.json({ success: true });
   }
@@ -287,8 +296,27 @@ export const auth = betterAuth({
   database: authDatabase,
   databaseHooks: {
     account: {
-      create: { before: discardIdToken },
+      create: {
+        after: async ({ userId }) => {
+          const request = signIn.getStore();
+          // Registration also creates an account. Only explicit linking adds a method.
+          if (request?.method === "oauth" && (await getOAuthState())?.link) {
+            await recordSecurityEvent(userId, "link", request.provider);
+          }
+        },
+        before: discardIdToken,
+      },
       update: { before: discardIdToken },
+    },
+    session: {
+      create: {
+        after: async ({ userId }) => {
+          const request = signIn.getStore();
+          if (!request) return;
+          const provider = request.method === "oauth" ? request.provider : undefined;
+          await recordSecurityEvent(userId, "signIn", provider);
+        },
+      },
     },
     user: {
       create: {

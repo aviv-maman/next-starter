@@ -145,5 +145,16 @@
     "back": "Go to the home page",
     "missing": "Page not found",
     "missingDetail": "Check the address or return to the home page."
+  },
+  "SecurityActivity": {
+    "empty": "No recent activity to show.",
+    "link": "Added a sign-in method ({method}).",
+    "recentSignIn": "Sign in again to view your security activity.",
+    "revokeAll": "Signed out of all other sessions.",
+    "revokeSession": "Signed out of another session.",
+    "signIn": "Signed in ({method}).",
+    "signOut": "Signed out.",
+    "title": "Recent security activity",
+    "unavailable": "Couldn’t load your security activity. Reload this page to try again."
   }
 }

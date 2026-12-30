@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { editBan, revokeSessions, updateDisplayName } from "../src/db/admin.ts";
 import { closeDb, getDb } from "../src/db/client.ts";
+import { listSecurityEvents } from "../src/db/security-events.ts";
 import { revokeOtherSessions } from "../src/db/sessions.ts";
 import { authEnvironment, projectRoot, testEnvironment } from "./env.ts";
 import { startPostgres } from "./postgres.ts";
@@ -139,6 +140,29 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
     },
   );
 
+  await t.test("only a live session can read its owner's latest 20 events in order", async () => {
+    equal(
+      query(
+        `SELECT has_any_column_privilege('starter_app', 'security_event', 'UPDATE')
+          OR has_table_privilege('starter_app', 'security_event', 'DELETE, TRUNCATE')
+          OR has_column_privilege('starter_app', 'security_event', 'id', 'INSERT')
+          OR has_column_privilege('starter_app', 'security_event', 'created_at', 'INSERT')`,
+      ),
+      "f",
+    );
+    query(
+      `INSERT INTO security_event (user_id, action, provider, created_at)
+        SELECT 'test', 'signIn', n::text, now() FROM generate_series(1, 21) AS n;
+       INSERT INTO security_event (user_id, action) VALUES ('other', 'signOut');`,
+    );
+    const events = await listSecurityEvents("replacement");
+    equal(events.length, 20);
+    equal(events[0]?.provider, "21");
+    equal(events.at(-1)?.provider, "2");
+    equal((await listSecurityEvents("expired")).length, 0);
+    equal((await listSecurityEvents("current")).length, 0);
+  });
+
   await t.test("invitation cleanup removes invitations at expiry and keeps valid ones", () => {
     const cleanup = readFileSync(
       new URL("../scripts/cleanup-invitations.sql", import.meta.url),
@@ -164,14 +188,19 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
     );
   });
 
-  await t.test("audit cleanup honors the configured window and keeps the exact boundary", () => {
+  await t.test("event cleanup honors the configured window and keeps the exact boundary", () => {
     const cleanup = readFileSync(new URL("../scripts/cleanup-audit.sql", import.meta.url), "utf8");
     const retained = "SELECT string_agg(target_id, ',' ORDER BY target_id) FROM audit_event";
+    const personal = `SELECT string_agg(action::text, ',' ORDER BY created_at)
+      FROM security_event WHERE user_id = 'other'`;
     query(
       `CREATE ROLE starter_retention;
        GRANT USAGE ON SCHEMA public TO starter_retention;
-       GRANT DELETE, SELECT (created_at) ON audit_event TO starter_retention;
+       GRANT DELETE, SELECT (created_at) ON audit_event, security_event TO starter_retention;
        BEGIN;
+       INSERT INTO security_event (user_id, action, created_at)
+         VALUES ('other', 'signIn', now() - interval '2160 hours 1 second'),
+                ('other', 'revokeAll', now() - interval '2160 hours');
        INSERT INTO audit_event (actor_id, target_id, action, affected_sessions, created_at)
          VALUES ('test', 'old', 'ban', 0, now() - interval '2160 hours 1 second'),
                 ('test', 'boundary', 'ban', 0, now() - interval '2160 hours'),
@@ -185,6 +214,7 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
        COMMIT;`,
     );
     equal(query(retained), "boundary,eight-days,other");
+    equal(query(personal), "revokeAll,signOut");
 
     query(
       `SET ROLE starter_retention;
@@ -192,6 +222,7 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
        ${cleanup}`,
     );
     equal(query(retained), "other");
+    equal(query(personal), "signOut");
   });
 
   await t.test(

@@ -33,8 +33,8 @@ reuse and a simple query.
 
 ## Daily cleanup
 
-Schedule session, invitation and [audit](#administration-audit-log) cleanup once a day per database,
-even when several app instances share it. The app starts no background job. Use the
+Schedule session, invitation and [event](#event-retention) cleanup once a day per database, even
+when several app instances share it. The app starts no background job. Use the
 [Linux cron example](08-deployment.md#schedule-database-cleanup) or run the same commands in the
 deployment scheduler. Use
 [`psql -Xw -v ON_ERROR_STOP=1`](https://www.postgresql.org/docs/19/app-psql.html) to skip startup
@@ -55,6 +55,23 @@ Run [cleanup-invitations.sql](../scripts/cleanup-invitations.sql) as `starter_ap
 cannot be redeemed at or after its expiry. The job removes the leftover hash and keeps valid
 invitations. Both expiry jobs use the database clock.
 
+## Personal security activity
+
+The [personal history](04-authentication.md#personal-security-activity) uses a separate
+[table](../src/db/schema/security-events.ts). Each event stores an ID, user ID, timestamp, action
+and the provider name for social sign-ins and connections. PostgreSQL assigns both the ID and the
+timestamp. Deleting the user removes their history.
+
+The [query](../src/db/security-events.ts) matches the current unexpired session to its owner's
+events. An index on user ID, timestamp and event ID supports reading the latest 20 events in a
+consistent order even when timestamps match.
+
+Each activity insert runs in its own transaction with a
+[500 ms statement timeout](https://www.postgresql.org/docs/19/runtime-config-client.html#RUNTIME-CONFIG-CLIENT-STATEMENT).
+PostgreSQL cancels a blocked insert and the application logs a fixed diagnostic. The account
+operation stays in effect. [`SET LOCAL`](https://www.postgresql.org/docs/19/sql-set.html) keeps the
+timeout specific to this transaction. It does not limit the wait for a pool connection.
+
 ## Administration audit log
 
 Each successful [moderation action](04-authentication.md#administrators) appends one
@@ -65,8 +82,10 @@ ban edits and display name changes record zero. The log excludes session IDs, to
 names, email addresses, user agents and ban reasons. User IDs remain in the log independently of the
 user records.
 
-Start with **90 days** of history for investigating moderation decisions. Choose a window that fits
-the deployment's
+## Event retention
+
+Start with **90 days** for both personal activity and the audit log. Choose a window that fits the
+deployment's
 [retention requirements](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html#disposal-of-logs),
 including backups and exports. Run [cleanup-audit.sql](../scripts/cleanup-audit.sql) daily as
 [`starter_retention`](06-configuration.md#audit-access). The
@@ -82,7 +101,8 @@ with [joins](https://better-auth.com/docs/adapters/drizzle#joins) enabled. Bette
 session and its user in one SQL statement.
 
 Keep [Better Auth's four core tables](../src/db/schema/auth.ts) separate from application tables.
-Drizzle Kit manages [invitations](../src/db/schema/invitations.ts) and
+Drizzle Kit manages [invitations](../src/db/schema/invitations.ts),
+[personal activity](../src/db/schema/security-events.ts) and
 [audit events](../src/db/schema/audit.ts) separately from the Better Auth CLI output.
 
 The [Better Auth CLI](https://better-auth.com/docs/concepts/cli) discovers the named `auth` export

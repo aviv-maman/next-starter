@@ -199,6 +199,7 @@ For the current schema, the [disposable database](../tests/postgres.ts) uses the
 GRANT SELECT, INSERT, UPDATE ON "user", account TO starter_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON session, verification TO starter_app;
 GRANT SELECT, DELETE ON invitation TO starter_app;
+GRANT SELECT, INSERT (action, provider, user_id) ON security_event TO starter_app;
 GRANT INSERT (action, actor_id, target_id, affected_sessions) ON audit_event TO starter_app;
 ```
 
@@ -210,15 +211,15 @@ them. An application administrator has no log viewer. Restrict access to trusted
 review it periodically. Anyone with the runtime credentials could still insert false events.
 
 Use separate database roles for inspection and scheduled cleanup. Keep both credentials out of the
-application. To create the [audit cleanup](03-database.md#administration-audit-log) login on a
-self-managed database, connect to `starter` as an administrator in `psql` after migration.
+application. To create the [event cleanup](03-database.md#event-retention) login on a self-managed
+database, connect to `starter` as an administrator in `psql` after migration.
 
 ```sql
 CREATE ROLE starter_retention LOGIN;
 \password starter_retention
 GRANT CONNECT ON DATABASE starter TO starter_retention;
 GRANT USAGE ON SCHEMA public TO starter_retention;
-GRANT DELETE, SELECT (created_at) ON public.audit_event TO starter_retention;
+GRANT DELETE, SELECT (created_at) ON public.audit_event, public.security_event TO starter_retention;
 ```
 
 For an existing inspection role with database access and schema usage, run

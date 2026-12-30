@@ -337,6 +337,8 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
       ok(!(await denied.headerValue("set-cookie")));
       await expect(page.getByText(messages.Account.failed)).toBeVisible();
       equal(query("SELECT count(*) FROM session"), "1");
+      // Neither session renewal nor a failed sign-out adds activity.
+      equal(query("SELECT action FROM security_event"), "signIn");
       await page.reload();
       await expect(account).toBeVisible();
     } finally {
