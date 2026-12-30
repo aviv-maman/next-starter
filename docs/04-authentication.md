@@ -2,7 +2,7 @@
 
 ## Scope
 
-Better Auth, its Drizzle adapter and the auth CLI use the same `^1.7.32` range.
+Better Auth, its core package, the Drizzle adapter and the auth CLI use the same `^1.7.32` range.
 
 Use [Better Auth inside Next.js](https://better-auth.com/docs/integrations/next) with our own
 unstyled, localized UI. Keep authentication data in our PostgreSQL database. The starter is
@@ -14,28 +14,60 @@ provider integration. Keep provider-specific behavior out of application permiss
 
 ## Sign-in
 
-Set [credentials](06-configuration.md#environment-files) for
+Enable one or more [sign-in methods](06-configuration.md#environment-files). Choose
 [GitHub](https://better-auth.com/docs/authentication/github),
-[Google](https://better-auth.com/docs/authentication/google) or both. Neither provider is required
-individually. Either provider can be a user's first or only sign-in method. Both follow the same
-[registration rules](#registration). No email service is required. A valid local session can
-continue during a provider outage.
+[Google](https://better-auth.com/docs/authentication/google) or [email codes](#email-codes). Any
+method can be the first or only one. All follow the same [registration rules](#registration). Only
+email codes require SMTP. A valid local session can continue during a provider outage.
 
-The [auth routes](../src/app/api/auth/[...all]/route.ts) accept social sign-in, each enabled
-provider's callback, session checks, renewal and sign-out. Enabling both providers also opens the
-authenticated `POST /api/auth/link-social` route. The [forms](../src/features/auth/auth-form.tsx)
-use the Better Auth browser client and require JavaScript. On each request,
-[the session helper](../src/features/auth/session.ts) checks the database session before returning
-the user ID, name, email, administrator status, session ID, creation time and freshness to Server
-Components.
+The [auth routes](../src/app/api/auth/[...all]/route.ts) allow session checks, renewal, sign-out and
+the configured sign-in methods. Each enabled OAuth provider gets a callback. When another method is
+available, users can connect an OAuth provider through `POST /api/auth/link-social`. The
+[forms](../src/features/auth/auth-form.tsx) use the Better Auth browser client and require
+JavaScript. On each request, [the session helper](../src/features/auth/session.ts) checks the
+database session before returning the user ID, name, email, administrator status, session ID,
+creation time and freshness to Server Components.
+
+### Email codes
+
+Set `EMAIL_OTP_ENABLED=true` and configure [SMTP](06-configuration.md#optional-email-delivery).
+Existing GitHub and Google users must [connect email](#connect-another-sign-in-method) first.
+Enabling the feature leaves their sign-in methods unchanged.
+
+1. Enter the invitation if required for a new account. Enter your email address and select **Send
+   sign-in code**. Keep the page open.
+2. Enter the six digits from the message and select **Sign in with code**. A new account starts with
+   the translated display name **User**. You can [edit it](#display-name) in **My account**.
+3. If no message arrives, check the address and spam folder. Wait a minute before requesting another
+   code. Use the latest code.
+4. If the invitation expires or is revoked after delivery, enter a new invitation and request
+   another email code. The form keeps your email address. The previous code has already been used.
+
+[Better Auth Email OTP](https://better-auth.com/docs/plugins/email-otp) generates the code, stores
+its hash in `verification` and consumes the code on success. Codes expire after five minutes and
+allow three attempts. Requesting a replacement invalidates the previous code. The server skips
+repeat sends while a code for the same address and purpose is less than a minute old, including when
+requests arrive together. Better Auth also
+[limits](https://better-auth.com/docs/concepts/rate-limit) each code endpoint to three requests per
+IP per minute per process.
+
+The public request returns the same acknowledgement for eligible and ineligible addresses.
+[Next.js `after`](https://nextjs.org/docs/app/api-reference/functions/after) starts delivery after
+the response. Delivery is best effort. A server restart, timeout or SMTP failure can interrupt it.
+There is no automatic retry. Monitor delivery failures and verify the inbox during deployment.
+
+Only code requests, email sign-in and authenticated email connection are available over HTTP.
+Sign-in and connection codes serve separate purposes. The browser receives a success flag and uses
+the session cookie for access. Password resets and email changes stay disabled.
 
 ### Connect another sign-in method
 
-1. Sign in with your existing provider. Save any display name edits before continuing.
-2. Open **My account** and select **Connect Google** or **Connect GitHub**. A sign-in less than 24
-   hours old is required. If prompted, sign in again with a connected provider first.
-3. Choose a provider account with a verified email matching the email shown in **My account**. After
-   approval, both providers appear under **Connected sign-in methods**.
+1. Sign in with a connected method and open **My account**. Save any display name edits. If your
+   sign-in is at least 24 hours old, sign in again first.
+2. For **Connect Google** or **Connect GitHub**, choose a provider account with a verified email
+   matching the address shown in **My account**. For **Connect email sign-in**, enter the code sent
+   to that saved address and select **Confirm email sign-in**.
+3. Check that the new method appears under **Connected sign-in methods**.
 
 The server checks that the form's session is current and fresh before starting
 [explicit linking](https://better-auth.com/docs/concepts/users-accounts#account-linking). Better
@@ -44,7 +76,12 @@ provider keeps the current session, profile and permissions. It works even when 
 closed. An identity already connected to another user cannot be moved. There is no unlink or merge
 operation.
 
-Automatic linking is disabled. Signing in with an unconnected identity whose email matches an
+An email-first registration enables `user.emailOtpEnabled`. For existing users, the server sets this
+field only after verifying the connection code and checking the session and address again. Better
+Auth identifies email sign-ins by address, so the session transaction also checks this field. A
+verified provider email alone grants no access through email codes.
+
+Automatic linking is disabled. Signing in with an unconnected OAuth identity whose email matches an
 existing user returns `account_not_linked`. All enabled options remain visible with instructions to
 use the existing method. The message keeps that method private. No new user or session is created
 and no invitation is consumed. Signing in with a different email can create a separate user if
@@ -57,8 +94,9 @@ an email at the provider leaves the link and the application's email address int
 ### Display name
 
 Open **My account**, edit **Display name** and select **Save display name**. The name applies to
-this application only. The first provider supplies the initial name. Later sign-ins preserve edits
-because [`overrideUserInfoOnSignIn`](https://better-auth.com/docs/reference/options) stays disabled.
+this application only. The first OAuth provider supplies the initial name for social registrations.
+Later sign-ins preserve edits because
+[`overrideUserInfoOnSignIn`](https://better-auth.com/docs/reference/options) stays disabled.
 
 The [Server Action](../src/app/account/actions.ts) checks the database session again. If the session
 has expired or another account has signed in, it redirects home without saving. The action trims the
@@ -103,9 +141,9 @@ the result. Display name drafts and session identifiers stay out of the URL.
 Viewing and ending other sessions requires a sign-in less than 24 hours old. The page and the
 [Server Action](../src/app/account/actions.ts) use Better Auth's
 [`freshAge`](https://better-auth.com/docs/concepts/session-management#session-freshness). Renewal
-leaves the original sign-in time unchanged. Sign in again with an enabled, connected provider. The
-provider may reuse an existing login. Check the account and confirm the action after returning. You
-can still edit your display name or sign out of the current session without signing in again.
+leaves the original sign-in time unchanged. Sign in again with a connected method. An OAuth provider
+may reuse an existing login. Check the account and confirm the action after returning. You can still
+edit your display name or sign out of the current session without signing in again.
 
 The server checks the request's session against the one that rendered the form. A new sign-in, even
 by the same user, invalidates the old form. The browser receives session row IDs and timestamps for
@@ -121,7 +159,7 @@ visible until a session check or navigation. Reload to see sessions opened elsew
 
 ### Access and recovery
 
-Use another connected provider or recover access through the provider. Losing all connected methods
+Use another connected method or recover access through the provider. Losing all connected methods
 can mean losing access to the application. The starter has no separate recovery flow, email changes
 or account deletion.
 
@@ -170,14 +208,14 @@ reads the current session on the server and checks the result of
 cookie. A missing or expired session already has no access. If revocation cannot be confirmed,
 sign-out returns 503, records a fixed diagnostic without request data and lets the user retry.
 
-The [OAuth callback](../src/lib/auth.ts) uses
+The [sign-in handler](../src/lib/auth.ts) uses
 [request-scoped storage](https://nodejs.org/api/async_context.html) to pass the browser's headers to
-the session adapter. After provider verification, the adapter removes the current session and
+the session adapter. After identity verification, the adapter removes the current session and
 inserts its replacement in one
 [transaction](https://www.postgresql.org/docs/current/tutorial-transactions.html). The transaction
 commits before Better Auth issues the new cookie. If either write fails, PostgreSQL preserves the
-previous session and the callback redirects home with localized feedback. Other browsers keep their
-own sessions. A late renewal POST can require another sign-in but cannot restore the old account.
+previous session and the form reports a failure. Other browsers keep their own sessions. A late
+renewal POST can require another sign-in but cannot restore the old account.
 
 The [client](../src/lib/auth-client.ts) asks other tabs to recheck once when a document loads signed
 in, including after an OAuth redirect. Better Auth also sends a notification on sign-out. WebKit
@@ -210,21 +248,21 @@ Require `REGISTRATION_MODE` at startup. Validate it with Zod against the three e
 Stop startup if the variable is missing, empty or invalid. There is no runtime fallback. Use
 `REGISTRATION_MODE=invitation` in `.env.example` as the recommended starting value.
 
-| Mode         | New accounts                                             | Existing accounts       |
-| ------------ | -------------------------------------------------------- | ----------------------- |
-| `open`       | Require a provider-verified email address.               | Sign in normally.       |
-| `invitation` | Require a verified email address and a valid invitation. | Sign in without a code. |
-| `closed`     | Block account creation even with a valid invitation.     | Sign in normally.       |
+| Mode         | New accounts                                             | Existing accounts     |
+| ------------ | -------------------------------------------------------- | --------------------- |
+| `open`       | Require a verified email address.                        | Sign in normally.     |
+| `invitation` | Require a verified email address and a valid invitation. | No invitation needed. |
+| `closed`     | Block account creation even with a valid invitation.     | Sign in normally.     |
 
-Better Auth 1.7.32 commits the new user and their provider account before starting the session
-transaction. If session creation fails, the user is already registered. They can sign in with the
-same provider account even if an operator changes `REGISTRATION_MODE` to `closed` before they retry.
+Better Auth 1.7.32 commits the new user before starting the session transaction. Only OAuth
+registrations add a provider account row. If session creation fails, the user is already registered.
+They can sign in with the same method even if an operator closes registration before they retry.
 When upgrading Better Auth, run [`npm run test:auth`](../tests/auth/auth.test.ts) to verify both
 transactions.
 
-The [server](../src/lib/auth.ts) enforces the active mode when the provider returns, even for direct
-sign-in requests. Restart after changing the mode. Switching to `closed` blocks new registrations
-already in progress. Existing users can still sign in.
+The [server](../src/lib/auth.ts) enforces the active mode at registration, even for direct sign-in
+requests. Restart after changing the mode. Switching to `closed` blocks new registrations already in
+progress. Existing users can still sign in.
 
 ### First account
 
@@ -240,7 +278,7 @@ administrator privileges. There is no separate setup wizard.
 
 Only the operator assigns administrators. The default list is empty.
 
-1. Register normally through either enabled provider.
+1. Register normally with any enabled sign-in method.
 2. Copy the internal **User ID** from **My account**. Usernames, provider IDs and email addresses
    are separate identifiers.
 3. Set the server-only `ADMIN_USER_IDS` to a comma-separated list of internal IDs and restart the
@@ -293,15 +331,15 @@ users or manage passwords.
 The [Better Auth Admin plugin](https://better-auth.com/docs/plugins/admin) supplies the schema,
 default role and sign-in hooks. Better Auth gives
 [listed IDs](https://better-auth.com/docs/plugins/admin#admin-userids) every plugin permission. The
-[auth configuration](../src/lib/auth.ts) registers no plugin endpoints and the HTTP allowlist stays
+[auth configuration](../src/lib/auth.ts) registers no admin endpoints and the HTTP allowlist stays
 closed to admin requests. The [server reads](../src/features/admin/users.ts) and
 [Server Action](../src/features/admin/actions.ts) verify the database session and permissions on
 each request. The [queries](../src/db/admin.ts) select session IDs and timestamps only. A single
 revocation matches both the public session ID and the selected user.
 
 Better Auth 1.7.32 writes a ban and removes sessions separately. The starter does both in one
-[transaction](https://www.postgresql.org/docs/current/tutorial-transactions.html). During OAuth
-sign-in, session creation
+[transaction](https://www.postgresql.org/docs/current/tutorial-transactions.html). During sign-in,
+session creation
 [locks the user row](https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-ROWS) and
 checks the ban again before replacing any session. Clearing an expired ban during sign-in also
 checks the expiry at update time. These checks protect a new ban from an in-flight callback. The
@@ -310,8 +348,8 @@ until a session check or navigation.
 
 ### Invitation codes
 
-Use this flow to restrict new registrations without setting up email delivery or an admin UI. An
-invitation is transferable. Anyone with the code and an eligible provider account can use it once.
+Use this flow to restrict new registrations. Invitations are transferable and can be used once with
+any enabled sign-in method.
 
 1. Set `DATABASE_URL` for the [invitation operator](06-configuration.md#invitation-operator) in a
    private shell. From the project root, run `npm run invite`.
@@ -322,24 +360,24 @@ invitation is transferable. Anyone with the code and an eligible provider accoun
    secret code out of command arguments and logs.
 
 The [operator command](../scripts/invite.ts) generates 32 random bytes. PostgreSQL stores the
-SHA-256 hash, ID and expiry. The form sends the code to the application's social sign-in endpoint in
-the `Invitation-Code` header. The server looks up the hash and places only the matching ID in
+SHA-256 hash, ID and expiry. The form sends the invitation in the `Invitation-Code` header. For
+OAuth, the server looks up the hash and places only the matching ID in
 [Better Auth's server context](https://better-auth.com/docs/concepts/oauth#passing-server-trusted-data).
-The provider receives the usual OAuth state value.
+The provider receives the usual OAuth state value. For email, the form sends the invitation when
+requesting a code and again when signing in. The server checks it at both steps for a new user.
 
-For a new user, a [before hook](../src/lib/auth.ts) calls
+For a new user, the [auth integration](../src/lib/auth.ts) calls
 [redeemInvitation](../src/db/invitations.ts) in the registration transaction. PostgreSQL compares
 the deadline with
 [`clock_timestamp()`](https://www.postgresql.org/docs/current/functions-datetime.html#FUNCTIONS-DATETIME-CURRENT)
 after any row lock wait. An expired invitation rolls back the deletion. A revoked or already used
-code has no row to redeem. The deletion commits with the user and provider account. Canceling
+code has no row to redeem. The deletion commits with the user and any provider account. Canceling
 sign-in, signing in to an existing account or failing to register leaves a valid code available. A
-session failure after registration leaves the code consumed. Sign in again without a code.
+session failure after registration leaves the invitation consumed. Sign in again without it.
 
 ## Later sign-in methods
 
-Add [email OTP](https://better-auth.com/docs/plugins/email-otp) and
-[passkeys](https://better-auth.com/docs/plugins/passkey) in future versions. Require explicit
+When adding [passkeys](https://better-auth.com/docs/plugins/passkey), require explicit
 [account linking](https://better-auth.com/docs/concepts/users-accounts) so users retain the same
 application identity and data. Disable automatic linking based on matching email addresses.
 

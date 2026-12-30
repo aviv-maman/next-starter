@@ -1,9 +1,5 @@
 # Roadmap
 
-## Email sign-in
-
-- **Email OTP sign-in** — Let users sign in with a one-time code sent to their email address.
-
 ## Account security
 
 - **Recent authentication** — Extend the existing session freshness checks to sensitive account

@@ -88,6 +88,10 @@ const schema = z.object({
     );
   }),
   DATABASE_URL: databaseUrl,
+  EMAIL_OTP_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
   GITHUB_CLIENT_ID: z.string().trim().default(""),
   GITHUB_CLIENT_SECRET: z.string().trim().default(""),
   GOOGLE_CLIENT_ID: z.string().trim().default(""),
@@ -113,10 +117,17 @@ export function validateRuntimeEnv(
       throw new Error(`Set both ${provider}_CLIENT_ID and ${provider}_CLIENT_SECRET or neither.`);
     }
   }
-  if (!result.data.GITHUB_CLIENT_ID && !result.data.GOOGLE_CLIENT_ID) {
+  const email = getEmailConfig(source);
+  if (result.data.EMAIL_OTP_ENABLED && !email) {
+    throw new Error("Configure SMTP to enable email sign-in.");
+  }
+  if (
+    !result.data.GITHUB_CLIENT_ID &&
+    !result.data.GOOGLE_CLIENT_ID &&
+    !result.data.EMAIL_OTP_ENABLED
+  ) {
     throw new Error("Configure at least one sign-in provider.");
   }
-  getEmailConfig(source);
 
   return result.data;
 }

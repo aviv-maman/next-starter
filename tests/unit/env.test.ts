@@ -83,6 +83,24 @@ test("email is optional and remote SMTP requires a sender and complete credentia
   throws(() => getEmailConfig({ ...smtp, SMTP_HOST: "smtp://smtp.example.com" }), /SMTP_HOST/);
 });
 
+test("email sign-in requires explicit opt-in and SMTP, and can be the only method", () => {
+  const smtp = { EMAIL_FROM: "sender@example.com", SMTP_HOST: "127.0.0.1", SMTP_PORT: "1025" };
+  equal(validateRuntimeEnv({ ...runtime, ...smtp }).EMAIL_OTP_ENABLED, false);
+  equal(
+    validateRuntimeEnv({ ...required, ...smtp, EMAIL_OTP_ENABLED: "true" }).EMAIL_OTP_ENABLED,
+    true,
+  );
+  throws(() => validateRuntimeEnv({ ...runtime, EMAIL_OTP_ENABLED: "true" }), /SMTP/);
+  throws(
+    () => validateRuntimeEnv({ ...required, ...smtp, EMAIL_OTP_ENABLED: "false" }),
+    /at least one/,
+  );
+  throws(
+    () => validateRuntimeEnv({ ...runtime, ...smtp, EMAIL_OTP_ENABLED: "yes" }),
+    /EMAIL_OTP_ENABLED/,
+  );
+});
+
 test("only a loopback mail catcher can omit credentials", () => {
   const local = { EMAIL_FROM: "sender@example.com", SMTP_HOST: "127.0.0.1", SMTP_PORT: "1025" };
   validateRuntimeEnv({ ...runtime, ...local });

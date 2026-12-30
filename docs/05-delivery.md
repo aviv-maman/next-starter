@@ -87,6 +87,11 @@ The [account linking test](../tests/auth/linking.test.ts) exercises both sign-in
 emails, session freshness, replacement and revocation, provider email changes and a Google-only
 deployment. Each provider must reach the same application user after an explicit connection.
 
+The [email code test](../tests/auth/email-otp.test.ts) uses a loopback SMTP receiver and Chromium.
+It checks concurrent requests, single use, recovery from a revoked invitation, rollback, session
+replacement, bans, response privacy and explicit connections in both directions. No messages leave
+the test machine.
+
 The [personal session suite](../tests/auth/sessions.test.ts) checks individual and bulk sign-out,
 keyboard focus, profile drafts and browser response privacy in Chromium, WebKit and locally in
 Firefox. Each browser also delays application scripts with JavaScript enabled and checks that the

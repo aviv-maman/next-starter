@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "8dd74b9b-9410-45fa-b1aa-4a7b07b354b4",
+  "id": "08759712-976e-40e6-b67a-7adc5c1b2f5a",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -747,6 +747,19 @@
       "notNull": true,
       "dimensions": 0,
       "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "user",
+      "name": "email_otp_enabled",
+      "type": "boolean",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": "false",
       "generated": null,
       "identity": null,
       "entityType": "columns"

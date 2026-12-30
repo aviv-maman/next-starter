@@ -357,6 +357,9 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
     for (const path of [
       "sign-up/email",
       "sign-in/email",
+      "sign-in/email-otp",
+      "email-otp/send-verification-otp",
+      "email-otp/verify-email",
       "link-social",
       "update-user",
       "delete-user",

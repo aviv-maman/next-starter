@@ -1,8 +1,8 @@
 import type { ReactElement } from "react";
 import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getMessages, getTranslations } from "next-intl/server";
 import { AuthForm } from "@/features/auth/auth-form";
-import { getSession, getSignInProviders } from "@/features/auth/session";
+import { getSession, getSignInMethods } from "@/features/auth/session";
 import { SessionStatus } from "@/features/auth/session-status";
 
 export default async function HomePage({ searchParams }: PageProps<"/">): Promise<ReactElement> {
@@ -13,7 +13,7 @@ export default async function HomePage({ searchParams }: PageProps<"/">): Promis
   ]);
   const invitations = process.env.REGISTRATION_MODE === "invitation";
   const unlinked = error === "account_not_linked";
-  const providers = !session || unlinked ? await getSignInProviders() : [];
+  const methods = !session || unlinked ? await getSignInMethods() : null;
   let message = "";
   if (unlinked) message = t("Home.notLinked");
   else if (error === "email_not_verified") message = t("Home.unverified");
@@ -33,8 +33,14 @@ export default async function HomePage({ searchParams }: PageProps<"/">): Promis
           {t("Account.title")}
         </Link>
       )}
-      {providers.length > 0 && (
+      {methods?.email && methods.providers.length > 0 && <p>{t("EmailOtp.hint")}</p>}
+      {methods && (
         <AuthForm
+          email={
+            methods.email
+              ? { banned: t("Home.banned"), labels: (await getMessages()).EmailOtp }
+              : undefined
+          }
           failure={t("Home.failed")}
           initialMessage={message}
           invitation={
@@ -48,14 +54,14 @@ export default async function HomePage({ searchParams }: PageProps<"/">): Promis
           }
           operation="sign-in"
           pendingLabel={t("Home.signingIn")}
-          providers={providers.map(({ id, name }) => ({
+          providers={methods.providers.map(({ id, name }) => ({
             id,
             label: t("Home.signIn", { provider: name }),
           }))}
           rateLimited={t("Auth.rateLimited")}
         />
       )}
-      {providers.length > 0 && <noscript>{t("Auth.javascript")}</noscript>}
+      {methods && <noscript>{t("Auth.javascript")}</noscript>}
       <SessionStatus
         failure={t("Auth.sessionError")}
         signedInAt={error === undefined ? undefined : session?.createdAt.getTime()}

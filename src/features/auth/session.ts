@@ -6,7 +6,7 @@ export type Session = Readonly<{
   id: string;
   isAdmin: boolean;
   isFresh: boolean;
-  user: Readonly<{ id: string; name: string; email: string }>;
+  user: Readonly<{ id: string; name: string; email: string; emailOtpEnabled: boolean }>;
 }>;
 
 export async function getSession(): Promise<Session | null> {
@@ -26,10 +26,10 @@ export async function getAccountSession(): Promise<Session | null | undefined> {
 
 async function readSession(requestHeaders: Headers): Promise<Session | null> {
   // Load the configured instance at request time so builds need no credentials.
-  const { auth, isAdmin, isFreshSession } = await import("@/lib/auth");
+  const { auth, emailSignInEnabled, isAdmin, isFreshSession } = await import("@/lib/auth");
   const result = await auth.api.getSession({ headers: requestHeaders });
   if (!result) return null;
-  const { email, id, name } = result.user;
+  const { email, emailOtpEnabled, id, name } = result.user;
   const { createdAt } = result.session;
 
   return {
@@ -37,17 +37,20 @@ async function readSession(requestHeaders: Headers): Promise<Session | null> {
     id: result.session.id,
     isAdmin: isAdmin(id),
     isFresh: isFreshSession(createdAt),
-    user: { email, id, name },
+    user: { email, emailOtpEnabled: emailSignInEnabled && emailOtpEnabled, id, name },
   };
 }
 
 export type SignInProvider = Readonly<{ id: string; name: string }>;
 
-export async function getSignInProviders(): Promise<SignInProvider[]> {
-  const { auth } = await import("@/lib/auth");
+export async function getSignInMethods(): Promise<{ email: boolean; providers: SignInProvider[] }> {
+  const { auth, emailSignInEnabled } = await import("@/lib/auth");
   const { socialProviders } = await auth.$context;
 
-  return socialProviders.map(({ id, name }) => ({ id, name }));
+  return {
+    email: emailSignInEnabled,
+    providers: socialProviders.map(({ id, name }) => ({ id, name })),
+  };
 }
 
 export async function getLinkedProviders(): Promise<Set<string>> {

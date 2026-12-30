@@ -9,6 +9,7 @@ export const user = pgTable("user", {
   banRevision: integer("ban_revision").default(0).notNull(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   email: text("email").notNull().unique(),
+  emailOtpEnabled: boolean("email_otp_enabled").default(false).notNull(),
   emailVerified: boolean("email_verified").default(false).notNull(),
   id: text("id").primaryKey(),
   image: text("image"),

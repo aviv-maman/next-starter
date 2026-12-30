@@ -22,6 +22,7 @@ type StartServer = (
     adminIds?: string[];
     adminPermissions?: Partial<Record<keyof typeof permissions, boolean>>;
     clockLagMs?: number;
+    smtpPort?: number;
   },
 ) => Promise<void>;
 
@@ -76,7 +77,7 @@ export async function buildApplication(
     return async (
       lifetime,
       mode,
-      { adminIds = [], adminPermissions = {}, clockLagMs = 0 } = {},
+      { adminIds = [], adminPermissions = {}, clockLagMs = 0, smtpPort } = {},
     ) => {
       const server = spawn(
         process.execPath,
@@ -86,6 +87,12 @@ export async function buildApplication(
           env: {
             ...env,
             ADMIN_USER_IDS: adminIds.join(", "),
+            ...(smtpPort && {
+              EMAIL_FROM: "starter@example.com",
+              EMAIL_OTP_ENABLED: "true",
+              SMTP_HOST: "127.0.0.1",
+              SMTP_PORT: String(smtpPort),
+            }),
             REGISTRATION_MODE: mode,
             TEST_ADMIN_PERMISSIONS: JSON.stringify(adminPermissions),
             TEST_CLOCK_LAG_MS: String(clockLagMs),
