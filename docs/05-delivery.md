@@ -55,8 +55,9 @@ own credentials. It applies migrations twice, checks provider identity ownership
 runtime role and pool. It counts driver calls after setup to verify that a successful session lookup
 and a provider account lookup each load their user in one `SELECT`. Both the application and
 migration commands must reject untrusted and mismatched certificates. These checks cover the test
-grants. The suite also verifies the audit table's column permissions and the retention cutoff.
-Verify each deployment's grants separately.
+grants. The suite also checks the audit table's column permissions and verifies that cleanup removes
+invitations at expiry and keeps audit events at the retention cutoff. Verify each deployment's
+grants separately.
 
 Run `npm run test:auth` with the same tools and Playwright Chromium, WebKit and locally Firefox. The
 [auth tests](../tests/auth/) run serially in one Node process. They share one temporary production

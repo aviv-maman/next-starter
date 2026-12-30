@@ -1,0 +1,4 @@
+# User crontab. Check the paths, connection services and retention period before enabling.
+10 4 * * * /usr/bin/psql -Xw -v ON_ERROR_STOP=1 -d service=starter_app -f /srv/next-starter/scripts/cleanup-sessions.sql
+15 4 * * * /usr/bin/psql -Xw -v ON_ERROR_STOP=1 -d service=starter_app -f /srv/next-starter/scripts/cleanup-invitations.sql
+20 4 * * * /usr/bin/psql -Xw -v ON_ERROR_STOP=1 -d service=starter_retention -v retention_days=90 -f /srv/next-starter/scripts/cleanup-audit.sql

@@ -150,13 +150,19 @@ them. An application administrator has no log viewer. Restrict access to trusted
 review it periodically. Anyone with the runtime credentials could still insert false events.
 
 Use separate database roles for inspection and scheduled cleanup. Keep both credentials out of the
-application. For existing roles with database access and schema usage, grant only the operations
-they need.
+application. To create the [audit cleanup](03-database.md#administration-audit-log) login on a
+self-managed database, connect to `starter` as an administrator in `psql` after migration.
 
 ```sql
-GRANT SELECT ON audit_event TO starter_auditor;
-GRANT DELETE, SELECT (created_at) ON audit_event TO starter_retention;
+CREATE ROLE starter_retention LOGIN;
+\password starter_retention
+GRANT CONNECT ON DATABASE starter TO starter_retention;
+GRANT USAGE ON SCHEMA public TO starter_retention;
+GRANT DELETE, SELECT (created_at) ON public.audit_event TO starter_retention;
 ```
+
+For an existing inspection role with database access and schema usage, run
+`GRANT SELECT ON public.audit_event TO starter_auditor;` separately.
 
 ### Invitation operator
 

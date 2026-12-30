@@ -35,6 +35,59 @@ The example limits request bodies to 1 MiB and sets timeouts for small forms. It
 logging off and removes request URLs and headers from structured runtime logs. Apply the same
 [privacy rules](07-security.md#secrets-and-access) to monitoring.
 
+## Schedule database cleanup
+
+The [example user crontab](../deployment/cleanup.crontab) runs the three
+[cleanup jobs](03-database.md#daily-cleanup) daily at 04:10, 04:15 and 04:20 in the cron daemon's
+time zone. Use one scheduler per database. Each job runs independently of Next.js and the other
+jobs.
+
+1. Use a dedicated non-root scheduler account. Give it read access to the SQL files. Keep its
+   connection files outside the project and private to that account. Configure the
+   [runtime grants](06-configuration.md#runtime-grants) and the separate
+   [audit cleanup login](06-configuration.md#audit-access).
+2. Set up two [connection services](https://www.postgresql.org/docs/19/libpq-pgservice.html) in the
+   scheduler account's `~/.pg_service.conf`. For a local database, use the example below. Adapt both
+   entries to the same database and port. For a remote database, use
+   [verified TLS](07-security.md#database-access). Supply passwords through
+   [`~/.pgpass`](https://www.postgresql.org/docs/19/libpq-pgpass.html) with mode `0600`.
+
+   ```ini
+   [starter_app]
+   host=127.0.0.1
+   port=5432
+   dbname=starter
+   user=starter_app
+
+   [starter_retention]
+   host=127.0.0.1
+   port=5432
+   dbname=starter
+   user=starter_retention
+   ```
+
+3. Check the paths to `psql` and the scripts. Choose a positive `retention_days` value for the audit
+   job. The example uses 90 days. As the scheduler account, verify the database, role, host and port
+   for both connections before running any deletes.
+
+   ```sh
+   psql -Xw -d service=starter_app -c '\conninfo'
+   psql -Xw -d service=starter_retention -c '\conninfo'
+   ```
+
+4. In a disposable staging database, use synthetic rows on both sides of each cutoff. Run each
+   command without the five time fields. Check that expired sessions and invitations disappear,
+   valid ones remain and only audit events older than the window are removed. Run the commands again
+   before any more rows expire and expect `DELETE 0`.
+5. Use `crontab -e` to append the three adjusted lines to the scheduler account's
+   [user crontab](https://manpages.debian.org/trixie/cron/crontab.5.en.html). Check `crontab -l`.
+
+Verify the first scheduled run of each job. Set a separate daily success check for each script. If
+you use cron mail, confirm that the subject includes the SQL filename and use it to identify the
+job. Configure the monitor to alert on a nonzero exit or if that script's `DELETE` count is missing
+by the daily deadline. `DELETE 0` counts as success. After correcting a failure, rerun the affected
+command.
+
 ## Raspberry Pi
 
 Use [64-bit Raspberry Pi OS](https://www.raspberrypi.com/software/operating-systems/) and install
