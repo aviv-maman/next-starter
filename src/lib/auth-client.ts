@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { getGlobalBroadcastChannel } from "better-auth/client";
+import { emailOTPClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/react";
 
 if (typeof window !== "undefined") {
@@ -11,8 +12,8 @@ if (typeof window !== "undefined") {
   }
 }
 
-const authClient = createAuthClient();
-export const { linkSocial, signIn, signOut } = authClient;
+const authClient = createAuthClient({ plugins: [emailOTPClient()] });
+export const { emailOtp, linkSocial, signIn, signOut } = authClient;
 
 let checkedInitialSession = false;
 

@@ -21,9 +21,11 @@ Review the [two-year HSTS policy](07-security.md#http-strict-transport-security)
 3. [Prepare PostgreSQL](06-configuration.md#prepare-postgresql) and set the
    [runtime variables](06-configuration.md#environment-files) in the app service. Use
    `BETTER_AUTH_URL=https://app.example.com`. Register the
-   [callback](06-configuration.md#environment-files) for each enabled provider using this origin.
+   [callback](06-configuration.md#environment-files) for each enabled OAuth provider on this origin.
    GitHub uses `https://app.example.com/api/auth/callback/github` and Google uses
-   `https://app.example.com/api/auth/callback/google`.
+   `https://app.example.com/api/auth/callback/google`. For
+   [email sign-in](04-authentication.md#email-codes), verify delivery to an inbox you control before
+   relying on it for access.
 4. Run `npm run start` as a non-root service with `PORT=3000`. The app listens on `127.0.0.1`.
 5. With the [official Caddy service](https://caddyserver.com/docs/running#using-the-service)
    running, save the edited example as `/etc/caddy/Caddyfile`. Validate it before reloading.
@@ -96,7 +98,8 @@ Use [64-bit Raspberry Pi OS](https://www.raspberrypi.com/software/operating-syst
 the project dependencies on the Pi. For a public site, follow the steps above.
 
 For home use, resolve the app hostname to the Pi's private IP address through local DNS. Keep public
-access closed. Both sign-in providers still need internet access.
+access closed. GitHub and Google require internet access. Email sign-in requires access to your SMTP
+server.
 
 - With GitHub alone, you can use `app.home.arpa`. Set `BETTER_AUTH_URL=https://app.home.arpa` and
   register `https://app.home.arpa/api/auth/callback/github` with GitHub.
@@ -121,9 +124,9 @@ curl -sSI https://app.example.com/missing
 
 Expect an HTTP redirect to HTTPS without HSTS. Both HTTPS responses (200 and 404) should include
 exactly one `Strict-Transport-Security: max-age=63072000` from [Next.js](../next.config.ts) and
-`Cache-Control` with `private` and `no-store`. Test sign-in with each enabled provider, saving a
-display name and signing out. With both enabled, connect the second provider from account settings
-and confirm that both sign-ins reach the same user ID.
+`Cache-Control` with `private` and `no-store`. Sign in, save a display name and connect any other
+enabled methods in **My account**. Sign out and sign back in with each method. Confirm that every
+method reaches the same user ID and shows the saved name.
 
 In a disposable staging setup, stop the app and request a page through Caddy with synthetic values
 in the query string and `Invitation-Code` header. Confirm Caddy records the 502 error without the

@@ -2,9 +2,9 @@ import type { ReactElement } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getFormatter, getMessages, getTranslations } from "next-intl/server";
 import { AuthForm } from "@/features/auth/auth-form";
-import { getAccountSession, getLinkedProviders, getSignInProviders } from "@/features/auth/session";
+import { getAccountSession, getLinkedProviders, getSignInMethods } from "@/features/auth/session";
 import { SessionStatus } from "@/features/auth/session-status";
 import { permissions } from "@/lib/permissions";
 import { DisplayNameForm } from "./display-name-form";
@@ -37,15 +37,20 @@ export default async function AccountPage({
   }
   if (!session) redirect("/");
   const { user } = session;
-  const providers = await getSignInProviders();
-  const linked = await getLinkedProviders().catch(() => {
-    process.stderr.write("Could not load sign-in methods.\n");
+  const { providers, email } = await getSignInMethods();
+  const linked =
+    providers.length === 0
+      ? new Set<string>()
+      : await getLinkedProviders().catch(() => {
+          process.stderr.write("Could not load sign-in methods.\n");
 
-    return undefined;
-  });
+          return undefined;
+        });
   const connected = providers.filter(({ id }) => linked?.has(id));
   const available = linked ? providers.filter(({ id }) => !linked.has(id)) : [];
-  const canLink = available.length > 0 && connected.length > 0;
+  const canConnectEmail = email && !user.emailOtpEnabled;
+  const hasMethod = connected.length > 0 || user.emailOtpEnabled;
+  const canLink = hasMethod && (canConnectEmail || available.length > 0);
   let linkError = "";
   if (error === "email_does_not_match") linkError = t("Account.emailMismatch");
   else if (error === "access_denied") linkError = t("Account.linkCancelled");
@@ -80,8 +85,9 @@ export default async function AccountPage({
       </dl>
       <section aria-labelledby="sign-in-methods">
         <h2 id="sign-in-methods">{t("Account.methods")}</h2>
-        {connected.length > 0 ? (
+        {hasMethod ? (
           <ul>
+            {user.emailOtpEnabled && <li>{t("EmailOtp.method")}</li>}
             {connected.map(({ id, name }) => (
               <li key={id}>{name}</li>
             ))}
@@ -93,6 +99,12 @@ export default async function AccountPage({
           <>
             <p>{t("Account.linkHint")}</p>
             <AuthForm
+              key={session.id}
+              email={
+                canConnectEmail
+                  ? { address: user.email, labels: (await getMessages()).EmailOtp }
+                  : undefined
+              }
               failure={t("Account.linkFailed")}
               initialMessage={linkError}
               operation="link"
@@ -107,7 +119,11 @@ export default async function AccountPage({
           </>
         ) : (
           <>
-            {canLink && <p>{t("Account.linkRequiresSignIn")}</p>}
+            {canLink && (
+              <p>
+                <a href="#other-sessions">{t("Account.linkRequiresSignIn")}</a>
+              </p>
+            )}
             {linkError && <p role="status">{linkError}</p>}
           </>
         )}

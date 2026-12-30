@@ -1,7 +1,7 @@
 # Configuration
 
-[Server startup](../next.config.ts) requires a database URL, origin, secret, at least one OAuth
-provider and an explicit registration mode. Builds and type generation need no credentials. The
+[Server startup](../next.config.ts) requires a database URL, origin, secret, at least one sign-in
+method and an explicit registration mode. Builds and type generation need no credentials. The
 [validator](../src/env.ts) keeps values out of error messages.
 
 Use a PostgreSQL URL with a host and database name. Omit query strings and fragments. The driver
@@ -15,13 +15,14 @@ Copy `.env.example` to `.env.local` if the private file is missing. Replace the 
 credentials server-side and out of Git. Process settings take precedence over
 [Next.js environment files](https://nextjs.org/docs/app/guides/environment-variables).
 
-Set the client ID and secret for GitHub, Google or both. Leave both values blank or unset to disable
-a provider. Startup rejects incomplete pairs and configurations with no enabled provider. Restart
-after changes. The sign-in options and callback routes follow Better Auth's enabled providers
-automatically. Before disabling a provider, make sure its users have connected another method.
+For each OAuth provider you want, set its client ID and secret. Leave both blank or unset to disable
+it. Startup rejects incomplete pairs. For [email codes](04-authentication.md#email-codes), set
+`EMAIL_OTP_ENABLED=true` and configure [delivery](#optional-email-delivery). Email can be the only
+method. Restart after changes. Before disabling any method, make sure its users have connected
+another one.
 
-Register the exact callback for each enabled provider. With the example `BETTER_AUTH_URL`, use these
-URLs.
+Register the exact callback for each enabled OAuth provider. With the example `BETTER_AUTH_URL`, use
+these URLs.
 
 | Provider                                                                | Callback                                         |
 | ----------------------------------------------------------------------- | ------------------------------------------------ |
@@ -44,13 +45,14 @@ Startup rejects values shorter than 32 characters. Keep migration credentials se
 | `BETTER_AUTH_SECRET`                       | Strong, randomly generated [Better Auth secret](https://better-auth.com/docs/installation) for this environment |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | Set both to enable GitHub                                                                                       |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Set both to enable Google                                                                                       |
+| `EMAIL_OTP_ENABLED`                        | `true` enables email sign-in and requires SMTP. Defaults to `false`.                                            |
 | `REGISTRATION_MODE`                        | Required. See [registration](04-authentication.md#registration) for exact values.                               |
 | `ADMIN_USER_IDS`                           | Optional. See [administrators](04-authentication.md#administrators) for the list format.                        |
 
 ## Optional email delivery
 
-Leave all five email settings empty or unset to disable delivery. GitHub and Google work without
-email. Configuring SMTP leaves the available sign-in methods unchanged.
+Leave the five delivery settings below empty or unset to disable delivery. GitHub and Google work
+without email. Configuring SMTP alone leaves the available sign-in methods unchanged.
 
 To use a provider, verify your sending domain and set these variables on the server. Restart after
 changes. Startup checks the settings without contacting the provider.

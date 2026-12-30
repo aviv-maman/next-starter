@@ -98,6 +98,32 @@
     "rateLimited": "Too many attempts. Wait a moment and try again.",
     "sessionError": "We couldn't check your session. Reload this page to try again."
   },
+  "Email": {
+    "connectBody": "Your code to connect email sign-in is {otp}. It expires in 5 minutes. Never share it. If you did not request this, ignore this message.",
+    "connectSubject": "Confirm email sign-in",
+    "defaultName": "User",
+    "signInBody": "Your sign-in code is {otp}. It expires in 5 minutes. Never share it. If you did not request this, ignore this message.",
+    "signInSubject": "Your sign-in code"
+  },
+  "EmailOtp": {
+    "code": "Six-digit code",
+    "confirm": "Sign in with code",
+    "connect": "Connect email sign-in",
+    "different": "Use another email address",
+    "email": "Email address",
+    "failed": "Couldn’t verify the code. Check the code or request a new one.",
+    "hint": "Already use another method? Sign in with it first and connect email in My account.",
+    "invitation": "This invitation is no longer valid. Enter a valid invitation and request a new code.",
+    "method": "Email code",
+    "pending": "Please wait…",
+    "reauthenticate": "Sign in again with email",
+    "request": "Send sign-in code",
+    "resend": "Resend code",
+    "sendFailed": "Couldn’t request a code. Check the address and try again.",
+    "sent": "If eligible, you’ll receive a code valid for 5 minutes. Wait a minute before requesting another code.",
+    "stale": "Sign in again before connecting email to your account.",
+    "verify": "Confirm email sign-in"
+  },
   "Home": {
     "banned": "This account cannot sign in. Contact an administrator for help.",
     "cancelled": "Sign-in was canceled.",

@@ -1,7 +1,8 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { runWithAdapter } from "@better-auth/core/context";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
-import type { Session } from "better-auth";
+import type { GenericEndpointContext, Session } from "better-auth";
 import {
   APIError,
   addOAuthServerContext,
@@ -14,18 +15,48 @@ import { deleteSessionCookie } from "better-auth/cookies";
 import { betterAuth } from "better-auth/minimal";
 import { admin } from "better-auth/plugins/admin";
 import { userAc } from "better-auth/plugins/admin/access";
-import { eq } from "drizzle-orm";
+import { emailOTP } from "better-auth/plugins/email-otp";
+import { eq, sql } from "drizzle-orm";
+import { z } from "zod";
 import { getDb } from "../db/client.ts";
+import { canSendSignInCode, connectEmail } from "../db/email-otp.ts";
 import { findInvitationId, redeemInvitation } from "../db/invitations.ts";
 import * as schema from "../db/schema/auth.ts";
 import { validateRuntimeEnv } from "../env.ts";
+import { sendEmail } from "./email.ts";
 
 const env = validateRuntimeEnv(process.env);
+export const emailSignInEnabled = env.EMAIL_OTP_ENABLED;
+
 const adminPlugin = admin({
   adminRoles: [],
   adminUserIds: env.ADMIN_USER_IDS,
   bannedUserMessage: "",
   roles: { user: userAc },
+});
+
+const emailPlugin = emailOTP({
+  disableSignUp: env.REGISTRATION_MODE === "closed",
+  async sendVerificationOTP({ email, otp, type }) {
+    // Only load Next.js request APIs inside the app. The CLI also loads this module in Node.
+    const { after } = await import("next/server");
+    // Keep SMTP latency out of the public response.
+    after(async () => {
+      try {
+        const { getTranslations } = await import("next-intl/server");
+        const t = await getTranslations("Email");
+        const connect = type === "email-verification";
+        await sendEmail({
+          subject: connect ? t("connectSubject") : t("signInSubject"),
+          text: connect ? t("connectBody", { otp }) : t("signInBody", { otp }),
+          to: email,
+        });
+      } catch {
+        process.stderr.write("Could not send an email code.\n");
+      }
+    });
+  },
+  storeOTP: "hashed",
 });
 
 export function isAdmin(userId: string): boolean {
@@ -38,12 +69,42 @@ export function isFreshSession(createdAt: Date): boolean {
   return freshAge === 0 || Date.now() - createdAt.getTime() < freshAge * 1000;
 }
 
-const oauthCallback = new AsyncLocalStorage<{
+const signIn = new AsyncLocalStorage<{
   headers: Headers;
+  method: "oauth" | "email-otp";
   redeem?: () => Promise<boolean>;
 }>();
 const adapterConfig = { provider: "pg", schema } as const;
 const database = drizzleAdapter(getDb(), { ...adapterConfig, transaction: true });
+
+async function requestEmailCode(ctx: GenericEndpointContext): Promise<void> {
+  const { type } = ctx.body;
+  if (type !== "sign-in" && type !== "email-verification") throw new APIError("BAD_REQUEST");
+  const email = z.email().toLowerCase().safeParse(ctx.body.email);
+  if (!email.success) throw new APIError("BAD_REQUEST");
+  if (type === "sign-in") {
+    const invitation = ctx.headers?.get("invitation-code") ?? null;
+    if (!(await canSendSignInCode(email.data, env.REGISTRATION_MODE, invitation))) return;
+  }
+
+  // Lock Better Auth's identifier even when no code exists yet. Bind the plugin to this
+  // transaction so it never needs a second connection while holding the lock.
+  const identifier = `${type}-otp-${email.data}`;
+  await getDb().transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${identifier}, 0))`);
+    const adapter = drizzleAdapter(tx, adapterConfig)(ctx.context.options);
+    await runWithAdapter(adapter, async () => {
+      const existing = await ctx.context.internalAdapter.findVerificationValue(identifier);
+      if (existing && Date.now() - existing.createdAt.getTime() < 60_000) return;
+      await emailPlugin.endpoints.sendVerificationOTP({
+        body: { email: email.data, type },
+        context: ctx.context,
+        headers: ctx.headers,
+        request: ctx.request,
+      });
+    });
+  });
+}
 
 async function getStoredSession(headers: Headers): Promise<Session | null> {
   const current = await auth.api.getSession({
@@ -54,17 +115,18 @@ async function getStoredSession(headers: Headers): Promise<Session | null> {
   return current?.session ?? null;
 }
 
-// Keep each OAuth callback's registration and session replacement scoped to its request.
-export function handleOAuthCallback(request: Request): Promise<Response> {
-  return oauthCallback.run({ headers: request.headers }, () => auth.handler(request));
+// Keep registration and session replacement scoped to the request that proves identity.
+export function handleSignIn(request: Request, method: "oauth" | "email-otp"): Promise<Response> {
+  return signIn.run({ headers: request.headers, method }, () => auth.handler(request));
 }
 
 const authDatabase: typeof database = (options) => {
   const adapter = database(options);
   const transaction = adapter.transaction;
   adapter.transaction = async (work) => {
-    const callback = oauthCallback.getStore();
-    if (!callback || env.REGISTRATION_MODE !== "invitation") return transaction(work);
+    const callback = signIn.getStore();
+    if (callback?.method !== "oauth" || env.REGISTRATION_MODE !== "invitation")
+      return transaction(work);
     const id = (await getOAuthState())?.serverContext?.invitationId;
     if (typeof id !== "string") return transaction(work);
 
@@ -74,14 +136,14 @@ const authDatabase: typeof database = (options) => {
       const redeem = (): Promise<boolean> => redeemInvitation(tx, id);
       const authTx = drizzleAdapter(tx, adapterConfig)(options);
 
-      return oauthCallback.run({ ...callback, redeem }, () => work(authTx));
+      return signIn.run({ ...callback, redeem }, () => work(authTx));
     });
   };
 
   const update = adapter.update;
   adapter.update = (input) => {
     // The plugin clears an expired ban during sign-in. Never clear a newer ban.
-    if (input.model !== "user" || input.update.banned !== false || !oauthCallback.getStore())
+    if (input.model !== "user" || input.update.banned !== false || !signIn.getStore())
       return update(input);
 
     return update({
@@ -92,9 +154,25 @@ const authDatabase: typeof database = (options) => {
 
   const create = adapter.create;
   adapter.create = async (input) => {
-    const headers = oauthCallback.getStore()?.headers;
-    if (input.model !== "session" || !headers) return create(input);
+    const request = signIn.getStore();
+    if (!request) return create(input);
+    const { headers, method } = request;
     try {
+      // Unlike OAuth, Better Auth 1.7 inserts an email user without a registration transaction.
+      if (input.model === "user" && method === "email-otp") {
+        if (env.REGISTRATION_MODE !== "invitation") return await create(input);
+        const code = headers.get("invitation-code");
+        const id = code && (await findInvitationId(code));
+
+        return await getDb().transaction(async (tx) => {
+          if (!id || !(await redeemInvitation(tx, id))) {
+            throw new APIError("FORBIDDEN", { code: "INVITATION_REQUIRED" });
+          }
+
+          return drizzleAdapter(tx, adapterConfig)(options).create(input);
+        });
+      }
+      if (input.model !== "session") return create(input);
       const userId: unknown = input.data.userId;
       if (typeof userId !== "string") throw new Error("Missing session user");
       const current = await getStoredSession(headers);
@@ -102,11 +180,15 @@ const authDatabase: typeof database = (options) => {
       return await getDb().transaction(async (tx) => {
         // Serialize session issuance with a ban, which updates this row before revoking sessions.
         const [owner] = await tx
-          .select({ banned: schema.user.banned })
+          .select({ banned: schema.user.banned, emailOtpEnabled: schema.user.emailOtpEnabled })
           .from(schema.user)
           .where(eq(schema.user.id, userId))
           .for("share");
         if (owner?.banned) throw new APIError("FORBIDDEN", { code: "BANNED_USER" });
+        // An OAuth registration may have claimed this email after the code was sent.
+        if (method === "email-otp" && !owner?.emailOtpEnabled) {
+          throw new APIError("FORBIDDEN", { code: "INVALID_OTP" });
+        }
         const authTx = drizzleAdapter(tx, adapterConfig)(options);
         if (current) {
           const removed = await authTx.consumeOne({
@@ -119,7 +201,11 @@ const authDatabase: typeof database = (options) => {
         return authTx.create(input);
       });
     } catch (error) {
-      if (isAPIError(error) && error.body?.code === "BANNED_USER") throw error;
+      if (isAPIError(error) && error.status === "FORBIDDEN") throw error;
+      if (input.model === "user") {
+        process.stderr.write("Could not register the email user.\n");
+        throw new APIError("SERVICE_UNAVAILABLE", { code: "REGISTRATION_FAILED" });
+      }
       process.stderr.write("Could not create the sign-in session.\n");
       throw new APIError("SERVICE_UNAVAILABLE", { code: "SESSION_CREATION_FAILED" });
     }
@@ -144,11 +230,27 @@ async function revokeCurrentSession(headers: Headers): Promise<void> {
   }
 }
 
-// Limit both HTTP methods without changing the full server-side getSession result.
-const browserSession = createAuthMiddleware(async (ctx) => {
-  if (ctx.path !== "/get-session" || !ctx.request) return;
+// Keep session tokens and full user records out of browser responses.
+const browserResponse = createAuthMiddleware(async (ctx) => {
+  if (!ctx.request) return;
   const { returned, newSession, session } = ctx.context;
   if (isAPIError(returned)) return;
+  if (ctx.path === "/sign-in/email-otp") return ctx.json({ success: true });
+  if (ctx.path === "/email-otp/verify-email") {
+    if (
+      !session ||
+      !returned ||
+      typeof returned !== "object" ||
+      !("status" in returned) ||
+      returned.status !== true ||
+      !(await connectEmail(session.session.id, session.user.email))
+    ) {
+      throw new APIError("FORBIDDEN");
+    }
+
+    return ctx.json({ success: true });
+  }
+  if (ctx.path !== "/get-session") return;
   const active = newSession ?? session;
   if (!returned || !active) return ctx.json(null);
 
@@ -181,37 +283,63 @@ export const auth = betterAuth({
     user: {
       create: {
         before: async () => {
-          if (env.REGISTRATION_MODE === "open") return;
           if (env.REGISTRATION_MODE === "closed") {
             throw new APIError("FORBIDDEN", { code: "signup_disabled" });
           }
-          if (!(await oauthCallback.getStore()?.redeem?.())) {
+          const request = signIn.getStore();
+          if (request?.method === "email-otp") {
+            const { getTranslations } = await import("next-intl/server");
+            const t = await getTranslations("Email");
+
+            return { data: { emailOtpEnabled: true, name: t("defaultName") } };
+          }
+          if (env.REGISTRATION_MODE === "invitation" && !(await request?.redeem?.())) {
             throw new APIError("FORBIDDEN", { code: "INVITATION_REQUIRED" });
           }
+
+          return;
         },
       },
     },
   },
   hooks: {
-    after: browserSession,
+    after: browserResponse,
     before: createAuthMiddleware(async (ctx) => {
+      const sending = ctx.path === "/email-otp/send-verification-otp";
+      const connecting =
+        ctx.path === "/email-otp/verify-email" ||
+        (sending && ctx.body.type === "email-verification");
+      if (ctx.path === "/link-social" || connecting) {
+        const current = await getAuthoritativeSessionFromCtx(ctx);
+        if (!current) throw new APIError("UNAUTHORIZED");
+        if (
+          ctx.headers?.get("expected-session-id") !== current.session.id ||
+          !isFreshSession(current.session.createdAt)
+        ) {
+          throw new APIError("FORBIDDEN", { code: "SESSION_NOT_FRESH" });
+        }
+        if (connecting && current.user.email !== ctx.body.email.toLowerCase()) {
+          throw new APIError("FORBIDDEN");
+        }
+      }
+      if (sending) {
+        await requestEmailCode(ctx);
+
+        return ctx.json({ success: true });
+      }
+      if (
+        ctx.path === "/sign-in/email-otp" &&
+        (signIn.getStore()?.method !== "email-otp" ||
+          Object.keys(ctx.body).some((key) => key !== "email" && key !== "otp"))
+      ) {
+        throw new APIError("BAD_REQUEST");
+      }
       // Only the application chooses OAuth permissions and state.
       if (ctx.path === "/sign-in/social" || ctx.path === "/link-social") {
         if (ctx.body.scopes || ctx.body.additionalParams || ctx.body.additionalData) {
           throw new APIError("BAD_REQUEST");
         }
-        if (ctx.path === "/link-social") {
-          const current = await getAuthoritativeSessionFromCtx(ctx);
-          if (!current) throw new APIError("UNAUTHORIZED");
-          if (
-            ctx.headers?.get("expected-session-id") !== current.session.id ||
-            !isFreshSession(current.session.createdAt)
-          ) {
-            throw new APIError("FORBIDDEN", { code: "SESSION_NOT_FRESH" });
-          }
-
-          return;
-        }
+        if (ctx.path === "/link-social") return;
         const code = ctx.headers?.get("invitation-code");
         if (env.REGISTRATION_MODE === "invitation" && code) {
           const invitationId = await findInvitationId(code);
@@ -230,7 +358,7 @@ export const auth = betterAuth({
   onAPIError: { errorURL: env.BETTER_AUTH_URL },
   // Keep the schema and sign-in hooks. Configured IDs would have every plugin permission.
   // Only the application's server-side operations are available.
-  plugins: [{ ...adminPlugin, endpoints: {} }],
+  plugins: [{ ...adminPlugin, endpoints: {} }, ...(emailSignInEnabled ? [emailPlugin] : [])],
   rateLimit: { enabled: true },
   secret: env.BETTER_AUTH_SECRET,
   session: {
@@ -258,6 +386,9 @@ export const auth = betterAuth({
     },
   },
   user: {
+    additionalFields: {
+      emailOtpEnabled: { defaultValue: false, input: false, required: true, type: "boolean" },
+    },
     // Reject before creating a user or consuming a single-use invitation.
     validateUserInfo: ({ source, user }) => {
       if (source.method !== "oauth" || source.action !== "create-user" || user.emailVerified)

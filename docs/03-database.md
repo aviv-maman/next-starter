@@ -115,9 +115,18 @@ Pin Drizzle ORM and Drizzle Kit together at
 Drizzle ORM and Drizzle Kit. Review changes to migrations, type conversions and driver behavior
 before upgrading.
 
-Keep the adapter's `transaction: true` setting for PostgreSQL. For callbacks carrying a verified
-invitation ID, the [auth adapter](../src/lib/auth.ts) passes one Drizzle transaction to Better Auth
-and the invitation hook. Better Auth 1.7.32's `consumeOne` returns model fields. The application
-needs a [SQL expression in RETURNING](https://www.postgresql.org/docs/current/sql-delete.html) to
-check expiry after the delete acquires its lock. After upgrades, run
-[the invitation tests](../tests/auth/invitations.test.ts) to verify expiry, rollback and single use.
+Keep the adapter's `transaction: true` setting for PostgreSQL. For OAuth callbacks carrying a
+verified invitation ID, the [auth adapter](../src/lib/auth.ts) passes one Drizzle transaction to
+Better Auth and the invitation hook. Better Auth 1.7.32 inserts email users without an account row
+or a registration transaction. The adapter wraps that insert and invitation redemption in one
+transaction. Better Auth's `consumeOne` returns model fields. The application needs a
+[SQL expression in RETURNING](https://www.postgresql.org/docs/current/sql-delete.html) to check
+expiry after the delete acquires its lock. After upgrades, run the
+[invitation](../tests/auth/invitations.test.ts) and [email code](../tests/auth/email-otp.test.ts)
+tests to verify expiry, rollback and single use.
+
+Email code requests take a
+[transaction-level advisory lock](https://www.postgresql.org/docs/19/explicit-locking.html#ADVISORY-LOCKS)
+on the code purpose and normalized email address. This coordinates the first request even when there
+is no verification row to lock. Better Auth's `runWithAdapter` keeps the cooldown check and code
+creation on the same PostgreSQL connection. Email delivery runs after the transaction.

@@ -1,5 +1,5 @@
 import type { FC, ReactElement } from "react";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getFormatter, getMessages, getTranslations } from "next-intl/server";
 import { listActiveSessions } from "@/db/sessions";
 import { AuthForm } from "@/features/auth/auth-form";
 import type { Session, SignInProvider } from "@/features/auth/session";
@@ -24,13 +24,24 @@ export const OtherSessions: FC<OtherSessionsProps> = async ({ notice, providers,
       : undefined,
   ]);
   if (!session.isFresh) {
-    if (providers.length === 0) return <p>{t("Account.sessionsUnavailable")}</p>;
+    if (providers.length === 0 && !session.user.emailOtpEnabled)
+      return <p>{t("Account.sessionsUnavailable")}</p>;
 
     return (
       <>
         <p>{t("Account.recentSignIn")}</p>
         <p>{t("Account.reauthWarning")}</p>
         <AuthForm
+          key={session.id}
+          email={
+            session.user.emailOtpEnabled
+              ? {
+                  address: session.user.email,
+                  banned: t("Home.banned"),
+                  labels: (await getMessages()).EmailOtp,
+                }
+              : undefined
+          }
           failure={t("Home.failed")}
           operation="sign-in"
           pendingLabel={t("Home.signingIn")}

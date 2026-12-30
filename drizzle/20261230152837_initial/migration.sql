@@ -45,6 +45,7 @@ CREATE TABLE "user" (
 	"ban_revision" integer DEFAULT 0 NOT NULL,
 	"created_at" timestamp DEFAULT now() NOT NULL,
 	"email" text NOT NULL UNIQUE,
+	"email_otp_enabled" boolean DEFAULT false NOT NULL,
 	"email_verified" boolean DEFAULT false NOT NULL,
 	"id" text PRIMARY KEY,
 	"image" text,
