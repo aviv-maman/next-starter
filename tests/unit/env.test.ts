@@ -6,7 +6,7 @@ import {
   PHASE_PRODUCTION_SERVER,
 } from "next/constants.js";
 import nextConfig from "../../next.config.ts";
-import { databaseSsl, validateRuntimeEnv } from "../../src/env.ts";
+import { databaseSsl, getEmailConfig, validateRuntimeEnv } from "../../src/env.ts";
 
 const required = {
   BETTER_AUTH_SECRET: "s".repeat(32),
@@ -53,6 +53,45 @@ test("either or both providers can be enabled, with no partial credentials", () 
       });
     }
   }
+});
+
+test("email is optional and remote SMTP requires a sender and complete credentials", () => {
+  const smtp = {
+    EMAIL_FROM: "sender@example.com",
+    SMTP_HOST: "smtp.example.com",
+    SMTP_PASSWORD: "private-marker",
+    SMTP_PORT: "465",
+    SMTP_USER: "synthetic-user",
+  };
+  equal(getEmailConfig({}), undefined);
+  equal(getEmailConfig(Object.fromEntries(Object.keys(smtp).map((key) => [key, ""]))), undefined);
+  equal(getEmailConfig(smtp)?.SMTP_PORT, 465);
+  validateRuntimeEnv({ ...runtime, ...smtp, SMTP_PORT: "587" });
+
+  for (const field of Object.keys(smtp)) {
+    throws(() => validateRuntimeEnv({ ...runtime, ...smtp, [field]: "" }), {
+      message: /^(?!.*private-marker).*(EMAIL_FROM|SMTP_)/,
+    });
+  }
+  for (const port of ["0", "65536", "1.5", "5e2"]) {
+    throws(() => getEmailConfig({ ...smtp, SMTP_PORT: port }), /SMTP_PORT/);
+  }
+  throws(
+    () => getEmailConfig({ ...smtp, EMAIL_FROM: "a@example.com,b@example.com" }),
+    /EMAIL_FROM/,
+  );
+  throws(() => getEmailConfig({ ...smtp, SMTP_HOST: "smtp://smtp.example.com" }), /SMTP_HOST/);
+});
+
+test("only a loopback mail catcher can omit credentials", () => {
+  const local = { EMAIL_FROM: "sender@example.com", SMTP_HOST: "127.0.0.1", SMTP_PORT: "1025" };
+  validateRuntimeEnv({ ...runtime, ...local });
+  validateRuntimeEnv({ ...runtime, ...local, SMTP_HOST: "::1" });
+  for (const host of ["localhost", "127.0.0.1.example.com", "192.0.2.1", "smtp.example.com"]) {
+    throws(() => getEmailConfig({ ...local, SMTP_HOST: host }), /SMTP/);
+  }
+  throws(() => getEmailConfig({ ...local, SMTP_PORT: "465" }), /SMTP/);
+  throws(() => getEmailConfig({ ...local, SMTP_PASSWORD: "secret", SMTP_USER: "user" }), /SMTP/);
 });
 
 test("only server phases enforce runtime settings", () => {

@@ -1,0 +1,45 @@
+import "server-only";
+import { createTransport, type Transporter } from "nodemailer";
+import { getEmailConfig } from "../env.ts";
+
+let transport: Transporter | undefined;
+
+export async function sendEmail({
+  to,
+  subject,
+  text,
+}: Readonly<{ to: string; subject: string; text: string }>): Promise<void> {
+  if (!transport) {
+    const config = getEmailConfig(process.env);
+    if (!config) throw new Error("Email delivery is not configured.");
+    const auth = config.SMTP_USER
+      ? { pass: config.SMTP_PASSWORD, user: config.SMTP_USER }
+      : undefined;
+    transport = createTransport(
+      {
+        auth,
+        disableFileAccess: true,
+        disableUrlAccess: true,
+        forceAuth: Boolean(auth),
+        host: config.SMTP_HOST,
+        maxRecipients: 1,
+        port: config.SMTP_PORT,
+        requireTLS: Boolean(auth),
+        secure: config.SMTP_PORT === 465,
+      },
+      { from: config.EMAIL_FROM },
+    );
+  }
+
+  try {
+    await transport.sendMail({
+      signal: AbortSignal.timeout(10_000),
+      subject,
+      text,
+      to: { address: to },
+    });
+  } catch {
+    // SMTP errors can contain recipient addresses and the provider's response.
+    throw new Error("Could not confirm SMTP acceptance.");
+  }
+}
