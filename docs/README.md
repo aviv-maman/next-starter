@@ -6,6 +6,7 @@
 - [Architecture](01-architecture.md) and
   [coding conventions](02-technology-stack.md#coding-conventions)
 - [Testing and delivery](05-delivery.md) and [security](07-security.md)
+- [Roadmap](09-roadmap.md) for accessibility, account security and starter variants
 - [Optional Caddy deployment](08-deployment.md) for a self-hosted server
 - [Optional agent skills](skills.md)
 
@@ -14,4 +15,4 @@
 See [database access](03-database.md), [authentication](04-authentication.md) and
 [configuration](06-configuration.md). Follow the
 [administrator setup](04-authentication.md#administrators) to enable the user directory and
-moderation tools. See the [roadmap](09-roadmap.md) for remaining work.
+moderation tools.
