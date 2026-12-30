@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import messages from "../../messages/en.json" with { type: "json" };
+import { checkAccessibility } from "../accessibility.ts";
 
 test("sign-in disables submission while pending and lets the user retry after a limit", async ({
   page,
@@ -17,6 +18,7 @@ test("sign-in disables submission while pending and lets the user retry after a 
   const status = page.getByRole("status");
   await page.keyboard.press("Tab");
   await expect(button).toBeFocused();
+  await checkAccessibility(page, "signed-out home");
   await page.keyboard.press("Enter");
   try {
     await expect(button).toBeDisabled();
@@ -31,4 +33,5 @@ test("sign-in disables submission while pending and lets the user retry after a 
   await expect(button).toHaveAccessibleDescription(messages.Auth.rateLimited);
   await expect(button).toBeEnabled();
   await expect(button).toBeFocused();
+  await checkAccessibility(page, "sign-in error");
 });

@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { chromium, expect, firefox, type Page, webkit } from "@playwright/test";
 import { connect } from "drizzle-orm/postgres";
 import messages from "../../messages/en.json" with { type: "json" };
+import { checkAccessibility } from "../accessibility.ts";
 import { browserURL } from "../env.ts";
 import { startPostgres } from "../postgres.ts";
 import { application, mockGitHubApproval, signInDirectly } from "./setup.ts";
@@ -48,10 +49,11 @@ test("personal session management", async (t) => {
       query("UPDATE session SET created_at = created_at - interval '1 hour'");
       await signInDirectly(second, "alex");
       await signInDirectly(sam, "sam");
-      const profile = await browser.newPage({
+      const context = await browser.newContext({
         ...options(),
         viewport: { height: 640, width: 320 },
       });
+      const profile = await context.newPage();
       await signInDirectly(profile, "alex");
       const response = await profile.request.get("/account");
       equal(response.status(), 200);
@@ -64,9 +66,10 @@ test("personal session management", async (t) => {
       const list = others(profile);
       const feedback = list.getByRole("status");
       const draft = profile.getByRole("textbox", { name: labels.name });
-      await draft.fill("Still editing");
       const rows = list.getByRole("group").filter({ hasText: labels.signedIn });
       await expect(rows).toHaveCount(2);
+      await checkAccessibility(profile, "account with other sessions");
+      await draft.fill("Still editing");
       const latest = rows.first();
       const confirm = latest.getByRole("checkbox");
       await expect(confirm).not.toBeChecked();
@@ -99,6 +102,7 @@ test("personal session management", async (t) => {
       await profile.getByRole("link", { name: activity.title }).click();
       const events = profile.getByRole("listitem");
       await expect(events).toHaveCount(5);
+      await checkAccessibility(profile, "security activity");
       await expect(events.first()).toContainText(activity.revokeAll);
       await expect(events.nth(1)).toContainText(activity.revokeSession);
       await sam.goto("/account/activity");

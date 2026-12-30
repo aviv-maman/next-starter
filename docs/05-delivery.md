@@ -149,6 +149,43 @@ installs the versioned packages from the
 [PostgreSQL APT repository](https://www.postgresql.org/download/linux/ubuntu/). The workflow prints
 the server version and uses the same disposable clusters as local tests.
 
+### Accessibility
+
+`npm run test:auth` and `npm run test:e2e` run
+[`@axe-core/playwright`](https://playwright.dev/docs/accessibility-testing) in Chromium. The
+[scan helper](../tests/accessibility.ts) checks the rendered page against automated WCAG A and AA
+rules through 2.2. Violations fail the test. Investigate incomplete rules manually on the named
+screen. Avoid blanket exclusions. Keep form values, account details and raw scan results out of
+logs.
+
+The browser suite covers the signed-out home page, a sign-in error, the missing page and both error
+boundaries. The authentication suite reuses its sessions to check email entry and code confirmation,
+reauthentication, account and session controls, security activity, the admin directory and
+moderation forms. When adding a flow, wait for the relevant controls or feedback to appear before
+scanning. Keep keyboard, focus, accessible description and ARIA snapshot checks alongside scans.
+
+Before release, check the same flows manually with synthetic accounts.
+
+- Use only the keyboard to move forward and backward, submit forms and recover from errors. Check
+  that focus stays visible and moves to a useful place when a control disappears. Choosing another
+  email address should return focus to the email field and preserve the address.
+- With a screen reader, check labels, instructions, errors, pending states and confirmations. Verify
+  that navigation and error recovery announce the destination once.
+- Paste the entire email
+  [code](https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html) in one
+  action, including a leading zero. Check that the code can be corrected and submitted.
+- Check [reflow at 320 CSS pixels](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) with
+  browser zoom at 400% from a 1280-pixel viewport. Try
+  [200% text](https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html) and
+  [custom text spacing](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html). Check long
+  addresses, messages and controls for clipping, overlap and horizontal scrolling.
+- Enable forced colors and reduced motion. Check that focus, links, errors and control states remain
+  distinguishable and that nonessential motion stops.
+
+Automated checks alone cannot establish conformance. Follow the
+[GOV.UK testing guide](https://design-system.service.gov.uk/accessibility/accessibility-strategy/)
+and include feedback from people who use assistive technology.
+
 ### Test server ports
 
 [Playwright](../playwright.config.ts) builds isolated copies of the app and error fixture. Import

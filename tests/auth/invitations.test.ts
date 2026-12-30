@@ -252,7 +252,7 @@ test("GitHub registration with single-use invitations", async (t) => {
       equal(available(), "0");
       equal(query('SELECT count(*) FROM "user"'), "2");
       equal(query("SELECT count(*) FROM account"), "2");
-      await expect(field).toHaveValue("");
+      await expect.poll(async () => (await field.inputValue()) === "").toBe(true);
       await page.getByRole("button", { name: /GitHub/ }).click();
       await expect(page).toHaveURL("/account");
     },

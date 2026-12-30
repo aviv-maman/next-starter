@@ -9,12 +9,12 @@ type EmailOtpFormProps = Readonly<{
   formId: string;
   headers: Readonly<Record<string, string>>;
   labels: Messages["EmailOtp"];
-  onInvalidInvitation: () => void;
+  onInvalidInvitation: (message: string) => void;
   operation: "sign-in" | "link" | "reauthenticate";
   rateLimited: string;
 }>;
 
-type State = Readonly<{ email: string; sent: boolean; message: string }>;
+type State = Readonly<{ email: string; focusEmail?: boolean; message: string; sent: boolean }>;
 
 export const EmailOtpForm: FC<EmailOtpFormProps> = ({
   address,
@@ -38,7 +38,9 @@ export const EmailOtpForm: FC<EmailOtpFormProps> = ({
 
   async function submit(previous: State, form: FormData): Promise<State> {
     const intent = form.get("operation");
-    if (intent === "change") return { email: previous.email, message: "", sent: false };
+    if (intent === "change") {
+      return { email: previous.email, focusEmail: true, message: "", sent: false };
+    }
     const email = address ?? (previous.sent ? previous.email : String(form.get("email")).trim());
     const verifying = previous.sent && intent !== "resend";
     const failure = verifying ? labels.failed : labels.sendFailed;
@@ -55,9 +57,9 @@ export const EmailOtpForm: FC<EmailOtpFormProps> = ({
       if (error) {
         if (error.code === "INVITATION_REQUIRED") {
           // Better Auth consumed the code before the registration transaction started.
-          onInvalidInvitation();
+          onInvalidInvitation(labels.invitation);
 
-          return { email, message: labels.invitation, sent: false };
+          return { email, message: "", sent: false };
         }
         if (
           operation !== "sign-in" &&
@@ -87,8 +89,8 @@ export const EmailOtpForm: FC<EmailOtpFormProps> = ({
   });
 
   useEffect(() => {
-    if (state.sent) input.current?.focus();
-  }, [state.sent]);
+    if (state.sent || state.focusEmail) input.current?.focus();
+  }, [state.sent, state.focusEmail]);
 
   return (
     <form
@@ -104,6 +106,7 @@ export const EmailOtpForm: FC<EmailOtpFormProps> = ({
         <label>
           {labels.email}{" "}
           <input
+            ref={input}
             aria-describedby={feedbackId}
             autoComplete="email"
             defaultValue={state.email}
