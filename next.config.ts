@@ -2,7 +2,7 @@ import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_SERVER } from "next/constants.js";
 import createNextIntlPlugin from "next-intl/plugin";
 import { validateRuntimeEnv } from "./src/env.ts";
-import { baseContentSecurityPolicy } from "./src/lib/content-security-policy.ts";
+import { commonSecurityHeaders, strictTransportSecurity } from "./src/lib/security-headers.ts";
 
 const withNextIntl = createNextIntlPlugin({
   experimental: { createMessagesDeclaration: ["./messages/en.json", "./messages/en-shared.json"] },
@@ -16,23 +16,14 @@ const config: NextConfig = {
     turbopackRustReactCompiler: true,
   },
   async headers() {
-    const common = {
-      headers: [
-        { key: "X-Content-Type-Options", value: "nosniff" },
-        { key: "X-Frame-Options", value: "DENY" },
-        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-        { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-        baseContentSecurityPolicy,
-      ],
-      source: "/:path*",
-    };
+    const common = { headers: commonSecurityHeaders, source: "/:path*" };
     if (process.env.NODE_ENV !== "production") return [common];
 
     return [
       common,
       {
         has: [{ key: "x-forwarded-proto", type: "header", value: "https" }],
-        headers: [{ key: "Strict-Transport-Security", value: "max-age=63072000" }],
+        headers: [strictTransportSecurity],
         source: "/:path*",
       },
     ];

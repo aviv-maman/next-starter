@@ -43,8 +43,8 @@ from access logs.
 ### Script restrictions
 
 [Next.js Proxy](../src/proxy.ts) adds a fresh random value (a nonce) to the
-[base policy](../src/lib/content-security-policy.ts) for each page request. Next.js reads the policy
-from the request and marks its scripts with the nonce. The browser receives the same policy in the
+[base policy](../src/lib/security-headers.ts) for each page request. Next.js reads the policy from
+the request and marks its scripts with the nonce. The browser receives the same policy in the
 response.
 [`strict-dynamic`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP#the_strict-dynamic_keyword)
 allows trusted scripts to load more scripts. Scripts in the initial HTML need the matching nonce.
