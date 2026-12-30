@@ -4,9 +4,12 @@ See [PostgreSQL setup](06-configuration.md#prepare-postgresql) for roles and mig
 
 ## Choices
 
-Use PostgreSQL as the only supported database. It can run locally and supports concurrent changes to
-independent rows. Use a
-[transaction](https://www.postgresql.org/docs/current/tutorial-transactions.html) when several
+PostgreSQL is the only supported database. Use **PostgreSQL 19** as the reference version for
+development, CI and deployment. Keep the
+[minor release](https://www.postgresql.org/support/versioning/) current. The integration suites
+require version 19.
+
+Use a [transaction](https://www.postgresql.org/docs/current/tutorial-transactions.html) when several
 database changes must succeed or fail together.
 [Row-level locking](https://www.postgresql.org/docs/current/explicit-locking.html) is available when
 competing writes need coordination.
