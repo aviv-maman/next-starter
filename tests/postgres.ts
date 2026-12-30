@@ -21,9 +21,10 @@ async function availablePort(): Promise<string> {
 export async function startPostgres(resources: AsyncDisposableStack): Promise<{
   certificate: string;
   issuer: string;
+  migrate: () => void;
   migration: string;
   runtime: string;
-  sql: (database: string, input: string) => string;
+  query: (statement: string) => string;
 }> {
   const directory = resources.use(mkdtempDisposableSync(join(tmpdir(), "next-starter-")));
   const port = await availablePort();
@@ -118,8 +119,8 @@ export async function startPostgres(resources: AsyncDisposableStack): Promise<{
       REVOKE CONNECT, TEMPORARY ON DATABASE starter FROM PUBLIC;
       GRANT CONNECT ON DATABASE starter TO starter_app, starter_issuer;`,
   );
-  sql(
-    "starter",
+  const query = (statement: string): string => sql("starter", statement);
+  query(
     `
       REVOKE CREATE ON SCHEMA public FROM PUBLIC;
       GRANT USAGE ON SCHEMA public TO starter_app, starter_issuer;`,
@@ -127,15 +128,15 @@ export async function startPostgres(resources: AsyncDisposableStack): Promise<{
 
   const target = `127.0.0.1:${port}/starter`;
   const migration = `postgresql://migrator:${migrator}@${target}`;
-  for (let run = 0; run < 2; run++) {
+  const migrate = (): void => {
     execFileSync(process.execPath, ["--run", "db:migrate"], {
       cwd: projectRoot,
       env: { ...env, MIGRATION_DATABASE_URL: migration },
       timeout: 30_000,
     });
-  }
-  sql(
-    "starter",
+  };
+  migrate();
+  query(
     `
       GRANT SELECT, INSERT, UPDATE ON "user", account TO starter_app;
       GRANT SELECT, INSERT, UPDATE, DELETE ON session, verification TO starter_app;
@@ -147,8 +148,9 @@ export async function startPostgres(resources: AsyncDisposableStack): Promise<{
   return {
     certificate: join(directory.path, "data/server.crt"),
     issuer: `postgresql://starter_issuer:${issuer}@${target}`,
+    migrate,
     migration,
+    query,
     runtime: `postgresql://starter_app:${app}@${target}`,
-    sql,
   };
 }

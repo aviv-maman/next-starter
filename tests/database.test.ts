@@ -10,20 +10,20 @@ import { startPostgres } from "./postgres.ts";
 
 test("migrations, runtime access and certificate checks on disposable PostgreSQL", async (t) => {
   await using resources = new AsyncDisposableStack();
-  const { certificate, migration, runtime, sql } = await startPostgres(resources);
+  const { certificate, migrate, migration, query, runtime } = await startPostgres(resources);
+  // Reapplying the migrations must succeed on an initialized database.
+  migrate();
   const env = testEnvironment(process.env);
-  equal(sql("starter", "SELECT has_schema_privilege('starter_app', 'public', 'CREATE')"), "f");
+  equal(query("SELECT has_schema_privilege('starter_app', 'public', 'CREATE')"), "f");
   equal(
-    sql(
-      "starter",
+    query(
       `SELECT has_table_privilege('starter_app', '"user"', 'DELETE')
           OR has_table_privilege('starter_app', 'account', 'DELETE')`,
     ),
     "f",
     "The runtime role must not delete users or accounts",
   );
-  sql(
-    "starter",
+  query(
     `
       BEGIN;
       SET LOCAL ROLE starter_app;
@@ -78,8 +78,7 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
 
   await t.test("the runtime role can only append the four audit fields", () => {
     equal(
-      sql(
-        "starter",
+      query(
         `SELECT string_agg(column_name, ',' ORDER BY column_name)
           FROM information_schema.columns
           WHERE table_schema = 'public' AND table_name = 'audit_event'`,
@@ -87,8 +86,7 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
       "action,actor_id,affected_sessions,created_at,id,target_id",
     );
     equal(
-      sql(
-        "starter",
+      query(
         `SELECT has_any_column_privilege('starter_app', 'audit_event', 'SELECT, UPDATE')
           OR has_table_privilege('starter_app', 'audit_event', 'DELETE, TRUNCATE')
           OR has_column_privilege('starter_app', 'audit_event', 'id', 'INSERT')
@@ -107,7 +105,7 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
     equal(await revokeSessions(target, "session"), false);
     equal(await revokeSessions(target), false);
     equal(
-      sql("starter", "SELECT actor_id, target_id, action, affected_sessions FROM audit_event"),
+      query("SELECT actor_id, target_id, action, affected_sessions FROM audit_event"),
       "test|other|revokeSession|1",
     );
   });
@@ -115,8 +113,7 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
   await t.test(
     "personal revocation needs a live owner session and deletes atomically",
     async (t) => {
-      sql(
-        "starter",
+      query(
         `INSERT INTO session (id, token, user_id, expires_at, updated_at)
        SELECT id, 'synthetic-' || id, owner, (now() AT TIME ZONE 'UTC') + duration, now()
        FROM (VALUES ('current', 'test', interval '1 day'), ('first', 'test', interval '1 day'),
@@ -128,25 +125,24 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
       }
       equal(await revokeOtherSessions("expired", { scope: "all" }), false);
       // A replacement committed between the auth check and the DELETE.
-      sql("starter", "UPDATE session SET id = 'replacement' WHERE id = 'current'");
+      query("UPDATE session SET id = 'replacement' WHERE id = 'current'");
       equal(await revokeOtherSessions("current", { scope: "all" }), false);
       const { mock } = t.mock.method(getDb().$client, "query");
       equal(await revokeOtherSessions("replacement", { scope: "all" }), true);
       equal(mock.callCount(), 1);
       match(mock.calls[0]?.arguments[0] ?? "", /^\s*delete\b/i);
       equal(
-        sql("starter", "SELECT string_agg(id, ',' ORDER BY id) FROM session"),
+        query("SELECT string_agg(id, ',' ORDER BY id) FROM session"),
         "expired,foreign,replacement",
       );
-      equal(sql("starter", "SELECT count(*) FROM audit_event"), "1");
+      equal(query("SELECT count(*) FROM audit_event"), "1");
     },
   );
 
   await t.test("audit cleanup honors the configured window and keeps the exact boundary", () => {
     const cleanup = readFileSync(new URL("../scripts/cleanup-audit.sql", import.meta.url), "utf8");
     const retained = "SELECT string_agg(target_id, ',' ORDER BY target_id) FROM audit_event";
-    sql(
-      "starter",
+    query(
       `CREATE ROLE starter_retention;
        GRANT USAGE ON SCHEMA public TO starter_retention;
        GRANT DELETE, SELECT (created_at) ON audit_event TO starter_retention;
@@ -163,15 +159,14 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
        ${cleanup}
        COMMIT;`,
     );
-    equal(sql("starter", retained), "boundary,eight-days,other");
+    equal(query(retained), "boundary,eight-days,other");
 
-    sql(
-      "starter",
+    query(
       `SET ROLE starter_retention;
        \\set retention_days 7
        ${cleanup}`,
     );
-    equal(sql("starter", retained), "other");
+    equal(query(retained), "other");
   });
 
   const runtimeArgs = ["--conditions=react-server", "scripts/check-db.ts"];

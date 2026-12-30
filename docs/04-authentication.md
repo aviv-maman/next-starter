@@ -199,7 +199,7 @@ Stop startup if the variable is missing, empty or invalid. There is no runtime f
 Better Auth 1.7.32 commits the new user and their link to GitHub before starting the session
 transaction. If session creation fails, the user is already registered. They can sign in with the
 same GitHub account even if an operator changes `REGISTRATION_MODE` to `closed` before they retry.
-When upgrading Better Auth, run [`bun run test:auth`](../tests/auth.test.ts) to verify both
+When upgrading Better Auth, run [`bun run test:auth`](../tests/auth/auth.test.ts) to verify both
 transactions.
 
 The [server](../src/lib/auth.ts) enforces the active mode when GitHub returns, even for direct

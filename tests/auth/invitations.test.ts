@@ -4,10 +4,10 @@ import { hash } from "node:crypto";
 import { test } from "node:test";
 import { chromium, expect, request } from "@playwright/test";
 import { connect } from "drizzle-orm/postgres";
-import messages from "../messages/en.json" with { type: "json" };
-import { buildApplication } from "./browser-setup.ts";
-import { browserURL, projectRoot, testEnvironment } from "./env.ts";
-import { startPostgres } from "./postgres.ts";
+import messages from "../../messages/en.json" with { type: "json" };
+import { browserURL, projectRoot, testEnvironment } from "../env.ts";
+import { startPostgres } from "../postgres.ts";
+import { application } from "./setup.ts";
 
 const origin = browserURL(false);
 const signIn = "/api/auth/sign-in/social";
@@ -16,8 +16,7 @@ type Finish = (identity: "alex" | "sam") => Promise<string>;
 
 test("GitHub registration with single-use invitations", async (t) => {
   await using resources = new AsyncDisposableStack();
-  const { issuer, migration, runtime, sql } = await startPostgres(resources);
-  const query = (statement: string): string => sql("starter", statement);
+  const { issuer, migration, query, runtime } = await startPostgres(resources);
   const invite = (...args: string[]): string =>
     execFileSync(process.execPath, ["--run", "invite", "--", ...args], {
       cwd: projectRoot,
@@ -50,7 +49,7 @@ test("GitHub registration with single-use invitations", async (t) => {
   );
   equal(query(`SELECT has_table_privilege('starter_issuer', '"user"', 'SELECT')`), "f");
 
-  const start = await buildApplication(false, resources, runtime);
+  const start = application().createServer(runtime);
   // Each OAuth flow has its own state cookie, even when the code is shared.
   let nextIP = 10;
   const begin = async (code?: string): Promise<Finish> => {

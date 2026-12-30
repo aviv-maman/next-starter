@@ -113,4 +113,4 @@ invitation ID, the [auth adapter](../src/lib/auth.ts) passes one Drizzle transac
 and the invitation hook. Better Auth 1.7.32's `consumeOne` returns model fields. The application
 needs a [SQL expression in RETURNING](https://www.postgresql.org/docs/current/sql-delete.html) to
 check expiry after the delete acquires its lock. After upgrades, run
-[the invitation tests](../tests/invitations.test.ts) to verify expiry, rollback and single use.
+[the invitation tests](../tests/auth/invitations.test.ts) to verify expiry, rollback and single use.

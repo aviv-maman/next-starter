@@ -3,6 +3,7 @@ import { cpSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 export const projectRoot = resolve(import.meta.dirname, "..");
+export const unusedDatabase = "postgresql://test@127.0.0.1:1/starter_test";
 
 // Only pass the host settings needed to run local test processes.
 const allowed = new Set([
@@ -27,7 +28,7 @@ const allowed = new Set([
 ]);
 
 export function browserURL(errors: boolean, source: NodeJS.ProcessEnv = process.env): string {
-  // Keep editor servers on separate ports from the Bun commands.
+  // Auth and editor runs share this default. The E2E launcher sets its own port.
   const port = source.E2E_WEB_PORT ?? "3101";
   const offset = errors ? 1 : 0;
   if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) + offset > 65535)
@@ -76,7 +77,6 @@ export function prepareBrowserBuild(
 
   return {
     ...testEnvironment(source),
-    E2E_APP_DIR: resolve(directory),
     NEXT_TELEMETRY_DISABLED: "1",
   };
 }
