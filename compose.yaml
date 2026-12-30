@@ -1,0 +1,25 @@
+services:
+  db:
+    image: postgres:19
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+    secrets:
+      - postgres_password
+    ports:
+      - target: 5432
+        published: "${STARTER_DB_PORT:-5434}"
+        host_ip: 127.0.0.1
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+secrets:
+  postgres_password:
+    file: ./.docker-secrets/postgres-password
+
+volumes:
+  postgres:
