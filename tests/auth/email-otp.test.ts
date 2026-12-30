@@ -8,7 +8,7 @@ import { chromium, expect, type Locator } from "@playwright/test";
 import messages from "../../messages/en.json" with { type: "json" };
 import { browserURL } from "../env.ts";
 import { startPostgres } from "../postgres.ts";
-import { application, signInDirectly } from "./setup.ts";
+import { application, mockGitHubApproval, signInDirectly } from "./setup.ts";
 
 const origin = browserURL(false);
 const send = "/api/auth/email-otp/send-verification-otp";
@@ -58,13 +58,16 @@ test("email codes through the production routes and a loopback SMTP receiver", a
   };
 
   await using browser = await chromium.launch();
-  const page = await browser.newPage({ baseURL: origin });
-  page.setDefaultTimeout(5000);
+  await using context = await browser.newContext({ baseURL: origin });
+  context.setDefaultTimeout(5000);
+  const page = await context.newPage();
   const button = (name: string): Locator => page.getByRole("button", { exact: true, name });
   const code = page.getByLabel(EmailOtp.code);
   const account = page.locator("dd code");
   const email = "sam@example.com";
+  const alex = "alexander.reallylongaddress.for.testing.reflow@example.com";
   const start = application().createServer(runtime, []);
+  const startWithGitHub = application().createServer(runtime);
 
   await t.test("only an eligible new user can redeem an invitation and sign in once", async () => {
     await using server = new AsyncDisposableStack();
@@ -162,11 +165,18 @@ test("email codes through the production routes and a loopback SMTP receiver", a
       await using server = new AsyncDisposableStack();
       await start(server, "closed", { smtpPort });
       const id = query("SELECT id FROM session");
-      query("UPDATE session SET created_at = created_at - interval '25 hours'");
+      query("UPDATE session SET created_at = created_at - interval '15 minutes'");
       await page.goto("/account");
       await expect(button(EmailOtp.reauthenticate)).toBeVisible();
       await button(EmailOtp.reauthenticate).click();
-      await code.fill(await readCode(email));
+      const otp = await readCode(email);
+      const changed = await page.request.post(verify, {
+        data: { email, otp },
+        headers: { "expected-session-id": "earlier-session", origin },
+      });
+      equal(changed.status(), 403);
+      equal(query("SELECT id FROM session"), id);
+      await code.fill(otp);
       await button(EmailOtp.confirm).click();
       await expect(page.getByText(Account.noOtherSessions)).toBeVisible();
       equal(query("SELECT count(*) FROM session"), "1");
@@ -183,8 +193,7 @@ test("email codes through the production routes and a loopback SMTP receiver", a
 
   await t.test("a code sent before GitHub registration cannot grant implicit access", async () => {
     await using server = new AsyncDisposableStack();
-    await application().createServer(runtime)(server, "open", { smtpPort });
-    const alex = "alexander.reallylongaddress.for.testing.reflow@example.com";
+    await startWithGitHub(server, "open", { smtpPort });
     const data = { email: alex, type: "sign-in" };
     const headers = { origin };
     await page.request.post(send, { data, headers });
@@ -208,15 +217,12 @@ test("email codes through the production routes and a loopback SMTP receiver", a
     const confirmation = { email: alex, otp: linkCode };
     const changed = { ...current, "expected-session-id": "earlier-session" };
     equal((await page.request.post(link, { data: confirmation, headers: changed })).status(), 403);
-    query("UPDATE session SET created_at = created_at - interval '25 hours'");
+    query("UPDATE session SET created_at = created_at - interval '15 minutes'");
     await code.fill(linkCode);
     await button(EmailOtp.verify).click();
-    await expect(page.getByRole("link", { name: Account.linkRequiresSignIn })).toHaveAttribute(
-      "href",
-      "#other-sessions",
-    );
+    await expect(page.getByText(Account.reauthWarning)).toBeVisible();
     await expect(button(Account.reauthenticate.replace("{provider}", "GitHub"))).toBeVisible();
-    query("UPDATE session SET created_at = created_at + interval '25 hours'");
+    query("UPDATE session SET created_at = created_at + interval '15 minutes'");
     equal(query(`SELECT email_otp_enabled FROM "user" WHERE id = '${owner}'`), "f");
     await page.setExtraHTTPHeaders({ "x-forwarded-for": "192.0.2.24" });
     await page.reload();
@@ -246,9 +252,37 @@ test("email codes through the production routes and a loopback SMTP receiver", a
     equal(query('SELECT count(*) FROM "user"'), "2");
   });
 
+  await t.test("a late GitHub callback preserves the same user's newer session", async () => {
+    await using server = new AsyncDisposableStack();
+    await startWithGitHub(server, "closed", { smtpPort });
+    const original = query("SELECT id FROM session");
+    query("UPDATE session SET created_at = created_at - interval '15 minutes'");
+    await using github = await context.newPage();
+    const approve = await mockGitHubApproval(github, "alex");
+    await github.goto("/account");
+    const name = Account.reauthenticate.replace("{provider}", "GitHub");
+    await github.getByRole("button", { name }).click();
+    await expect(approve).toBeVisible();
+
+    // Email replaces the session without overwriting the pending OAuth state cookie.
+    await page.goto("/account");
+    await button(EmailOtp.reauthenticate).click();
+    await code.fill(await readCode(alex));
+    await button(EmailOtp.confirm).click();
+    await expect(page.getByText(Account.noOtherSessions)).toBeVisible();
+    const replacement = query("SELECT id FROM session");
+    notEqual(replacement, original);
+
+    await approve.click();
+    await expect(github.getByText(Account.reauthFailed)).toBeVisible();
+    equal(new URL(github.url()).searchParams.get("error"), "reauthentication_failed");
+    equal(query("SELECT count(*) FROM session"), "1");
+    equal(query("SELECT id FROM session"), replacement);
+  });
+
   await t.test("email-first users can connect the only OAuth provider in closed mode", async () => {
     await using server = new AsyncDisposableStack();
-    await application().createServer(runtime)(server, "closed", { smtpPort });
+    await startWithGitHub(server, "closed", { smtpPort });
     const headers = { origin };
     const owner = query(`SELECT id FROM "user" WHERE email = '${email}'`);
     await page.request.post(send, { data: { email, type: "sign-in" }, headers });
@@ -258,14 +292,9 @@ test("email codes through the production routes and a loopback SMTP receiver", a
     });
     await page.goto("/account");
     await expect(account).toHaveText(owner);
-    await page.route("https://github.com/login/oauth/authorize**", async (route) => {
-      const state = new URL(route.request().url()).searchParams.get("state");
-      ok(state);
-      const callback = new URL("/api/auth/callback/github", origin);
-      callback.search = new URLSearchParams({ code: "sam", state }).toString();
-      await route.fulfill({ headers: { location: callback.href }, status: 302 });
-    });
+    const approve = await mockGitHubApproval(page, "sam");
     await button(Account.connect.replace("{provider}", "GitHub")).click();
+    await approve.click();
     await expect(page.getByRole("listitem")).toHaveCount(2);
     await button(Account.signOut).click();
     await expect(button(EmailOtp.request)).toBeVisible();

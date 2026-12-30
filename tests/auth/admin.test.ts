@@ -15,7 +15,11 @@ test("operator-assigned administration", async (t) => {
   const { migration, query, runtime } = await startPostgres(resources);
   const start = application().createServer(runtime);
   await using browser = await chromium.launch();
-  const context = await browser.newContext({ baseURL, viewport: { height: 640, width: 320 } });
+  const context = await browser.newContext({
+    baseURL,
+    extraHTTPHeaders: { "x-forwarded-for": "192.0.2.10" },
+    viewport: { height: 640, width: 320 },
+  });
   const admin = await context.newPage();
   const member = await browser.newPage({ baseURL });
   const directory = admin.getByRole("link", { name: labels.title });
@@ -112,6 +116,30 @@ test("operator-assigned administration", async (t) => {
         await expect(admin.getByText(labels.protected)).toBeVisible();
         await expect(admin.locator("form")).toHaveCount(0);
       }
+    });
+
+    await t.test("moderation and session details require a recent sign-in", async () => {
+      await Promise.all([
+        admin.waitForResponse(`${baseURL}/api/auth/get-session`),
+        admin.goto(details),
+      ]);
+      await admin.getByLabel(labels.confirmAll).check();
+      query(
+        `UPDATE session SET created_at = created_at - interval '15 minutes' WHERE user_id = '${alex}'`,
+      );
+      await button(labels.revokeAll).click();
+      await expect(admin.getByText(messages.Account.reauthWarning)).toBeVisible();
+      await directory.click();
+      await admin.getByRole("link", { name: /sam@example.com/ }).click();
+      await expect(admin.getByRole("heading", { name: labels.sessions })).toHaveCount(0);
+      await expect(admin.locator("form")).toHaveCount(0);
+      await admin.getByRole("link", { name: labels.recentSignIn }).click();
+      await expect(admin.getByText(messages.Account.reauthWarning)).toBeVisible();
+      await signInDirectly(admin, "alex");
+      await admin.goto(details);
+      await expect(admin.getByLabel(labels.confirmAll)).not.toBeChecked();
+      equal(query(`SELECT count(*) ${sessions}`), "1");
+      equal(events(sam), "");
     });
 
     await t.test("an old unban form cannot lift a replacement ban", async () => {
@@ -608,5 +636,19 @@ test("operator-assigned administration", async (t) => {
       await page.close();
     });
   }
+  await t.test("a new sign-in invalidates the administrator's previous confirmation", async () => {
+    await using server = new AsyncDisposableStack();
+    await start(server, "closed", { adminIds: [alex] });
+    await using native = await browser.newContext({ baseURL, javaScriptEnabled: false });
+    const page = await native.newPage();
+    await signInDirectly(page, "alex");
+    await page.goto(profile);
+    await page.getByLabel(labels.confirmUnban).check();
+    const before = events("test-5");
+    await signInDirectly(await native.newPage(), "alex");
+    await page.getByRole("button", { name: labels.unban }).click();
+    await expect(page).toHaveURL("/account");
+    equal(events("test-5"), before);
+  });
   equal(query("SELECT DISTINCT actor_id FROM audit_event"), alex);
 });

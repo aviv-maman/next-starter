@@ -84,12 +84,14 @@ expired session must also prevent a save.
 
 The [account linking test](../tests/auth/linking.test.ts) exercises both sign-in orders with
 [simulated providers](../tests/oauth.ts). It checks invitations, duplicate prevention, verified
-emails, session freshness, replacement and revocation, provider email changes and a Google-only
-deployment. Each provider must reach the same application user after an explicit connection.
+emails, session freshness through the callback, replacement and revocation, provider email changes
+and a Google-only deployment. Signing in again must preserve the account even when the user selects
+another provider identity. Each provider must reach the same user after an explicit connection.
 
 The [email code test](../tests/auth/email-otp.test.ts) uses a loopback SMTP receiver and Chromium.
 It checks concurrent requests, single use, recovery from a revoked invitation, rollback, session
-replacement, bans, response privacy and explicit connections in both directions. No messages leave
+replacement, bans, response privacy and explicit connections in both directions. Two tabs verify
+that a delayed GitHub callback cannot replace the same user's newer email sign-in. No messages leave
 the test machine.
 
 The [personal session suite](../tests/auth/sessions.test.ts) checks individual and bulk sign-out,
@@ -97,7 +99,7 @@ keyboard focus, profile drafts and browser response privacy in Chromium, WebKit 
 Firefox. Each browser also delays application scripts with JavaScript enabled and checks that the
 save-first warning appears before a native sign-out. With JavaScript disabled, each browser saves a
 name and submits a bulk sign-out. After both success and denied deletion, a new session must survive
-reloading the result. Each browser also checks the exact 24-hour limit and saving a name before
+reloading the result. Each browser also checks the exact 15-minute limit and saving a name before
 returning to GitHub. Chromium checks retries after denied session reads and deletes and native
 submissions across account changes. The database suite verifies that a single delete preserves the
 current session, expired rows and other users' sessions, even when a sign-in replaces the request's
@@ -110,13 +112,15 @@ row until the database deadline passes while the isolated application clock lags
 
 The [administration suite](../tests/auth/admin.test.ts) uses synthetic users. Chromium checks
 operator assignment, stale forms after a restart, closed plugin routes, pagination, clearing
-filters, session privacy, revocation, bans and recovery. Two tabs verify that a stale unban leaves a
-newer ban in place. A frozen application clock checks the exact expiry instant and the following
-millisecond. Two checks hold the user row while GitHub sign-in tries to issue a session or clear an
-expired ban. The suite verifies the administrator, target, action and session count in the audit
-log. Denying session deletion or audit insertion during a ban rolls back the change and
-intentionally produces a fixed diagnostic. The suite checks the saved reason and expiry after
-revoking sessions between a failed ban and its retry, with both edited and untouched drafts.
+filters, session privacy, revocation, bans and recovery. It checks that an older sign-in hides
+session details and that stale or replaced sessions cannot apply a moderation change. Two tabs
+verify that a stale unban leaves a newer ban in place. A frozen application clock checks the exact
+expiry instant and the following millisecond. Two checks hold the user row while GitHub sign-in
+tries to issue a session or clear an expired ban. The suite verifies the administrator, target,
+action and session count in the audit log. Denying session deletion or audit insertion during a ban
+rolls back the change and intentionally produces a fixed diagnostic. The suite checks the saved
+reason and expiry after revoking sessions between a failed ban and its retry, with both edited and
+untouched drafts.
 
 Only the disposable auth build lets the test server change administrator permissions between
 restarts. The suite enables each optional edit independently and checks that only the permitted edit

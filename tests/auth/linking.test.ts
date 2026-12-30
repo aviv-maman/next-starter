@@ -161,13 +161,21 @@ test("Google and GitHub share an account only after an explicit connection", asy
       await page.goto("/");
       await button(githubSignIn).click();
       await expect(account).toHaveText(user);
-      query("UPDATE session SET created_at = created_at - interval '24 hours'");
       const previousForm = {
-        data: { callbackURL: "/account", provider: "google" },
+        data: { callbackURL: "/account", errorCallbackURL: "/account", provider: "google" },
         headers: { "expected-session-id": query("SELECT id FROM session"), origin },
       };
+      const link = await page.request.post("/api/auth/link-social", previousForm);
+      const state = new URL((await link.json()).url).searchParams.get("state");
+      ok(state);
+      query("UPDATE session SET created_at = created_at - interval '15 minutes'");
       equal((await page.request.post("/api/auth/link-social", previousForm)).status(), 403);
-      await page.reload();
+      await button(connectGoogle).click();
+      await expect(page.getByText(Account.reauthWarning)).toBeVisible();
+      const callback = new URLSearchParams({ code: "sam", state });
+      await page.goto(`/api/auth/callback/google?${callback}`);
+      await expect(methods.getByRole("status")).toHaveText(Account.linkRequiresSignIn);
+      equal(query(`SELECT count(*) FROM account WHERE user_id = '${user}'`), "1");
       await expect(button(connectGoogle)).toHaveCount(0);
       await expect(button(Account.reauthenticate.replace("{provider}", "Google"))).toHaveCount(0);
       await button(Account.reauthenticate.replace("{provider}", "GitHub")).click();
@@ -206,6 +214,26 @@ test("Google and GitHub share an account only after an explicit connection", asy
     },
   );
 
+  await t.test("signing in again cannot switch accounts or register a new one", async () => {
+    await using server = new AsyncDisposableStack();
+    await start(server, "open");
+    await page.goto("/");
+    identity = "sam";
+    await button(googleSignIn).click();
+    await expect(page.getByText(Account.noOtherSessions)).toBeVisible();
+    const original = query("SELECT id, user_id FROM session");
+    query("UPDATE session SET created_at = created_at - interval '15 minutes'");
+    for (identity of ["alex", "new"]) {
+      await page.goto("/account");
+      await button(Account.reauthenticate.replace("{provider}", "Google")).click();
+      await expect(methods.getByRole("status")).toHaveText(Account.reauthFailed);
+      equal(query("SELECT id, user_id FROM session"), original);
+      equal(query('SELECT count(*) FROM "user"'), "2");
+    }
+    await button(Account.signOut).click();
+    await expect(button(googleSignIn)).toBeVisible();
+  });
+
   await t.test("Google alone supports sign-in and reauthentication without GitHub", async () => {
     await using server = new AsyncDisposableStack();
     const googleOnly = application().createServer(runtime, ["google"]);
@@ -221,7 +249,7 @@ test("Google and GitHub share an account only after an explicit connection", asy
     await button(googleSignIn).click();
     await expect(methods.getByRole("listitem")).toHaveText("Google");
     await expect(button(connectGitHub)).toHaveCount(0);
-    query("UPDATE session SET created_at = created_at - interval '24 hours'");
+    query("UPDATE session SET created_at = created_at - interval '15 minutes'");
     await page.reload();
     await expect(page.getByRole("button", { name: /GitHub/ })).toHaveCount(0);
     await button(Account.reauthenticate.replace("{provider}", "Google")).click();

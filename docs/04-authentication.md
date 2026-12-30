@@ -60,21 +60,42 @@ Only code requests, email sign-in and authenticated email connection are availab
 Sign-in and connection codes serve separate purposes. The browser receives a success flag and uses
 the session cookie for access. Password resets and email changes stay disabled.
 
+### Recent authentication
+
+Once 15 minutes have passed since sign-in, you need to sign in again to connect a sign-in method,
+view or end other sessions, or make an administrative change. The server uses the original sign-in
+time and Better Auth's
+[`freshAge`](https://better-auth.com/docs/concepts/session-management#session-freshness). Renewing a
+session leaves that time unchanged. You can still edit your display name, sign out of the current
+session and browse the administration directory if you have access.
+
+When prompted, save any display name edits. Under **Connected sign-in methods**, sign in again with
+the same account. Use an enabled method you already connected. Email requires a new code. An OAuth
+provider may reuse an existing login, so a recent application sign-in alone cannot prove when the
+provider last checked your credentials.
+
+The [server](../src/lib/auth.ts) checks the original session and the application user ID. For OAuth,
+Better Auth's
+[server context](https://better-auth.com/docs/concepts/oauth#passing-server-trusted-data) carries
+the session ID across the redirect. If you choose a different account, the check fails and your
+original session stays in place. A successful sign-in replaces the current session. Return to the
+operation, review the details and confirm again. The application never resubmits the original change
+for you.
+
 ### Connect another sign-in method
 
-1. Sign in with a connected method and open **My account**. Save any display name edits. If your
-   sign-in is at least 24 hours old, sign in again first.
+1. Open **My account** and save any display name edits. [Sign in again](#recent-authentication) if
+   prompted.
 2. For **Connect Google** or **Connect GitHub**, choose a provider account with a verified email
    matching the address shown in **My account**. For **Connect email sign-in**, enter the code sent
    to that saved address and select **Confirm email sign-in**.
 3. Check that the new method appears under **Connected sign-in methods**.
 
 The server checks that the form's session is current and fresh before starting
-[explicit linking](https://better-auth.com/docs/concepts/users-accounts#account-linking). Better
-Auth checks that the original session is still active when the provider returns. Connecting a
-provider keeps the current session, profile and permissions. It works even when registration is
-closed. An identity already connected to another user cannot be moved. There is no unlink or merge
-operation.
+[explicit linking](https://better-auth.com/docs/concepts/users-accounts#account-linking) and again
+when the provider returns or you submit the email code. Connecting a provider keeps the current
+session, profile and permissions. It works even when registration is closed. An identity already
+connected to another user cannot be moved. There is no unlink or merge operation.
 
 An email-first registration enables `user.emailOtpEnabled`. For existing users, the server sets this
 field only after verifying the connection code and checking the session and address again. Better
@@ -138,12 +159,8 @@ Reloading the resulting GET refreshes the list without submitting the old confir
 redirect carries a fixed feedback code. The server reads the active sessions again before displaying
 the result. Display name drafts and session identifiers stay out of the URL.
 
-Viewing and ending other sessions requires a sign-in less than 24 hours old. The page and the
-[Server Action](../src/app/account/actions.ts) use Better Auth's
-[`freshAge`](https://better-auth.com/docs/concepts/session-management#session-freshness). Renewal
-leaves the original sign-in time unchanged. Sign in again with a connected method. An OAuth provider
-may reuse an existing login. Check the account and confirm the action after returning. You can still
-edit your display name or sign out of the current session without signing in again.
+The page and the [Server Action](../src/app/account/actions.ts) both require
+[recent authentication](#recent-authentication) to view or end other sessions.
 
 The server checks the request's session against the one that rendered the form. A new sign-in, even
 by the same user, invalidates the old form. The browser receives session row IDs and timestamps for
@@ -178,11 +195,11 @@ and `Path=/`. HTTPS origins also get `Secure` and the `__Secure-` prefix.
 
 These durations are starter policy. Keep them explicit across dependency updates.
 
-| Setting     | Value          | Behavior                                                                       |
-| ----------- | -------------- | ------------------------------------------------------------------------------ |
-| `expiresIn` | 604800 seconds | Expire seven days after creation or renewal.                                   |
-| `updateAge` | 86400 seconds  | Renew on eligible use after 24 hours.                                          |
-| `freshAge`  | 86400 seconds  | Use the 24-hour window from session creation for actions that check freshness. |
+| Setting     | Value          | Behavior                                                             |
+| ----------- | -------------- | -------------------------------------------------------------------- |
+| `expiresIn` | 604800 seconds | Expire seven days after creation or renewal.                         |
+| `updateAge` | 86400 seconds  | Renew on eligible use after 24 hours.                                |
+| `freshAge`  | 900 seconds    | Require a sign-in less than 15 minutes old for sensitive operations. |
 
 [Server Components cannot set cookies](https://better-auth.com/docs/integrations/next). Use
 [`deferSessionRefresh`](https://better-auth.com/docs/concepts/session-management#defer-session-refresh)
@@ -288,10 +305,12 @@ Only the operator assigns administrators. The default list is empty.
 
 The [directory](../src/app/admin/page.tsx) lists 20 users per page. Search by name or email and
 filter by active or banned status. The [user page](../src/app/admin/[userId]/page.tsx) shows
-registration details and active sessions. Confirm each action. Administrators cannot moderate
-themselves or each other. Revoke one session or all sessions to require a fresh sign-in. A ban also
-blocks sign-in for 1, 7 or 30 days, or until explicitly lifted. Keep reasons short and free of
-sensitive information. Only administrators see them. Unbanning never restores old sessions.
+registration details. Viewing active sessions and submitting any moderation action require
+[recent authentication](#recent-authentication). After signing in again, reopen the user page. An
+earlier session's confirmation no longer applies. Administrators cannot moderate themselves or each
+other. Revoke one session or all sessions to require a fresh sign-in. A ban also blocks sign-in for
+1, 7 or 30 days, or until explicitly lifted. Keep reasons short and free of sensitive information.
+Only administrators see them. Unbanning never restores old sessions.
 
 Each successful moderation change creates one
 [audit event](03-database.md#administration-audit-log). If the event cannot be saved, PostgreSQL

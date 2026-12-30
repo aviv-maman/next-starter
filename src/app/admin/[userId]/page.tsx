@@ -152,7 +152,15 @@ export default async function AdminUserPage({
           </>
         )}
       </dl>
-      {permissions.listSessions && (
+      {!admin.isFresh &&
+        (permissions.listSessions || (!protectedAccount && controls.length > 0)) && (
+          <p>
+            <Link href="/account#sign-in-methods" prefetch={false}>
+              {t("Admin.recentSignIn")}
+            </Link>
+          </p>
+        )}
+      {permissions.listSessions && admin.isFresh && (
         <>
           <h2>{t("Admin.sessions")}</h2>
           {sessions.length === 0 ? (
@@ -172,12 +180,15 @@ export default async function AdminUserPage({
       {protectedAccount ? (
         <p>{t("Admin.protected")}</p>
       ) : (
-        <ModerationForms
-          key={profile.id}
-          controls={controls}
-          pendingLabel={t("Admin.pending")}
-          userId={profile.id}
-        />
+        admin.isFresh && (
+          <ModerationForms
+            key={`${profile.id}:${admin.id}`}
+            controls={controls}
+            currentId={admin.id}
+            pendingLabel={t("Admin.pending")}
+            userId={profile.id}
+          />
+        )
       )}
       <SessionStatus
         failure={t("Auth.sessionError")}

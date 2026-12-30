@@ -7,11 +7,11 @@ type EmailOtpFormProps = Readonly<{
   address: string | undefined;
   banned: string | undefined;
   formId: string;
-  invitationCode: string;
+  headers: Readonly<Record<string, string>>;
   labels: Messages["EmailOtp"];
   onInvalidInvitation: () => void;
+  operation: "sign-in" | "link" | "reauthenticate";
   rateLimited: string;
-  sessionId: string | undefined;
 }>;
 
 type State = Readonly<{ email: string; sent: boolean; message: string }>;
@@ -20,40 +20,38 @@ export const EmailOtpForm: FC<EmailOtpFormProps> = ({
   address,
   banned,
   formId,
-  invitationCode,
+  headers,
   labels,
   onInvalidInvitation,
+  operation,
   rateLimited,
-  sessionId,
 }) => {
   const feedbackId = useId();
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
-  const request = sessionId ? labels.connect : address ? labels.reauthenticate : labels.request;
+  const connecting = operation === "link";
+  const request = connecting
+    ? labels.connect
+    : operation === "reauthenticate"
+      ? labels.reauthenticate
+      : labels.request;
 
   async function submit(previous: State, form: FormData): Promise<State> {
-    const operation = form.get("operation");
-    if (operation === "change") return { email: previous.email, message: "", sent: false };
+    const intent = form.get("operation");
+    if (intent === "change") return { email: previous.email, message: "", sent: false };
     const email = address ?? (previous.sent ? previous.email : String(form.get("email")).trim());
-    const options = {
-      headers: sessionId
-        ? { "expected-session-id": sessionId }
-        : invitationCode
-          ? { "invitation-code": invitationCode }
-          : {},
-    };
-    const verifying = previous.sent && operation !== "resend";
+    const verifying = previous.sent && intent !== "resend";
     const failure = verifying ? labels.failed : labels.sendFailed;
     try {
       const otp = String(form.get("otp") ?? "");
       const { error } = !verifying
         ? await emailOtp.sendVerificationOtp(
-            { email, type: sessionId ? "email-verification" : "sign-in" },
-            options,
+            { email, type: connecting ? "email-verification" : "sign-in" },
+            { headers },
           )
-        : sessionId
-          ? await emailOtp.verifyEmail({ email, otp }, options)
-          : await signIn.emailOtp({ email, otp }, options);
+        : connecting
+          ? await emailOtp.verifyEmail({ email, otp }, { headers })
+          : await signIn.emailOtp({ email, otp }, { headers });
       if (error) {
         if (error.code === "INVITATION_REQUIRED") {
           // Better Auth consumed the code before the registration transaction started.
@@ -61,7 +59,10 @@ export const EmailOtpForm: FC<EmailOtpFormProps> = ({
 
           return { email, message: labels.invitation, sent: false };
         }
-        if (sessionId && (error.code === "SESSION_NOT_FRESH" || error.status === 401)) {
+        if (
+          operation !== "sign-in" &&
+          (error.code === "SESSION_NOT_FRESH" || error.status === 401)
+        ) {
           router.refresh();
 
           return { email, message: labels.stale, sent: false };
@@ -130,7 +131,7 @@ export const EmailOtpForm: FC<EmailOtpFormProps> = ({
             />
           </label>{" "}
           <button aria-disabled={pending} type="submit">
-            {sessionId ? labels.verify : labels.confirm}
+            {connecting ? labels.verify : labels.confirm}
           </button>{" "}
           <button
             aria-disabled={pending}

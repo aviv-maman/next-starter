@@ -176,6 +176,16 @@ const authDatabase: typeof database = (options) => {
       const userId: unknown = input.data.userId;
       if (typeof userId !== "string") throw new Error("Missing session user");
       const current = await getStoredSession(headers);
+      const expected =
+        method === "oauth"
+          ? (await getOAuthState())?.serverContext?.expectedSessionId
+          : headers.get("expected-session-id");
+      // Reauthentication can only replace the session that requested it.
+      if (expected != null && (current?.id !== expected || current.userId !== userId)) {
+        throw new APIError("FORBIDDEN", {
+          code: method === "oauth" ? "reauthentication_failed" : "SESSION_NOT_FRESH",
+        });
+      }
 
       return await getDb().transaction(async (tx) => {
         // Serialize session issuance with a ban, which updates this row before revoking sessions.
@@ -288,6 +298,9 @@ export const auth = betterAuth({
           }
           const request = signIn.getStore();
           if (request?.method === "email-otp") {
+            if (request.headers.has("expected-session-id")) {
+              throw new APIError("FORBIDDEN", { code: "SESSION_NOT_FRESH" });
+            }
             const { getTranslations } = await import("next-intl/server");
             const t = await getTranslations("Email");
 
@@ -309,16 +322,28 @@ export const auth = betterAuth({
       const connecting =
         ctx.path === "/email-otp/verify-email" ||
         (sending && ctx.body.type === "email-verification");
-      if (ctx.path === "/link-social" || connecting) {
+      const social = ctx.path === "/sign-in/social" || ctx.path === "/link-social";
+      const expected = ctx.headers?.get("expected-session-id");
+      const reauthenticating =
+        expected != null &&
+        (ctx.path === "/sign-in/social" ||
+          ctx.path === "/sign-in/email-otp" ||
+          (sending && ctx.body.type === "sign-in"));
+      if (ctx.path === "/link-social" || connecting || reauthenticating) {
         const current = await getAuthoritativeSessionFromCtx(ctx);
         if (!current) throw new APIError("UNAUTHORIZED");
         if (
-          ctx.headers?.get("expected-session-id") !== current.session.id ||
-          !isFreshSession(current.session.createdAt)
+          expected !== current.session.id ||
+          (!reauthenticating && !isFreshSession(current.session.createdAt))
         ) {
           throw new APIError("FORBIDDEN", { code: "SESSION_NOT_FRESH" });
         }
-        if (connecting && current.user.email !== ctx.body.email.toLowerCase()) {
+        if (social) {
+          await addOAuthServerContext({ expectedSessionId: current.session.id });
+        } else if (
+          current.user.email !== ctx.body.email.toLowerCase() ||
+          (reauthenticating && !current.user.emailOtpEnabled)
+        ) {
           throw new APIError("FORBIDDEN");
         }
       }
@@ -335,11 +360,11 @@ export const auth = betterAuth({
         throw new APIError("BAD_REQUEST");
       }
       // Only the application chooses OAuth permissions and state.
-      if (ctx.path === "/sign-in/social" || ctx.path === "/link-social") {
+      if (social) {
         if (ctx.body.scopes || ctx.body.additionalParams || ctx.body.additionalData) {
           throw new APIError("BAD_REQUEST");
         }
-        if (ctx.path === "/link-social") return;
+        if (ctx.path === "/link-social" || reauthenticating) return;
         const code = ctx.headers?.get("invitation-code");
         if (env.REGISTRATION_MODE === "invitation" && code) {
           const invitationId = await findInvitationId(code);
@@ -364,7 +389,7 @@ export const auth = betterAuth({
   session: {
     deferSessionRefresh: true,
     expiresIn: 604800,
-    freshAge: 86400,
+    freshAge: 900,
     updateAge: 86400,
   },
   socialProviders: {
@@ -389,12 +414,27 @@ export const auth = betterAuth({
     additionalFields: {
       emailOtpEnabled: { defaultValue: false, input: false, required: true, type: "boolean" },
     },
-    // Reject before creating a user or consuming a single-use invitation.
-    validateUserInfo: ({ source, user }) => {
-      if (source.method !== "oauth" || source.action !== "create-user" || user.emailVerified)
-        return;
+    validateUserInfo: async ({ source, user }, ctx) => {
+      if (source.method !== "oauth") return;
+      const expected = (await getOAuthState())?.serverContext?.expectedSessionId;
+      if (source.action === "create-user") {
+        if (expected !== undefined) return { error: "reauthentication_failed" };
+        if (!user.emailVerified) return { error: "email_not_verified" };
 
-      return { error: "email_not_verified" };
+        return;
+      }
+      if (expected === undefined && source.action !== "link-account") return;
+
+      // Compare the application user ID, even when the provider email has changed.
+      const current = await getAuthoritativeSessionFromCtx(ctx);
+      if (!current || current.session.id !== expected || current.user.id !== user.id) {
+        return { error: "reauthentication_failed" };
+      }
+      if (source.action === "link-account" && !isFreshSession(current.session.createdAt)) {
+        return { error: "SESSION_NOT_FRESH" };
+      }
+
+      return;
     },
   },
 });
