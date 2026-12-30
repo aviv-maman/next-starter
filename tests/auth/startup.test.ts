@@ -2,10 +2,10 @@ import { equal, ok } from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { authEnvironment, browserURL, testEnvironment, unusedDatabase } from "../env.ts";
+import { application } from "./setup.ts";
 
 test("invalid registration configuration stops the production server", () => {
-  const cwd = process.env.E2E_APP_DIR;
-  ok(cwd);
   const result = spawnSync(
     process.execPath,
     [
@@ -17,9 +17,14 @@ test("invalid registration configuration stops the production server", () => {
       "0",
     ],
     {
-      cwd,
+      cwd: application().directory,
       encoding: "utf8",
-      env: { ...process.env, REGISTRATION_MODE: "invalid-mode-sentinel" },
+      env: {
+        ...testEnvironment(process.env),
+        ...authEnvironment(browserURL(false), unusedDatabase),
+        NEXT_TELEMETRY_DISABLED: "1",
+        REGISTRATION_MODE: "invalid-mode-sentinel",
+      },
       timeout: 10000,
     },
   );

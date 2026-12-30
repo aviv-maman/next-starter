@@ -2,9 +2,15 @@
 
 ## Development commands
 
-Run `bun run dev` to develop and `bun run check` before review. Use `bun run test` for fast Node
-tests and `bun run test:e2e` for Playwright. Filter by path, for example
-`bun run test:e2e tests/errors`.
+Run `bun run dev` to develop. Use `bun run check` for lint, type checks and unit tests, or
+`bun run test:unit` for the Node unit tests alone. Before review, run all four commands in order.
+
+```sh
+bun run check
+bun run test:db
+bun run test:auth
+bun run test:e2e
+```
 
 ## Git hooks
 
@@ -37,9 +43,9 @@ check.
 Test important behavior, security boundaries and real regressions. Keep setup small. Use synthetic
 credentials and disposable databases. Verify authorization on the server.
 
-[CI](../.github/workflows/ci.yml) runs lint, type checks, unit tests, production startup, HTTP,
-Chromium, WebKit and separate database and authentication tests. Local `bun run check` also covers
-Firefox and emulated mobile Chrome.
+[CI](../.github/workflows/ci.yml) runs the same commands. It prepares PostgreSQL after `check`
+passes and installs Chromium and WebKit after the database tests pass. Local `bun run test:e2e` also
+covers Firefox and emulated mobile Chrome. Filter by path with `bun run test:e2e tests/errors`.
 
 Run `bun run test:db` as a non-root user with
 [PostgreSQL 19](06-configuration.md#prepare-postgresql) and `openssl` on `PATH`. Both `test:db` and
@@ -52,9 +58,14 @@ migration commands must reject untrusted and mismatched certificates. These chec
 grants. The suite also verifies the audit table's column permissions and the retention cutoff.
 Verify each deployment's grants separately.
 
-Run `bun run test:auth` with the same tools and Playwright Chromium and WebKit. The
-[authentication test](../tests/auth.test.ts) uses a fresh cluster and an isolated production build.
-It simulates GitHub authorization in the browser and intercepts the server's GitHub requests. It
+Run `bun run test:auth` with the same tools and Playwright Chromium, WebKit and locally Firefox. The
+[auth tests](../tests/auth/) run serially in one Node process. They share one temporary production
+build per run. Each integration suite starts its own PostgreSQL cluster and Next.js server with
+fresh credentials. The [startup test](../tests/auth/startup.test.ts) checks once that invalid
+registration settings stop the server without exposing the invalid value.
+
+The [authentication test](../tests/auth/auth.test.ts) covers GitHub sign-in and account settings. It
+simulates GitHub authorization in the browser and intercepts the server's GitHub requests. It
 exercises the real callback, session response privacy, renewal, delayed responses, account changes,
 revocation, expiry cleanup, registration restrictions and HTTP rate limits without GitHub
 credentials. Chromium and WebKit check that open tabs reflect sign-in, a new sign-in time for the
@@ -68,9 +79,9 @@ pending feedback, retry after denied session reads and profile writes, and persi
 sign-in. With JavaScript disabled, a successful save renders the full name and confirmation. A
 failed session read hides the profile and offers a fresh page load. A stale form stays open while a
 second tab signs in as another user. Submitting that form must leave both names unchanged. An
-expired session must also prevent a save. Run the suite separately from editor tests on port 3101.
+expired session must also prevent a save.
 
-The [personal session suite](../tests/sessions.test.ts) checks individual and bulk sign-out,
+The [personal session suite](../tests/auth/sessions.test.ts) checks individual and bulk sign-out,
 keyboard focus, profile drafts and browser response privacy in Chromium, WebKit and locally in
 Firefox. Each browser also delays application scripts with JavaScript enabled and checks that the
 save-first warning appears before a native sign-out. With JavaScript disabled, each browser saves a
@@ -81,32 +92,42 @@ submissions across account changes. The database suite verifies that a single de
 current session, expired rows and other users' sessions, even when a sign-in replaces the request's
 session between authorization and deletion.
 
-The same command runs [invitation tests](../tests/invitations.test.ts) separately on that port. They
-check issuance and revocation with the operator role, registration mode changes during GitHub
-authorization, expiry, cancellation, concurrent claims, rollback and retry after a session failure.
-The expiry test holds an invitation row until the database deadline passes while the isolated
-application clock lags behind.
+The [invitation tests](../tests/auth/invitations.test.ts) check issuance and revocation with the
+operator role, registration mode changes during GitHub authorization, expiry, cancellation,
+concurrent claims, rollback and retry after a session failure. The expiry test holds an invitation
+row until the database deadline passes while the isolated application clock lags behind.
 
-The [administration suite](../tests/admin.test.ts) runs on the same port with its own disposable
-database and synthetic users. Chromium checks operator assignment, stale forms after a restart,
-closed plugin routes, pagination, clearing filters, session privacy, revocation, bans and recovery.
-Two tabs verify that a stale unban leaves a newer ban in place. A frozen application clock checks
-the exact expiry instant and the following millisecond. Two checks hold the user row while GitHub
-sign-in tries to issue a session or clear an expired ban. The suite verifies the administrator,
-target, action and session count in the audit log. Denying session deletion or audit insertion
-during a ban rolls back the change and intentionally produces a fixed diagnostic. The suite checks
-the saved reason and expiry after revoking sessions between a failed ban and its retry, with both
-edited and untouched drafts.
+The [administration suite](../tests/auth/admin.test.ts) uses synthetic users. Chromium checks
+operator assignment, stale forms after a restart, closed plugin routes, pagination, clearing
+filters, session privacy, revocation, bans and recovery. Two tabs verify that a stale unban leaves a
+newer ban in place. A frozen application clock checks the exact expiry instant and the following
+millisecond. Two checks hold the user row while GitHub sign-in tries to issue a session or clear an
+expired ban. The suite verifies the administrator, target, action and session count in the audit
+log. Denying session deletion or audit insertion during a ban rolls back the change and
+intentionally produces a fixed diagnostic. The suite checks the saved reason and expiry after
+revoking sessions between a failed ban and its retry, with both edited and untouched drafts.
 
 CI selects `/usr/lib/postgresql/19/bin` on Ubuntu 26.04. If the server or client is missing, CI
 installs the versioned packages from the
 [PostgreSQL APT repository](https://www.postgresql.org/download/linux/ubuntu/). The workflow prints
 the server version and uses the same disposable clusters as local tests.
 
+### Test server ports
+
 [Playwright](../playwright.config.ts) builds isolated copies of the app and error fixture. Import
 `test` from the [error fixture](../tests/errors/fixture.ts) in error specs. Both apps start even for
-a filtered run. The Bun launcher uses ports 3099 and 3100. Direct Playwright and VS Code use 3101
-and 3102. Set `E2E_WEB_PORT` to override the first port.
+a filtered run.
+
+| Command or runner            | App  | Error fixture |
+| ---------------------------- | ---- | ------------- |
+| `bun run test:auth`          | 3101 | Unused        |
+| `bun run test:e2e`           | 3099 | 3100          |
+| Direct Playwright or VS Code | 3101 | 3102          |
+
+Auth and editor tests both default to port 3101. To run them together, open a separate PowerShell
+terminal and set `$env:E2E_WEB_PORT = "3103"` before running `bun run test:auth`. Leave the editor
+on its defaults. The setting applies to subsequent commands in that terminal. Playwright uses the
+selected port for the app and the next port for the error fixture.
 
 In VS Code, select the starter configuration. When opening a parent folder, enable
 `playwright.runGlobalSetupOnEachRun` in active workspace or user settings to pick up edits.

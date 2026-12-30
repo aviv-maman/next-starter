@@ -12,11 +12,11 @@ import {
   type Route,
   webkit,
 } from "@playwright/test";
-import messages from "../messages/en.json" with { type: "json" };
-import shared from "../messages/en-shared.json" with { type: "json" };
-import { buildApplication, signInDirectly } from "./browser-setup.ts";
-import { browserURL } from "./env.ts";
-import { startPostgres } from "./postgres.ts";
+import messages from "../../messages/en.json" with { type: "json" };
+import shared from "../../messages/en-shared.json" with { type: "json" };
+import { browserURL } from "../env.ts";
+import { startPostgres } from "../postgres.ts";
+import { application, signInDirectly } from "./setup.ts";
 
 const origin = browserURL(false);
 const signIn = "/api/auth/sign-in/social";
@@ -232,8 +232,8 @@ async function deliverLateCheck(page: Page, response: APIResponse): Promise<void
 
 test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
   await using resources = new AsyncDisposableStack();
-  const { runtime, sql } = await startPostgres(resources);
-  const start = await buildApplication(false, resources, runtime);
+  const { query, runtime } = await startPostgres(resources);
+  const start = application().createServer(runtime);
   await using browser = await chromium.launch();
   const context = await browser.newContext({
     baseURL: origin,
@@ -267,7 +267,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
     const button = page.getByRole("button", { name: messages.Home.signIn });
     await button.click();
     await expect(page.getByRole("status")).toHaveText(messages.Home.cancelled);
-    equal(sql("starter", 'SELECT count(*) FROM "user"'), "0");
+    equal(query('SELECT count(*) FROM "user"'), "0");
 
     cancel = false;
     await checkBrowserSession(page, () => button.click());
@@ -282,12 +282,12 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
       ),
       "The account page must fit a 320px viewport even with a long email",
     );
-    userId = sql("starter", 'SELECT id FROM "user"');
+    userId = query('SELECT id FROM "user"');
     ok(userId);
     await expect(page.locator("code")).toHaveText(userId);
-    equal(sql("starter", "SELECT access_token <> 'alex' FROM account"), "t");
+    equal(query("SELECT access_token <> 'alex' FROM account"), "t");
 
-    sql("starter", ageSession);
+    query(ageSession);
     for (const failure of ["unavailable", "offline"]) {
       await page.route(sessionURL, (route) => {
         if (route.request().method() === "GET") return route.continue();
@@ -312,7 +312,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
     await checkSessionResponse(read, true);
     await checkSessionResponse(renewal, false);
     ok(await renewal.headerValue("set-cookie"));
-    equal(sql("starter", "SELECT expires_at > created_at + interval '8 days' FROM session"), "t");
+    equal(query("SELECT expires_at > created_at + interval '8 days' FROM session"), "t");
 
     const cookies = await context.cookies();
     const token = cookies.find((cookie) => cookie.name.endsWith("session_token"));
@@ -327,22 +327,22 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
     await page.keyboard.press("Enter");
     await expect(account).toBeVisible();
     const logout = page.getByRole("button", { exact: true, name: messages.Account.signOut });
-    sql("starter", "REVOKE DELETE ON session FROM starter_app");
+    query("REVOKE DELETE ON session FROM starter_app");
     try {
       const [denied] = await Promise.all([page.waitForResponse(origin + signOut), logout.click()]);
       equal(denied.status(), 503);
       ok(!(await denied.headerValue("set-cookie")));
       await expect(page.getByText(messages.Account.failed)).toBeVisible();
-      equal(sql("starter", "SELECT count(*) FROM session"), "1");
+      equal(query("SELECT count(*) FROM session"), "1");
       await page.reload();
       await expect(account).toBeVisible();
     } finally {
-      sql("starter", "GRANT DELETE ON session TO starter_app");
+      query("GRANT DELETE ON session TO starter_app");
     }
     await logout.click();
     await expect(button).toBeVisible();
     ok(!(await context.cookies()).some((item) => item.name === token.name));
-    equal(sql("starter", "SELECT count(*) FROM session"), "0");
+    equal(query("SELECT count(*) FROM session"), "0");
     await context.addCookies(cookies);
     revoked = await request.get(sessionURL);
     ok((await revoked.json()) === null);
@@ -399,32 +399,32 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
     } else {
       await expect(field).toHaveCount(0);
     }
-    equal(sql("starter", 'SELECT count(*) FROM "user"'), "1");
+    equal(query('SELECT count(*) FROM "user"'), "1");
 
     await checkBrowserSession(page, () => signInDirectly(page, "alex"));
     await expect(account).toBeVisible();
     await expect(page.locator("code")).toHaveText(userId);
     if (mode === "invitation") {
       // Revoke between the Server Component read and the browser's renewal.
-      sql("starter", ageSession);
+      query(ageSession);
       await page.route(sessionURL, (route) => {
-        if (route.request().method() === "POST") sql("starter", "DELETE FROM session");
+        if (route.request().method() === "POST") query("DELETE FROM session");
 
         return route.continue();
       });
     } else {
-      sql("starter", "REVOKE DELETE ON session FROM starter_app");
+      query("REVOKE DELETE ON session FROM starter_app");
       try {
         await checkBrowserSession(page, () => signInDirectly(page, "alex"));
         await expect(page).toHaveURL("/?error=SESSION_CREATION_FAILED");
         await expect(page.getByText(messages.Home.switchFailed)).toBeVisible();
-        equal(sql("starter", "SELECT count(*) FROM session"), "1");
+        equal(query("SELECT count(*) FROM session"), "1");
       } finally {
-        sql("starter", "GRANT DELETE ON session TO starter_app");
+        query("GRANT DELETE ON session TO starter_app");
       }
       await checkBrowserSession(page, () => page.goto("/account"));
       await expect(page.locator("code")).toHaveText(userId);
-      sql("starter", "UPDATE session SET expires_at = created_at - interval '1 minute'");
+      query("UPDATE session SET expires_at = created_at - interval '1 minute'");
     }
     await page.reload();
     await expect(page).toHaveURL("/");
@@ -444,26 +444,25 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
     await checkBrowserSession(page, () => signInDirectly(page, "alex"));
     const activeSessions =
       "SELECT id FROM session WHERE expires_at > CURRENT_TIMESTAMP AT TIME ZONE 'UTC'";
-    const originalId = sql("starter", activeSessions);
+    const originalId = query(activeSessions);
     ok(originalId);
-    equal(sql("starter", samRegistration), "");
-    sql("starter", "REVOKE INSERT ON session FROM starter_app");
+    equal(query(samRegistration), "");
+    query("REVOKE INSERT ON session FROM starter_app");
     try {
       await checkBrowserSession(page, () => signInDirectly(page, "sam"));
       await expect(page).toHaveURL("/?error=SESSION_CREATION_FAILED");
       await expect(page.getByText(messages.Home.switchFailed)).toBeVisible();
-      equal(sql("starter", activeSessions), originalId);
+      equal(query(activeSessions), originalId);
     } finally {
-      sql("starter", "GRANT INSERT ON session TO starter_app");
+      query("GRANT INSERT ON session TO starter_app");
     }
   }
 
-  const samId = sql("starter", samRegistration);
+  const samId = query(samRegistration);
   ok(samId, "Sam's GitHub registration must survive a failed session insert");
   // Each GitHub ID belongs to the opposite user at a second provider.
   equal(
-    sql(
-      "starter",
+    query(
       `INSERT INTO account (id, provider_id, account_id, user_id, updated_at)
        SELECT 'other-' || a.id, 'other', a.account_id, u.id, now()
        FROM account AS a JOIN "user" AS u ON u.id <> a.user_id
@@ -475,7 +474,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
   await start(server, "closed");
   await checkBrowserSession(page, () => page.goto("/account"));
   await expect(displayName(page)).toHaveValue("Alex");
-  sql("starter", ageSession);
+  query(ageSession);
   const renewal = await request.post(sessionURL, { headers: { origin } });
   equal(renewal.status(), 200);
   ok(renewal.headers()["set-cookie"]);
@@ -501,10 +500,13 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
   await context.addCookies(current);
 
   // Clean up the expired row from closed mode, preserving both browsers' active sessions.
-  const cleanup = readFileSync(new URL("../scripts/cleanup-sessions.sql", import.meta.url), "utf8");
-  equal(sql("starter", "SELECT count(*) FROM session"), "3");
-  sql("starter", `SET ROLE starter_app; SET TIME ZONE 'America/Los_Angeles';\n${cleanup}`);
-  equal(sql("starter", "SELECT count(*) FROM session"), "2");
+  const cleanup = readFileSync(
+    new URL("../../scripts/cleanup-sessions.sql", import.meta.url),
+    "utf8",
+  );
+  equal(query("SELECT count(*) FROM session"), "3");
+  query(`SET ROLE starter_app; SET TIME ZONE 'America/Los_Angeles';\n${cleanup}`);
+  equal(query("SELECT count(*) FROM session"), "2");
   await page.goto("/account");
   await expect(displayName(page)).toHaveValue("Sam");
   await independent.reload();
@@ -518,8 +520,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
   const labels = messages.Account;
   // One supplementary character occupies two UTF-16 units but one Unicode code point.
   const nameAtLimit = `𠮷${"a".repeat(98)}Z`;
-  const savedName = (id: string): string =>
-    sql("starter", `SELECT name FROM "user" WHERE id = '${id}'`);
+  const savedName = (id: string): string => query(`SELECT name FROM "user" WHERE id = '${id}'`);
   await t.test("a stale account form cannot rename the next signed-in user", async () => {
     // Keep Sam's form open while the other tab signs in as Alex.
     await page.route(sessionURL, (route) => route.abort());
@@ -560,14 +561,14 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
       const draft = "  רוני O’Neil  ";
       await name.fill(draft);
       for (const privilege of ["SELECT ON session", 'UPDATE ON "user"']) {
-        sql("starter", `REVOKE ${privilege} FROM starter_app`);
+        query(`REVOKE ${privilege} FROM starter_app`);
         try {
           await Promise.all([submitted(), save.click()]);
           await expect(status(labels.nameFailed)).toBeVisible();
           await expect(name).toHaveValue(draft);
           equal(savedName(userId), "Alex");
         } finally {
-          sql("starter", `GRANT ${privilege} TO starter_app`);
+          query(`GRANT ${privilege} TO starter_app`);
         }
       }
 
@@ -636,7 +637,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
       await signInDirectly(profile, "sam");
       const original = savedName(samId);
       await displayName(profile).fill("Unsaved name");
-      sql("starter", "REVOKE SELECT ON session FROM starter_app");
+      query("REVOKE SELECT ON session FROM starter_app");
       try {
         const [response] = await Promise.all([
           profile.waitForResponse((r) => r.request().method() === "POST"),
@@ -648,7 +649,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
         const html = await response.text();
         ok(!html.includes(samId) && !html.includes("sam@example.com") && !html.includes(original));
       } finally {
-        sql("starter", "GRANT SELECT ON session TO starter_app");
+        query("GRANT SELECT ON session TO starter_app");
       }
       await profile.getByRole("link", { name: shared.Errors.retry }).click();
       await expect(displayName(profile)).toHaveValue(original);
@@ -660,7 +661,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
     await independent.goto("/account");
     const original = savedName(userId);
     await displayName(independent).fill("Expired draft");
-    sql("starter", "UPDATE session SET expires_at = created_at - interval '1 minute'");
+    query("UPDATE session SET expires_at = created_at - interval '1 minute'");
     await independent.getByRole("button", { name: labels.save }).click();
     await expect(independent).toHaveURL("/");
     equal(savedName(userId), original);

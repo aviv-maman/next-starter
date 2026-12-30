@@ -2,19 +2,18 @@ import { equal, ok } from "node:assert/strict";
 import { test } from "node:test";
 import { chromium, expect } from "@playwright/test";
 import { connect } from "drizzle-orm/postgres";
-import messages from "../messages/en.json" with { type: "json" };
-import { buildApplication, signInDirectly } from "./browser-setup.ts";
-import { browserURL } from "./env.ts";
-import { startPostgres } from "./postgres.ts";
+import messages from "../../messages/en.json" with { type: "json" };
+import { browserURL } from "../env.ts";
+import { startPostgres } from "../postgres.ts";
+import { application, signInDirectly } from "./setup.ts";
 
 const baseURL = browserURL(false);
 const labels = messages.Admin;
 
 test("operator-assigned administration", async (t) => {
   await using resources = new AsyncDisposableStack();
-  const { migration, runtime, sql } = await startPostgres(resources);
-  const query = (statement: string): string => sql("starter", statement);
-  const start = await buildApplication(false, resources, runtime);
+  const { migration, query, runtime } = await startPostgres(resources);
+  const start = application().createServer(runtime);
   await using browser = await chromium.launch();
   const context = await browser.newContext({ baseURL, viewport: { height: 640, width: 320 } });
   const admin = await context.newPage();

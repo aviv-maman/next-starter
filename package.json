@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "next build",
-    "check": "node --run lint && node --run typecheck && node --run test && node --run test:e2e",
+    "check": "node --run lint && node --run typecheck && node --run test:unit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "dev": "next dev --hostname 127.0.0.1",
@@ -14,10 +14,10 @@
     "invite": "node --conditions=react-server scripts/invite.ts",
     "lint": "node scripts/check-biome.ts",
     "start": "next start --hostname 127.0.0.1",
-    "test": "node --test \"tests/unit/**/*.test.ts\"",
-    "test:auth": "node --test --test-concurrency=1 tests/auth.test.ts tests/invitations.test.ts tests/admin.test.ts tests/sessions.test.ts",
+    "test:auth": "node --test --test-isolation=none \"tests/auth/**/*.test.ts\"",
     "test:db": "node --conditions=react-server --test tests/database.test.ts",
     "test:e2e": "node scripts/check-browser.ts",
+    "test:unit": "node --test \"tests/unit/**/*.test.ts\"",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

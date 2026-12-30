@@ -31,7 +31,7 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
-      - run: bun run playwright install --with-deps chromium webkit
+      - run: bun run check
       - name: Set up PostgreSQL 19
         run: |
           pg_bin=/usr/lib/postgresql/19/bin
@@ -41,9 +41,10 @@ jobs:
             sudo apt-get install -y --no-install-recommends postgresql-19 postgresql-client-19
           fi
           echo "$pg_bin" >> "$GITHUB_PATH"
-      - name: Check migrations, application access, TLS and GitHub sign-in on disposable PostgreSQL
+      - name: Check migrations, application access and TLS on disposable PostgreSQL
         run: |
           postgres --version
           bun run test:db
-          bun run test:auth
-      - run: bun run check
+      - run: bun run playwright install --with-deps chromium webkit
+      - run: bun run test:auth
+      - run: bun run test:e2e
