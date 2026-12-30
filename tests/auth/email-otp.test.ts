@@ -5,7 +5,9 @@ import { createServer } from "node:net";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { chromium, expect, type Locator } from "@playwright/test";
+import { createTransport } from "nodemailer";
 import messages from "../../messages/en.json" with { type: "json" };
+import shared from "../../messages/en-shared.json" with { type: "json" };
 import { browserURL } from "../env.ts";
 import { startPostgres } from "../postgres.ts";
 import { application, mockGitHubApproval, signInDirectly } from "./setup.ts";
@@ -15,10 +17,13 @@ const send = "/api/auth/email-otp/send-verification-otp";
 const verify = "/api/auth/sign-in/email-otp";
 const { Account, EmailOtp, Home } = messages;
 
-test("email codes through the production routes and a loopback SMTP receiver", async (t) => {
+test("email codes and security notifications through a loopback SMTP receiver", async (t) => {
   await using resources = new AsyncDisposableStack();
   const { query, runtime } = await startPostgres(resources);
   const mail: string[] = [];
+  // Check for late duplicates once the SMTP receiver has closed all its connections.
+  t.after(() => equal(mail.length, 0, "Unexpected email"));
+  let rejectAfter: Promise<void> | undefined;
   await using smtp = createServer((socket) => {
     let message: string | undefined;
     createInterface({ crlfDelay: Infinity, input: socket }).on("line", (line) => {
@@ -29,6 +34,10 @@ test("email codes through the production routes and a loopback SMTP receiver", a
         }
         mail.push(message);
         message = undefined;
+        if (rejectAfter) {
+          void rejectAfter.then(() => socket.end("550 Simulated rejection\r\n"));
+          return;
+        }
       } else if (line === "DATA") {
         message = "";
         socket.write("354 Continue\r\n");
@@ -43,14 +52,32 @@ test("email codes through the production routes and a loopback SMTP receiver", a
   const address = smtp.address();
   ok(address && typeof address === "object");
   const smtpPort = address.port;
+  const emailOptions = { emailOtpEnabled: true, smtpPort };
+  const mime = createTransport({ buffer: true, newline: "unix", streamTransport: true });
+  const readMail = async (email: string, subject: string): Promise<string> => {
+    await expect.poll(() => mail.length).toBe(1);
+    const message = mail.shift();
+    ok(message);
+    ok(message.includes(`To: ${email}\n`));
+    // Nodemailer encodes non-ASCII subjects and folds long ones across lines.
+    const expected = await mime.sendMail({ subject });
+    const subjectHeader = /^Subject: .*(?:\n[ \t].*)*/m;
+    const header = expected.message.toString().match(subjectHeader)?.[0];
+    ok(header);
+    equal(message.match(subjectHeader)?.[0], header);
+
+    return message;
+  };
+  const checkNotice = async (email: string, method: string): Promise<void> => {
+    const subject = messages.Email.methodAddedSubject.replace("{app}", shared.Common.appName);
+    const message = await readMail(email, subject);
+    ok(message.includes(method) && message.includes("UTC"));
+  };
   const readCode = async (
     email: string,
     subject: string = messages.Email.signInSubject,
   ): Promise<string> => {
-    await expect.poll(() => mail.length).toBe(1);
-    const message = mail.shift();
-    ok(message);
-    ok(message.includes(`To: ${email}`) && message.includes(`Subject: ${subject}`));
+    const message = await readMail(email, subject);
     const code = /\b(\d{6})\b/.exec(message)?.[1];
     ok(code);
 
@@ -71,7 +98,7 @@ test("email codes through the production routes and a loopback SMTP receiver", a
 
   await t.test("only an eligible new user can redeem an invitation and sign in once", async () => {
     await using server = new AsyncDisposableStack();
-    await start(server, "invitation", { smtpPort });
+    await start(server, "invitation", emailOptions);
     await page.goto("/");
     await expect(button(Home.signIn.replace("{provider}", "GitHub"))).toHaveCount(0);
     for (const path of [
@@ -163,7 +190,7 @@ test("email codes through the production routes and a loopback SMTP receiver", a
     "a stale email-only session can sign in again with registration closed",
     async () => {
       await using server = new AsyncDisposableStack();
-      await start(server, "closed", { smtpPort });
+      await start(server, "closed", emailOptions);
       const id = query("SELECT id FROM session");
       query("UPDATE session SET created_at = created_at - interval '15 minutes'");
       await page.goto("/account");
@@ -193,7 +220,7 @@ test("email codes through the production routes and a loopback SMTP receiver", a
 
   await t.test("GitHub users can connect email explicitly from two tabs", async () => {
     await using server = new AsyncDisposableStack();
-    await startWithGitHub(server, "open", { smtpPort });
+    await startWithGitHub(server, "open", emailOptions);
     const data = { email: alex, type: "sign-in" };
     const headers = { origin };
     await page.request.post(send, { data, headers });
@@ -246,6 +273,7 @@ test("email codes through the production routes and a loopback SMTP receiver", a
     await button(EmailOtp.verify).click();
     await expect(page.getByText(EmailOtp.method, { exact: true })).toBeVisible();
     deepStrictEqual(connected, { success: true });
+    await checkNotice(alex, EmailOtp.method);
     equal((await page.request.post(link, { data: confirmation, headers: current })).status(), 400);
 
     // An older form can request a new code after the first tab connected email.
@@ -279,7 +307,7 @@ test("email codes through the production routes and a loopback SMTP receiver", a
 
   await t.test("a late GitHub callback preserves the same user's newer session", async () => {
     await using server = new AsyncDisposableStack();
-    await startWithGitHub(server, "closed", { smtpPort });
+    await startWithGitHub(server, "closed", emailOptions);
     const original = query("SELECT id FROM session");
     query("UPDATE session SET created_at = created_at - interval '15 minutes'");
     await using github = await context.newPage();
@@ -307,7 +335,7 @@ test("email codes through the production routes and a loopback SMTP receiver", a
 
   await t.test("email-first users can connect the only OAuth provider in closed mode", async () => {
     await using server = new AsyncDisposableStack();
-    await startWithGitHub(server, "closed", { smtpPort });
+    await startWithGitHub(server, "closed", emailOptions);
     const headers = { origin };
     const owner = query(`SELECT id FROM "user" WHERE email = '${email}'`);
     await page.request.post(send, { data: { email, type: "sign-in" }, headers });
@@ -318,9 +346,18 @@ test("email codes through the production routes and a loopback SMTP receiver", a
     await page.goto("/account");
     await expect(account).toHaveText(owner);
     const approve = await mockGitHubApproval(page, "sam");
-    await button(Account.connect.replace("{provider}", "GitHub")).click();
-    await approve.click();
-    await expect(page.getByRole("listitem")).toHaveCount(2);
+    // The callback must finish while the mail server is still withholding its answer.
+    const release = Promise.withResolvers<void>();
+    rejectAfter = release.promise;
+    try {
+      await button(Account.connect.replace("{provider}", "GitHub")).click();
+      await approve.click();
+      await expect(page.getByRole("listitem")).toHaveCount(2);
+      await checkNotice(email, "GitHub");
+    } finally {
+      rejectAfter = undefined;
+      release.resolve();
+    }
     await button(Account.signOut).click();
     await expect(button(EmailOtp.request)).toBeVisible();
     await signInDirectly(page, "sam");
@@ -336,5 +373,44 @@ test("email codes through the production routes and a loopback SMTP receiver", a
     await expect(page.getByText(Home.banned)).toBeVisible();
     await expect(code).toHaveCount(0);
     equal(query(`SELECT count(*) FROM session WHERE user_id = '${owner}'`), "0");
+  });
+
+  const oauth = application().createServer(runtime, ["github", "google"]);
+  await using oauthServer = new AsyncDisposableStack();
+  await oauth(oauthServer, "closed", { smtpPort });
+  const linkGoogle = async (identity: "alex" | "sam"): Promise<void> => {
+    const session = query("SELECT id FROM session");
+    const response = await page.request.post("/api/auth/link-social", {
+      data: { callbackURL: "/account", provider: "google" },
+      headers: { "expected-session-id": session, origin },
+    });
+    equal(response.status(), 200);
+    const state = new URL((await response.json()).url).searchParams.get("state");
+    ok(state);
+    const callback = new URLSearchParams({ code: identity, state });
+    await page.goto(`/api/auth/callback/google?${callback}`);
+    await expect(page.getByRole("listitem")).toHaveCount(2);
+  };
+
+  await t.test("a verified Google profile cannot trigger mail to an unverified owner", async () => {
+    query(`UPDATE "user" SET banned = false WHERE email = '${email}'`);
+    await signInDirectly(page, "sam");
+    query(`UPDATE "user" SET email_verified = false WHERE email = '${email}'`);
+    await linkGoogle("sam");
+    await button(Account.signOut).click();
+    await expect(button(Home.signIn.replace("{provider}", "GitHub"))).toBeVisible();
+    equal(mail.length, 0);
+  });
+
+  await t.test("SMTP alone sends a Google connection notice even if history fails", async () => {
+    await signInDirectly(page, "alex");
+    equal((await page.request.post(send)).status(), 404);
+    query("REVOKE INSERT (action) ON security_event FROM starter_app");
+    try {
+      await linkGoogle("alex");
+      await checkNotice(alex, "Google");
+    } finally {
+      query("GRANT INSERT (action) ON security_event TO starter_app");
+    }
   });
 });

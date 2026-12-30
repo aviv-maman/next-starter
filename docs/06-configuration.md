@@ -52,7 +52,13 @@ Startup rejects values shorter than 32 characters. Keep migration credentials se
 ## Optional email delivery
 
 Leave the five delivery settings below empty or unset to disable delivery. GitHub and Google work
-without email. Configuring SMTP alone leaves the available sign-in methods unchanged.
+without email. Configuring SMTP automatically enables
+[security notifications](04-authentication.md#security-notifications) when a user connects a new
+sign-in method. Only `EMAIL_OTP_ENABLED=true` enables email sign-in.
+
+Before deployment, set `Common.appName` in [the shared messages](../messages/en-shared.json) and
+give users a way to contact the site administrator. Check the recipient inbox after connecting a new
+method in a test account.
 
 To use a provider, verify your sending domain and set these variables on the server. Restart after
 changes. Startup checks the settings without contacting the provider.

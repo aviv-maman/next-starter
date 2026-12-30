@@ -1,9 +1,10 @@
-import { equal, match, ok, rejects } from "node:assert/strict";
+import { deepStrictEqual, equal, match, ok, rejects } from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { editBan, revokeSessions, updateDisplayName } from "../src/db/admin.ts";
 import { closeDb, getDb } from "../src/db/client.ts";
+import { connectEmail } from "../src/db/email-otp.ts";
 import { listSecurityEvents } from "../src/db/security-events.ts";
 import { revokeOtherSessions } from "../src/db/sessions.ts";
 import { authEnvironment, projectRoot, testEnvironment } from "./env.ts";
@@ -139,6 +140,21 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
       equal(query("SELECT count(*) FROM audit_event"), "1");
     },
   );
+
+  await t.test("concurrent email confirmations connect the address only once", async () => {
+    const email = "alex@example.com";
+    equal(await connectEmail("expired", email), "invalid");
+    equal(await connectEmail("foreign", email), "invalid");
+
+    const results = await Promise.all([
+      connectEmail("replacement", email),
+      connectEmail("replacement", email),
+    ]);
+    deepStrictEqual(results.sort(), ["alreadyConnected", "connected"]);
+
+    equal(await connectEmail("expired", email), "invalid");
+    equal(await connectEmail("foreign", email), "invalid");
+  });
 
   await t.test("only a live session can read its owner's latest 20 events in order", async () => {
     equal(

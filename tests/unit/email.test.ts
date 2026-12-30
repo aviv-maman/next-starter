@@ -1,10 +1,36 @@
 import { deepStrictEqual, ok, rejects } from "node:assert/strict";
 import { once } from "node:events";
+import { registerHooks } from "node:module";
 import { createServer } from "node:net";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
-import { sendEmail } from "../../src/lib/email.ts";
+import { notifySignInMethodAdded, sendEmail } from "../../src/lib/email.ts";
 import { testEnvironment } from "../env.ts";
+
+test("a failed after() call does not interrupt sign-in method linking", async (t) => {
+  // Native Node needs the extension. Ensure the import succeeds before testing after().
+  const hooks = registerHooks({
+    resolve: (specifier, context, next) =>
+      next(specifier === "next/server" ? "next/server.js" : specifier, context),
+  });
+  t.after(() => hooks.deregister());
+  await import("next/server");
+
+  t.mock.property(process, "env", {
+    ...testEnvironment(process.env),
+    EMAIL_FROM: "sender@example.com",
+    SMTP_HOST: "127.0.0.1",
+    SMTP_PORT: "1025",
+  });
+  const { mock } = t.mock.method(process.stderr, "write", () => true);
+
+  // Calling after() outside a request throws.
+  await notifySignInMethodAdded("reader@example.com", "GitHub");
+  deepStrictEqual(
+    mock.calls.map((call) => call.arguments[0]),
+    ["Could not schedule a sign-in method notification.\n"],
+  );
+});
 
 test("SMTP rejection stays private and the sender tries the recipient only once", async (t) => {
   const to = "reader@example.com";
