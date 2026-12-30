@@ -39,8 +39,11 @@ same [configuration](../biome.json) governs command-line checks.
 
 ## Coding conventions
 
-- Use kebab-case for files and directories, camelCase for functions and variables, and PascalCase
-  for components and types. Preserve framework-required filenames.
+- Use kebab-case for files and directories and PascalCase for components and types. Preserve
+  framework-required names.
+- Use `UPPER_SNAKE_CASE` for module-level constants intended to stay fixed, such as `IMAGE_HOSTS`.
+  Use camelCase for functions, local variables, runtime values and mutable collections, even when
+  declared with `const`.
 - Use direct named React imports in one declaration per module. Keep file directives together with
   no blank line before imports. Leave one blank line after the import block.
 - Declare components at module scope, with one primary component per file. Use named arrow functions

@@ -27,11 +27,12 @@ untrusted. See [Next.js authentication guidance](https://nextjs.org/docs/app/gui
 
 The [Next.js configuration](../next.config.ts) applies the
 [response headers](https://nextjs.org/docs/app/api-reference/config/next-config-js/headers) to every
-path. Block framing and content sniffing, limit cross-origin referrer details and disable camera,
-microphone and geolocation access. The content security policy blocks base URL changes and embedded
-objects, and limits form submissions to the same origin. Keep the framework signature and production
-browser source maps disabled. The [HTTP regression](../tests/e2e/headers.http.ts) checks both
-successful and missing pages.
+path. These headers block framing, prevent content sniffing and limit cross-origin referrer details.
+In supporting browsers, `Permissions-Policy` disables the camera, microphone, geolocation, Payment
+Request and WebUSB APIs. The content security policy blocks base URL changes and embedded objects,
+and limits form submissions to the same origin. Keep the framework signature and production browser
+source maps disabled. The [HTTP regression](../tests/e2e/headers.http.ts) checks both successful and
+missing pages.
 
 For public deployments, put a
 [reverse proxy](https://nextjs.org/docs/app/guides/self-hosting#reverse-proxy) in front of the
@@ -57,6 +58,49 @@ Session reads already make the home, account and admin pages dynamic. The
 new pages that would otherwise render at build time. Avoid caching HTML across requests at a reverse
 proxy or CDN. The [browser tests](../tests/e2e/csp.spec.ts) check nonce freshness, the rendered
 scripts and enforcement.
+
+### Testing stricter rules with CSP reports
+
+Set `REPORT_ONLY_CSP.enabled` to `true` in [security-headers.ts](../src/lib/security-headers.ts),
+rebuild and deploy over HTTPS. The browser reports what the proposed rules would block while the
+existing policy stays enforced. Reporting is off by default. The
+[receiver](../src/app/api/csp-report/route.ts) returns 404 for `POST /api/csp-report` when disabled.
+
+1. Verify delivery on staging. Temporarily set the report-only `img-src` to `'none'`, rebuild and
+   load a page with an image, such as the Google sign-in button. The image should still appear.
+2. Search the application service logs or
+   [Vercel runtime logs](https://vercel.com/docs/logs/runtime) for `[csp-report]`. Allow time for
+   the browser to send a batch. For example, a page at `https://app.example.com/` could produce the
+   following entry.
+
+   ```text
+   [csp-report] img-src would block https://app.example.com on /
+   ```
+
+3. Restore the proposed rule and rebuild. Exercise sign-in, linking and the affected pages.
+   Investigate unexpected destinations before allowing them. Browsers can drop reports, so a quiet
+   log alone cannot confirm that a rule is safe.
+4. Move verified restrictions into `BASE_CONTENT_SECURITY_POLICY.value`, preserving the existing
+   rules and nonce handling. Disable reporting when finished, rebuild and retest.
+
+The public receiver accepts
+[Reporting API batches](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/report-to)
+and
+[legacy reports](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/report-uri)
+up to 16 KiB per request. Treat reports as untrusted. The [logger](../src/lib/csp.ts) records only
+the directive, destination origin or category, and page group. A browser can name a more specific
+[effective directive](https://www.w3.org/TR/CSP3/#directive-fallback-list). For example, a
+`style-src` rule can produce a `style-src-attr` report for an inline style. Each process logs up to
+30 distinct summaries per minute. Keep request bodies out of proxy and monitoring logs.
+
+The browser checks `img-src` against the URL it loads. For an optimized image, this is usually
+`/_next/image` on your own site. [`IMAGE_HOSTS`](../src/lib/image-hosts.ts) starts empty and limits
+the initial remote URL to listed HTTPS hosts. For shared hosts, restrict the
+[remote pattern](https://nextjs.org/docs/app/api-reference/components/image#remotepatterns) to the
+port, paths and query strings you need. Next.js follows up to three redirects by default without
+rechecking the destination against those patterns. Set
+[`images.maximumRedirects`](https://nextjs.org/docs/app/api-reference/components/image#maximumredirects)
+to `0` if the optimizer must fetch only the original URL.
 
 ### HTTP Strict Transport Security
 

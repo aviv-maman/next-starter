@@ -1,4 +1,4 @@
-import { equal, match } from "node:assert/strict";
+import { equal, match, ok } from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempDisposableSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -30,7 +30,10 @@ test("editor discovery loads the config without a launcher and finds both browse
   );
   match(output, /home\.spec\.ts/);
   match(output, /retry\.spec\.ts/);
-  equal(output.match(/headers\.http\.ts/g)?.length, 1);
+  const http = output.split("\n").filter((line) => line.includes("headers.http.ts"));
+  ok(http.length > 0);
+  for (const line of http) match(line, /^\s*\[http\]/);
+  equal(new Set(http).size, http.length);
 });
 
 test("nested suite names cannot select the wrong test application", () => {
