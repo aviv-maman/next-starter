@@ -2,8 +2,6 @@
 
 ## Email sign-in
 
-- **Email delivery** — Set up email delivery for sign-in codes, account recovery and security
-  notifications.
 - **Email OTP sign-in** — Let users sign in with a one-time code sent to their email address.
 
 ## Account security

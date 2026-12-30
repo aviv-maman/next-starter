@@ -31,6 +31,42 @@ export function databaseSsl(url: string): false | "verify-full" {
   return hostname === "127.0.0.1" || hostname === "[::1]" ? false : "verify-full";
 }
 
+const emailSchema = z.object({
+  EMAIL_FROM: z.email(),
+  SMTP_HOST: z.union([z.string().regex(z.regexes.domain), z.literal(["127.0.0.1", "::1"])]),
+  SMTP_PASSWORD: z.string().default(""),
+  SMTP_PORT: z
+    .string()
+    .regex(/^[1-9]\d{0,4}$/)
+    .transform(Number)
+    .pipe(z.int().max(65_535)),
+  SMTP_USER: z.string().trim().default(""),
+});
+
+export function getEmailConfig(
+  source: Record<string, string | undefined>,
+): z.infer<typeof emailSchema> | undefined {
+  if (!Object.keys(emailSchema.shape).some((name) => source[name])) return;
+
+  const result = emailSchema.safeParse(source);
+  if (!result.success) {
+    const names = result.error.issues.map((issue) => issue.path[0]);
+
+    throw new Error(`Invalid environment variables: ${names.join(", ")}`);
+  }
+
+  const env = result.data;
+  if (env.SMTP_HOST === "127.0.0.1" || env.SMTP_HOST === "::1") {
+    if (env.SMTP_USER || env.SMTP_PASSWORD || env.SMTP_PORT === 465) {
+      throw new Error("Use an SMTP hostname for authenticated or implicit TLS connections.");
+    }
+  } else if (!env.SMTP_USER || !env.SMTP_PASSWORD.trim()) {
+    throw new Error("Set both SMTP_USER and SMTP_PASSWORD for remote email delivery.");
+  }
+
+  return env;
+}
+
 const schema = z.object({
   ADMIN_USER_IDS: z
     .string()
@@ -80,6 +116,7 @@ export function validateRuntimeEnv(
   if (!result.data.GITHUB_CLIENT_ID && !result.data.GOOGLE_CLIENT_ID) {
     throw new Error("Configure at least one sign-in provider.");
   }
+  getEmailConfig(source);
 
   return result.data;
 }

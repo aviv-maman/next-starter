@@ -47,6 +47,52 @@ Startup rejects values shorter than 32 characters. Keep migration credentials se
 | `REGISTRATION_MODE`                        | Required. See [registration](04-authentication.md#registration) for exact values.                               |
 | `ADMIN_USER_IDS`                           | Optional. See [administrators](04-authentication.md#administrators) for the list format.                        |
 
+## Optional email delivery
+
+Leave all five email settings empty or unset to disable delivery. GitHub and Google work without
+email. Configuring SMTP leaves the available sign-in methods unchanged.
+
+To use a provider, verify your sending domain and set these variables on the server. Restart after
+changes. Startup checks the settings without contacting the provider.
+
+| Variable        | Value                                                              |
+| --------------- | ------------------------------------------------------------------ |
+| `EMAIL_FROM`    | One authorized sender address, such as `accounts@auth.example.com` |
+| `SMTP_HOST`     | Provider's DNS name, such as `smtp.example.com`                    |
+| `SMTP_PORT`     | `465` for implicit TLS or `587` for STARTTLS                       |
+| `SMTP_USER`     | SMTP username                                                      |
+| `SMTP_PASSWORD` | SMTP password or a sending key supplied by the provider            |
+
+The starter configures [Nodemailer](https://nodemailer.com/smtp) to require STARTTLS on every
+provider port except 465. Keep credentials private and use a key restricted to sending from your
+domain when available.
+
+If the password contains `$`, set `SMTP_PASSWORD` in the server's process environment and omit it
+from all loaded `.env` files. Even a blank entry can trigger
+[Next.js variable expansion](https://nextjs.org/docs/app/guides/environment-variables#referencing-other-variables).
+If you supply the password only in `.env.local`, escape each literal `$` as `\$` for Next.js.
+[Node's `--env-file`](https://nodejs.org/api/cli.html#--env-filefile) keeps that backslash.
+
+For local development, use a mail catcher such as [Mailpit](https://mailpit.axllent.org/docs/). Bind
+its SMTP service and inbox to loopback only. Set `EMAIL_FROM=sender@example.com`,
+`SMTP_HOST=127.0.0.1` and `SMTP_PORT=1025`. Leave both credentials empty. Only `127.0.0.1` and `::1`
+allow this setup. Use synthetic addresses and check the inbox at `http://127.0.0.1:8025`.
+
+Call [`sendEmail`](../src/lib/email.ts) from server code with one recipient and a translated subject
+and plain-text body. Use this check only with the local mail catcher. Confirm that the shell and
+`.env.local` point to loopback and leave both credentials empty. Start
+`node --conditions=react-server --env-file=.env.local` from the project root and run the following
+in the Node.js prompt.
+
+```js
+const { sendEmail } = await import("./src/lib/email.ts");
+await sendEmail({ to: "reader@example.com", subject: "Delivery check", text: "Test message" });
+```
+
+Success means the SMTP server accepted the message. Check the inbox separately. The sender stops
+waiting after 10 seconds. A lost reply can leave acceptance uncertain, so it never retries
+automatically.
+
 ## Choose a database
 
 Use one of these example entries, replacing the placeholders with the deployment's values. Encode
