@@ -199,7 +199,7 @@ Stop startup if the variable is missing, empty or invalid. There is no runtime f
 Better Auth 1.7.32 commits the new user and their link to GitHub before starting the session
 transaction. If session creation fails, the user is already registered. They can sign in with the
 same GitHub account even if an operator changes `REGISTRATION_MODE` to `closed` before they retry.
-When upgrading Better Auth, run [`bun run test:auth`](../tests/auth/auth.test.ts) to verify both
+When upgrading Better Auth, run [`npm run test:auth`](../tests/auth/auth.test.ts) to verify both
 transactions.
 
 The [server](../src/lib/auth.ts) enforces the active mode when GitHub returns, even for direct
@@ -281,11 +281,11 @@ Use this flow to restrict new registrations without setting up email delivery or
 invitation is transferable. Anyone with the code and a GitHub account can use it once.
 
 1. Set `DATABASE_URL` for the [invitation operator](06-configuration.md#invitation-operator) in a
-   private shell. From the project root, run `bun run invite`.
+   private shell. From the project root, run `npm run invite`.
 2. Save the ID for revocation. Share only the code over a private channel. The command displays the
    code once and prints its UTC expiry, seven days after issuance. If you lose it, revoke it and
    issue another.
-3. To revoke an unused invitation, run `bun run invite revoke <id>` with the saved ID. Keep the
+3. To revoke an unused invitation, run `npm run invite -- revoke <id>` with the saved ID. Keep the
    secret code out of command arguments and logs.
 
 The [operator command](../scripts/invite.ts) generates 32 random bytes. PostgreSQL stores the

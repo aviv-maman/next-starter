@@ -27,11 +27,8 @@ jobs:
         with:
           node-version-file: .node-version
           package-manager-cache: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      - run: bun run check
+      - run: npm ci
+      - run: npm run check
       - name: Set up PostgreSQL 19
         run: |
           pg_bin=/usr/lib/postgresql/19/bin
@@ -44,7 +41,7 @@ jobs:
       - name: Check migrations, application access and TLS on disposable PostgreSQL
         run: |
           postgres --version
-          bun run test:db
-      - run: bun run playwright install --with-deps chromium webkit
-      - run: bun run test:auth
-      - run: bun run test:e2e
+          npm run test:db
+      - run: npm exec -- playwright install --with-deps chromium webkit
+      - run: npm run test:auth
+      - run: npm run test:e2e

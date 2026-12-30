@@ -13,7 +13,7 @@ try {
     process.stdout.write(revoked ? "Invitation revoked.\n" : "Invitation not found.\n");
     if (!revoked) process.exitCode = 1;
   } else {
-    process.stderr.write("Usage: bun run invite [revoke <id>]\n");
+    process.stderr.write("Usage: npm run invite [-- revoke <id>]\n");
     process.exitCode = 1;
   }
 } catch {

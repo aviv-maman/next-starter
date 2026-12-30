@@ -82,7 +82,7 @@ Choose one database setup for local development.
 - [Native PostgreSQL 19](#native-postgresql-19) runs directly on your computer.
 - [Docker Compose](#docker-compose) runs PostgreSQL 19 in a container with its own storage.
 
-Both options run Next.js on your computer with `bun run dev`.
+Both options run Next.js on your computer with `npm run dev`.
 
 ### Native PostgreSQL 19
 
@@ -124,7 +124,7 @@ the provider's controls. The examples assume the default `public` schema.
 
 1. Supply the migration connection only to the migration process. Verify its target with
    `SELECT current_database(), current_user;` and check the host and port.
-2. Apply committed SQL with `bun run db:migrate`. Check the migration history.
+2. Apply committed SQL with `npm run db:migrate`. Check the migration history.
    [Drizzle Kit](https://orm.drizzle.team/docs/drizzle-kit-migrate) uses the selected configuration.
 3. As the object owner, [grant](https://www.postgresql.org/docs/current/sql-grant.html) the runtime
    role the required table and sequence privileges. Review grants for new objects after each schema
@@ -203,7 +203,7 @@ Keep any existing password file.
    command at a time. Choose separate passwords for the migrator and the app. Exit with `\q`.
 2. On the host, set `MIGRATION_DATABASE_URL` to
    `postgresql://starter_migrator:<password>@127.0.0.1:5434/starter` in a separate shell. Run
-   `bun run db:migrate`, then close that shell.
+   `npm run db:migrate`, then close that shell.
 3. Run `docker compose exec db psql -U starter_migrator -d starter` and apply the
    [runtime grants](#runtime-grants). For invitation mode, use
    `docker compose exec db psql -U postgres -d starter` for the
@@ -231,7 +231,7 @@ production database.
 
 Keep one `initial` migration while every database can be recreated. After a
 [schema change](03-database.md#migration-ownership), move the previous migration folder outside
-`drizzle/` and run `bun run db:generate --name initial`. Review the SQL and test it on a fresh
+`drizzle/` and run `npm run db:generate -- --name initial`. Review the SQL and test it on a fresh
 disposable database. Recreate any disposable database that used the old baseline before applying its
 replacement. Commit the replacement SQL and snapshot with the schema.
 

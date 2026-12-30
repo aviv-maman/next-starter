@@ -9,9 +9,9 @@ build private until the [release checks](docs/07-security.md#release-checks) pas
 
 ## Run locally
 
-Use the [Node.js version](.node-version) and [Bun version](package.json) pinned in the repository.
+Use the [pinned Node.js version](.node-version) and the npm version bundled with it.
 
-1. Run `bun install --frozen-lockfile`.
+1. Run `npm ci`.
 2. Choose [Native PostgreSQL 19](docs/06-configuration.md#native-postgresql-19) or
    [Docker Compose](docs/06-configuration.md#docker-compose) and follow the setup instructions to
    create the database roles and apply migrations.
@@ -19,15 +19,15 @@ Use the [Node.js version](.node-version) and [Bun version](package.json) pinned 
    GitHub credentials and registration mode. See [configuration](docs/06-configuration.md).
 4. For a new account in invitation mode, [issue a code](docs/04-authentication.md#invitation-codes)
    in a separate operator shell.
-5. Run `bun run dev` with the application role and open [the home page](http://127.0.0.1:3000).
+5. Run `npm run dev` with the application role and open [the home page](http://127.0.0.1:3000).
 
 Edit [the page](src/app/page.tsx) or [its English messages](messages/en.json). See the
 [starter guide](docs/README.md) for the application structure and conventions.
 
 ## Verify changes
 
-- Enable [Git hooks](https://git-scm.com/docs/githooks) once per clone with `bun run hooks:install`.
-- Install browsers once with `bun run playwright install chromium firefox webkit`.
-- Run `bun run check` for lint, type checks and unit tests.
-- Before review, also run `bun run test:db`, `bun run test:auth` and `bun run test:e2e`. See
+- Enable [Git hooks](https://git-scm.com/docs/githooks) once per clone with `npm run hooks:install`.
+- Install browsers once with `npm exec -- playwright install chromium firefox webkit`.
+- Run `npm run check` for lint, type checks and unit tests.
+- Before review, also run `npm run test:db`, `npm run test:auth` and `npm run test:e2e`. See
   [delivery](docs/05-delivery.md#verification) for prerequisites.
