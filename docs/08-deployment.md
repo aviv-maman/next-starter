@@ -20,8 +20,10 @@ Review the [two-year HSTS policy](07-security.md#http-strict-transport-security)
 2. Run `npm ci` and `npm run build` in the project directory.
 3. [Prepare PostgreSQL](06-configuration.md#prepare-postgresql) and set the
    [runtime variables](06-configuration.md#environment-files) in the app service. Use
-   `BETTER_AUTH_URL=https://app.example.com` and register
-   `https://app.example.com/api/auth/callback/github` with the GitHub OAuth app.
+   `BETTER_AUTH_URL=https://app.example.com`. Register the
+   [callback](06-configuration.md#environment-files) for each enabled provider using this origin.
+   GitHub uses `https://app.example.com/api/auth/callback/github` and Google uses
+   `https://app.example.com/api/auth/callback/google`.
 4. Run `npm run start` as a non-root service with `PORT=3000`. The app listens on `127.0.0.1`.
 5. With the [official Caddy service](https://caddyserver.com/docs/running#using-the-service)
    running, save the edited example as `/etc/caddy/Caddyfile`. Validate it before reloading.
@@ -93,11 +95,21 @@ command.
 Use [64-bit Raspberry Pi OS](https://www.raspberrypi.com/software/operating-systems/) and install
 the project dependencies on the Pi. For a public site, follow the steps above.
 
-For home use only, point a local name such as `app.home.arpa` at the Pi. Use that name in Caddy,
-`BETTER_AUTH_URL` and the GitHub callback. GitHub sign-in still needs internet access. Each device
-needs to trust
-[Caddy's local root certificate](https://caddyserver.com/docs/automatic-https#local-https). Browsers
-ignore HSTS on IP addresses.
+For home use, resolve the app hostname to the Pi's private IP address through local DNS. Keep public
+access closed. Both sign-in providers still need internet access.
+
+- With GitHub alone, you can use `app.home.arpa`. Set `BETTER_AUTH_URL=https://app.home.arpa` and
+  register `https://app.home.arpa/api/auth/callback/github` with GitHub.
+- If Google is enabled, use a hostname under a domain you own that meets
+  [Google's redirect URI rules](https://developers.google.com/identity/protocols/oauth2/web-server#uri-validation).
+  Set `BETTER_AUTH_URL` to that HTTPS origin and register the exact Google callback, for example
+  `https://app.example.com/api/auth/callback/google`. If GitHub is also enabled, register its
+  callback on the same origin.
+
+Use the chosen hostname in the Caddyfile. For locally issued certificates, add
+[`tls internal`](https://caddyserver.com/docs/caddyfile/directives/tls) inside the site block and
+trust [Caddy's local root certificate](https://caddyserver.com/docs/automatic-https#local-https) on
+each device.
 
 ## Verify the deployment
 
@@ -109,8 +121,9 @@ curl -sSI https://app.example.com/missing
 
 Expect an HTTP redirect to HTTPS without HSTS. Both HTTPS responses (200 and 404) should include
 exactly one `Strict-Transport-Security: max-age=63072000` from [Next.js](../next.config.ts) and
-`Cache-Control` with `private` and `no-store`. Test GitHub sign-in, saving a display name and
-sign-out.
+`Cache-Control` with `private` and `no-store`. Test sign-in with each enabled provider, saving a
+display name and signing out. With both enabled, connect the second provider from account settings
+and confirm that both sign-ins reach the same user ID.
 
 In a disposable staging setup, stop the app and request a page through Caddy with synthetic values
 in the query string and `Invitation-Code` header. Confirm Caddy records the 502 error without the

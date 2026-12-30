@@ -9,6 +9,7 @@ import {
   browserURL,
   prepareBrowserBuild,
   projectRoot,
+  type TestProvider,
   unusedDatabase,
 } from "./env.ts";
 
@@ -25,7 +26,7 @@ type StartServer = (
 ) => Promise<void>;
 
 export type Application = {
-  createServer: (database: string) => StartServer;
+  createServer: (database: string, providers?: readonly TestProvider[]) => StartServer;
   directory: string;
 };
 
@@ -68,9 +69,9 @@ export async function buildApplication(
   const [code] = await once(child, "close");
   if (code !== 0) throw new Error("Test application build failed");
 
-  function createServer(database: string): StartServer {
-    const env = { ...buildEnv, ...authEnvironment(url.origin, database) };
-    const github = pathToFileURL(resolve(projectRoot, "tests/github.ts")).href;
+  function createServer(database: string, providers?: readonly TestProvider[]): StartServer {
+    const env = { ...buildEnv, ...authEnvironment(url.origin, database, providers) };
+    const oauth = pathToFileURL(resolve(projectRoot, "tests/oauth.ts")).href;
 
     return async (
       lifetime,
@@ -79,7 +80,7 @@ export async function buildApplication(
     ) => {
       const server = spawn(
         process.execPath,
-        ["--import", github, cli, "start", "--hostname", url.hostname, "--port", url.port || "80"],
+        ["--import", oauth, cli, "start", "--hostname", url.hostname, "--port", url.port || "80"],
         {
           cwd: app.path,
           env: {

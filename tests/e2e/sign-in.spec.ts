@@ -13,7 +13,7 @@ test("sign-in disables submission while pending and lets the user retry after a 
   });
   await page.goto("/account");
   await expect(page).toHaveURL("/");
-  const button = page.getByRole("button", { name: messages.Home.signIn });
+  const button = page.getByRole("button", { name: /GitHub/ });
   const status = page.getByRole("status");
   await page.keyboard.press("Tab");
   await expect(button).toBeFocused();

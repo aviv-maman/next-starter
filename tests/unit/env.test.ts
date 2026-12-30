@@ -8,17 +8,18 @@ import {
 import nextConfig from "../../next.config.ts";
 import { databaseSsl, validateRuntimeEnv } from "../../src/env.ts";
 
-const runtime = {
+const required = {
   BETTER_AUTH_SECRET: "s".repeat(32),
   BETTER_AUTH_URL: "https://app.example.com",
   DATABASE_URL: "postgresql://localhost/starter",
-  GITHUB_CLIENT_ID: "test",
-  GITHUB_CLIENT_SECRET: "test",
   REGISTRATION_MODE: "invitation",
 };
+const github = { GITHUB_CLIENT_ID: "github", GITHUB_CLIENT_SECRET: "sentinel" };
+const google = { GOOGLE_CLIENT_ID: "google", GOOGLE_CLIENT_SECRET: "sentinel" };
+const runtime = { ...required, ...github };
 
-test("startup requires the database, GitHub settings and an explicit registration mode", () => {
-  for (const field of Object.keys(runtime)) {
+test("startup requires the database, auth settings and an explicit registration mode", () => {
+  for (const field of Object.keys(required)) {
     for (const value of [undefined, "", " "]) {
       throws(() => validateRuntimeEnv({ ...runtime, [field]: value }), {
         message: `Invalid environment variables: ${field}`,
@@ -36,6 +37,21 @@ test("startup requires the database, GitHub settings and an explicit registratio
 
   for (const mode of ["", " ", "Open", "closed ", "unknown"]) {
     throws(() => validateRuntimeEnv({ ...runtime, REGISTRATION_MODE: mode }), /REGISTRATION_MODE/);
+  }
+});
+
+test("either or both providers can be enabled, with no partial credentials", () => {
+  throws(() => validateRuntimeEnv(required), /at least one sign-in provider/);
+  equal(validateRuntimeEnv(runtime).GOOGLE_CLIENT_ID, "");
+  equal(validateRuntimeEnv({ ...required, ...google }).GITHUB_CLIENT_ID, "");
+  const both = { ...github, ...google };
+  equal(validateRuntimeEnv({ ...required, ...both }).GOOGLE_CLIENT_ID, "google");
+  for (const field of Object.keys(both)) {
+    for (const value of [undefined, " "]) {
+      throws(() => validateRuntimeEnv({ ...required, ...both, [field]: value }), {
+        message: /^(?!.*sentinel).*CLIENT_/,
+      });
+    }
   }
 });
 

@@ -171,7 +171,7 @@ test("personal session management", async (t) => {
           contentType: "text/html",
         });
       });
-      await button(profile, labels.reauthenticate).click();
+      await button(profile, labels.reauthenticate.replace("{provider}", "GitHub")).click();
       await profile.getByRole("link", { name: "Approve sign-in" }).click();
       await expect(list.getByLabel(labels.confirmAll)).toBeVisible();
       await expect(draft).toHaveValue(name);

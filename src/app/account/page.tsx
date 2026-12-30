@@ -4,7 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { AuthForm } from "@/features/auth/auth-form";
-import { getAccountSession } from "@/features/auth/session";
+import { getAccountSession, getLinkedProviders, getSignInProviders } from "@/features/auth/session";
 import { SessionStatus } from "@/features/auth/session-status";
 import { permissions } from "@/lib/permissions";
 import { DisplayNameForm } from "./display-name-form";
@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AccountPage({
   searchParams,
 }: PageProps<"/account">): Promise<ReactElement> {
-  const [session, t, format, { sessions }] = await Promise.all([
+  const [session, t, format, { error, sessions }] = await Promise.all([
     getAccountSession(),
     getTranslations(),
     getFormatter(),
@@ -37,6 +37,19 @@ export default async function AccountPage({
   }
   if (!session) redirect("/");
   const { user } = session;
+  const providers = await getSignInProviders();
+  const linked = await getLinkedProviders().catch(() => {
+    process.stderr.write("Could not load sign-in methods.\n");
+
+    return undefined;
+  });
+  const connected = providers.filter(({ id }) => linked?.has(id));
+  const available = linked ? providers.filter(({ id }) => !linked.has(id)) : [];
+  const canLink = available.length > 0 && connected.length > 0;
+  let linkError = "";
+  if (error === "email_does_not_match") linkError = t("Account.emailMismatch");
+  else if (error === "access_denied") linkError = t("Account.linkCancelled");
+  else if (error !== undefined) linkError = t("Account.linkFailed");
 
   return (
     <main>
@@ -64,9 +77,41 @@ export default async function AccountPage({
         <dd>
           <code>{user.id}</code>
         </dd>
-        <dt>{t("Account.method")}</dt>
-        <dd>GitHub</dd>
       </dl>
+      <section aria-labelledby="sign-in-methods">
+        <h2 id="sign-in-methods">{t("Account.methods")}</h2>
+        {connected.length > 0 ? (
+          <ul>
+            {connected.map(({ id, name }) => (
+              <li key={id}>{name}</li>
+            ))}
+          </ul>
+        ) : (
+          <p>{t("Account.methodsUnavailable")}</p>
+        )}
+        {canLink && session.isFresh ? (
+          <>
+            <p>{t("Account.linkHint")}</p>
+            <AuthForm
+              failure={t("Account.linkFailed")}
+              initialMessage={linkError}
+              operation="link"
+              pendingLabel={t("Home.signingIn")}
+              providers={available.map(({ id, name }) => ({
+                id,
+                label: t("Account.connect", { provider: name }),
+              }))}
+              rateLimited={t("Auth.rateLimited")}
+              sessionId={session.id}
+            />
+          </>
+        ) : (
+          <>
+            {canLink && <p>{t("Account.linkRequiresSignIn")}</p>}
+            {linkError && <p role="status">{linkError}</p>}
+          </>
+        )}
+      </section>
       <section aria-labelledby="current-session">
         <h2 id="current-session">{t("Account.session")}</h2>
         <noscript>
@@ -94,7 +139,7 @@ export default async function AccountPage({
       </section>
       <section aria-labelledby="other-sessions">
         <h2 id="other-sessions">{t("Account.otherSessions")}</h2>
-        <OtherSessions notice={sessions} session={session} />
+        <OtherSessions notice={sessions} providers={connected} session={session} />
       </section>
       <SessionStatus
         failure={t("Auth.sessionError")}

@@ -12,7 +12,7 @@ if (typeof window !== "undefined") {
 }
 
 const authClient = createAuthClient();
-export const { signIn, signOut } = authClient;
+export const { linkSocial, signIn, signOut } = authClient;
 
 let checkedInitialSession = false;
 

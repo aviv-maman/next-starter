@@ -2,12 +2,16 @@ import type { FC, ReactElement } from "react";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { listActiveSessions } from "@/db/sessions";
 import { AuthForm } from "@/features/auth/auth-form";
-import type { Session } from "@/features/auth/session";
+import type { Session, SignInProvider } from "@/features/auth/session";
 import { type SessionControl, SessionForms } from "./session-forms";
 
-type OtherSessionsProps = Readonly<{ notice: string | string[] | undefined; session: Session }>;
+type OtherSessionsProps = Readonly<{
+  notice: string | string[] | undefined;
+  providers: readonly SignInProvider[];
+  session: Session;
+}>;
 
-export const OtherSessions: FC<OtherSessionsProps> = async ({ notice, session }) => {
+export const OtherSessions: FC<OtherSessionsProps> = async ({ notice, providers, session }) => {
   const [t, format, sessions] = await Promise.all([
     getTranslations(),
     getFormatter(),
@@ -20,15 +24,20 @@ export const OtherSessions: FC<OtherSessionsProps> = async ({ notice, session })
       : undefined,
   ]);
   if (!session.isFresh) {
+    if (providers.length === 0) return <p>{t("Account.sessionsUnavailable")}</p>;
+
     return (
       <>
         <p>{t("Account.recentSignIn")}</p>
         <p>{t("Account.reauthWarning")}</p>
         <AuthForm
           failure={t("Home.failed")}
-          label={t("Account.reauthenticate")}
           operation="sign-in"
           pendingLabel={t("Home.signingIn")}
+          providers={providers.map(({ id, name }) => ({
+            id,
+            label: t("Account.reauthenticate", { provider: name }),
+          }))}
           rateLimited={t("Auth.rateLimited")}
         />
       </>

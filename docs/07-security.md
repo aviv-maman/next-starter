@@ -9,7 +9,7 @@ codes and secrets from logs, error messages, traces and build artifacts. Redact 
 [operator command](04-authentication.md#invitation-codes) out of CI logs and terminal recordings.
 Use synthetic credentials for automated checks. Review generated files before committing.
 
-GitHub sends a temporary authorization code and state in the OAuth callback URL. The
+OAuth providers send a temporary authorization code and state in the callback URL. The
 [Next.js request filter](../next.config.ts) omits callback paths from the
 [development request log](https://nextjs.org/docs/app/api-reference/config/next-config-js/logging).
 Directory searches can contain names or emails. The development filter also omits `/admin`. Server
@@ -99,7 +99,10 @@ the user. Sign-in uses the
 [public profile](https://docs.github.com/en/rest/users/users#get-the-authenticated-user) and
 requests only
 [email access](https://docs.github.com/en/rest/users/emails#list-email-addresses-for-the-authenticated-user).
-Keep provider credentials separate from application permissions.
+Google uses `openid`, `email` and `profile` for sign-in. The server accepts the authorization code
+flow and rejects client-supplied scopes, extra OAuth parameters and direct Google ID token sign-in.
+Keep provider credentials separate from application permissions. Follow the
+[account linking policy](04-authentication.md#connect-another-sign-in-method) when adding providers.
 
 Verify access through direct requests as well as the UI. Cover denied registration, invitation
 reuse, sign-out, session revocation, removal of an administrator and disabled admin endpoints. Test

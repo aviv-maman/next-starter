@@ -6,6 +6,7 @@ import {
   APIError,
   addOAuthServerContext,
   createAuthMiddleware,
+  getAuthoritativeSessionFromCtx,
   getOAuthState,
   isAPIError,
 } from "better-auth/api";
@@ -31,7 +32,13 @@ export function isAdmin(userId: string): boolean {
   return env.ADMIN_USER_IDS.includes(userId);
 }
 
-const githubCallback = new AsyncLocalStorage<{
+export function isFreshSession(createdAt: Date): boolean {
+  const { freshAge } = auth.options.session;
+
+  return freshAge === 0 || Date.now() - createdAt.getTime() < freshAge * 1000;
+}
+
+const oauthCallback = new AsyncLocalStorage<{
   headers: Headers;
   redeem?: () => Promise<boolean>;
 }>();
@@ -48,33 +55,33 @@ async function getStoredSession(headers: Headers): Promise<Session | null> {
 }
 
 // Keep each OAuth callback's registration and session replacement scoped to its request.
-export function handleGitHubCallback(request: Request): Promise<Response> {
-  return githubCallback.run({ headers: request.headers }, () => auth.handler(request));
+export function handleOAuthCallback(request: Request): Promise<Response> {
+  return oauthCallback.run({ headers: request.headers }, () => auth.handler(request));
 }
 
 const authDatabase: typeof database = (options) => {
   const adapter = database(options);
   const transaction = adapter.transaction;
   adapter.transaction = async (work) => {
-    const callback = githubCallback.getStore();
+    const callback = oauthCallback.getStore();
     if (!callback || env.REGISTRATION_MODE !== "invitation") return transaction(work);
     const id = (await getOAuthState())?.serverContext?.invitationId;
     if (typeof id !== "string") return transaction(work);
 
     // Better Auth's consumeOne cannot return a SQL expression. Bind the user hook and
-    // Better Auth's writes to the same Drizzle transaction, after GitHub verification.
+    // Better Auth's writes to the same Drizzle transaction, after provider verification.
     return getDb().transaction((tx) => {
       const redeem = (): Promise<boolean> => redeemInvitation(tx, id);
       const authTx = drizzleAdapter(tx, adapterConfig)(options);
 
-      return githubCallback.run({ ...callback, redeem }, () => work(authTx));
+      return oauthCallback.run({ ...callback, redeem }, () => work(authTx));
     });
   };
 
   const update = adapter.update;
   adapter.update = (input) => {
     // The plugin clears an expired ban during sign-in. Never clear a newer ban.
-    if (input.model !== "user" || input.update.banned !== false || !githubCallback.getStore())
+    if (input.model !== "user" || input.update.banned !== false || !oauthCallback.getStore())
       return update(input);
 
     return update({
@@ -85,7 +92,7 @@ const authDatabase: typeof database = (options) => {
 
   const create = adapter.create;
   adapter.create = async (input) => {
-    const headers = githubCallback.getStore()?.headers;
+    const headers = oauthCallback.getStore()?.headers;
     if (input.model !== "session" || !headers) return create(input);
     try {
       const userId: unknown = input.data.userId;
@@ -153,12 +160,24 @@ const browserSession = createAuthMiddleware(async (ctx) => {
   });
 });
 
+// Better Auth 1.7 encrypts access and refresh tokens. We don't need the ID token after sign-in.
+const discardIdToken = async (): Promise<{ data: { idToken: null } }> => ({
+  data: { idToken: null },
+});
+
 export const auth = betterAuth({
-  account: { accountLinking: { enabled: false }, encryptOAuthTokens: true },
+  account: {
+    accountLinking: { allowDifferentEmails: false, disableImplicitLinking: true, enabled: true },
+    encryptOAuthTokens: true,
+  },
   advanced: { database: { joins: true } },
   baseURL: env.BETTER_AUTH_URL,
   database: authDatabase,
   databaseHooks: {
+    account: {
+      create: { before: discardIdToken },
+      update: { before: discardIdToken },
+    },
     user: {
       create: {
         before: async () => {
@@ -166,7 +185,7 @@ export const auth = betterAuth({
           if (env.REGISTRATION_MODE === "closed") {
             throw new APIError("FORBIDDEN", { code: "signup_disabled" });
           }
-          if (!(await githubCallback.getStore()?.redeem?.())) {
+          if (!(await oauthCallback.getStore()?.redeem?.())) {
             throw new APIError("FORBIDDEN", { code: "INVITATION_REQUIRED" });
           }
         },
@@ -176,10 +195,22 @@ export const auth = betterAuth({
   hooks: {
     after: browserSession,
     before: createAuthMiddleware(async (ctx) => {
-      // Only the application chooses GitHub permissions and OAuth state.
-      if (ctx.path === "/sign-in/social") {
+      // Only the application chooses OAuth permissions and state.
+      if (ctx.path === "/sign-in/social" || ctx.path === "/link-social") {
         if (ctx.body.scopes || ctx.body.additionalParams || ctx.body.additionalData) {
           throw new APIError("BAD_REQUEST");
+        }
+        if (ctx.path === "/link-social") {
+          const current = await getAuthoritativeSessionFromCtx(ctx);
+          if (!current) throw new APIError("UNAUTHORIZED");
+          if (
+            ctx.headers?.get("expected-session-id") !== current.session.id ||
+            !isFreshSession(current.session.createdAt)
+          ) {
+            throw new APIError("FORBIDDEN", { code: "SESSION_NOT_FRESH" });
+          }
+
+          return;
         }
         const code = ctx.headers?.get("invitation-code");
         if (env.REGISTRATION_MODE === "invitation" && code) {
@@ -214,7 +245,25 @@ export const auth = betterAuth({
       clientSecret: env.GITHUB_CLIENT_SECRET,
       disableDefaultScope: true,
       disableSignUp: env.REGISTRATION_MODE === "closed",
+      enabled: Boolean(env.GITHUB_CLIENT_ID),
       scope: ["user:email"],
+    },
+    google: {
+      clientId: env.GOOGLE_CLIENT_ID,
+      clientSecret: env.GOOGLE_CLIENT_SECRET,
+      disableIdTokenSignIn: true,
+      disableSignUp: env.REGISTRATION_MODE === "closed",
+      enabled: Boolean(env.GOOGLE_CLIENT_ID),
+      includeGrantedScopes: false,
+    },
+  },
+  user: {
+    // Reject before creating a user or consuming a single-use invitation.
+    validateUserInfo: ({ source, user }) => {
+      if (source.method !== "oauth" || source.action !== "create-user" || user.emailVerified)
+        return;
+
+      return { error: "email_not_verified" };
     },
   },
 });

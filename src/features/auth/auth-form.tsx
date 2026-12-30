@@ -1,25 +1,31 @@
 "use client";
 import { type FC, useActionState, useEffect, useId, useRef, useState } from "react";
-import { signIn, signOut } from "@/lib/auth-client";
+import Image from "next/image";
+import { linkSocial, signIn, signOut } from "@/lib/auth-client";
 
-type AuthFormProps = Readonly<{
-  operation: "sign-in" | "sign-out";
-  label: string;
-  pendingLabel: string;
-  failure: string;
-  rateLimited: string;
-  initialMessage?: string;
-  invitation?: Readonly<{ hint: string; invalid: boolean; label: string }> | undefined;
-}>;
+type ProviderButton = Readonly<{ id: string; label: string }>;
+
+type AuthFormProps = Readonly<
+  {
+    pendingLabel: string;
+    failure: string;
+    rateLimited: string;
+    initialMessage?: string;
+    invitation?: Readonly<{ hint: string; invalid: boolean; label: string }> | undefined;
+  } & (
+    | { operation: "sign-out"; label: string }
+    | { operation: "sign-in"; providers: readonly ProviderButton[] }
+    | { operation: "link"; providers: readonly ProviderButton[]; sessionId: string }
+  )
+>;
 
 export const AuthForm: FC<AuthFormProps> = ({
-  operation,
-  label,
   pendingLabel,
   failure,
   rateLimited,
   initialMessage = "",
   invitation,
+  ...props
 }) => {
   const feedbackId = useId();
   const codeId = useId();
@@ -27,17 +33,29 @@ export const AuthForm: FC<AuthFormProps> = ({
   // A failed request must leave the pasted code available for a retry.
   const [code, setCode] = useState("");
 
-  async function submitAuth(): Promise<string> {
+  async function submitAuth(_previous: string, form: FormData): Promise<string> {
     try {
+      if (props.operation === "sign-out") {
+        const { error } = await signOut();
+        if (error) return error.status === 429 ? rateLimited : failure;
+        window.location.replace("/");
+
+        return "";
+      }
+      const provider = form.get("provider");
+      if (typeof provider !== "string" || !props.providers.some(({ id }) => id === provider))
+        return failure;
       const { error } =
-        operation === "sign-in"
-          ? await signIn.social(
-              { callbackURL: "/account", provider: "github" },
-              { headers: code ? { "invitation-code": code } : {} },
+        props.operation === "link"
+          ? await linkSocial(
+              { callbackURL: "/account", errorCallbackURL: "/account", provider },
+              { headers: { "expected-session-id": props.sessionId } },
             )
-          : await signOut();
+          : await signIn.social(
+              { callbackURL: "/account", provider },
+              { headers: code ? { "invitation-code": code } : {} },
+            );
       if (error) return error.status === 429 ? rateLimited : failure;
-      if (operation === "sign-out") window.location.replace("/");
 
       return "";
     } catch {
@@ -75,9 +93,34 @@ export const AuthForm: FC<AuthFormProps> = ({
           <p id={`${codeId}-hint`}>{invitation.hint}</p>
         </div>
       )}
-      <button aria-describedby={feedbackId} aria-disabled={pending} type="submit">
-        {label}
-      </button>
+      {props.operation === "sign-out" ? (
+        <button aria-describedby={feedbackId} aria-disabled={pending} type="submit">
+          {props.label}
+        </button>
+      ) : (
+        props.providers.map(({ id, label }) => (
+          <button
+            key={id}
+            aria-describedby={feedbackId}
+            aria-disabled={pending}
+            name="provider"
+            type="submit"
+            value={id}
+          >
+            {id === "google" && (
+              <Image
+                alt=""
+                height={40}
+                src="/google.svg"
+                style={{ verticalAlign: "middle" }}
+                unoptimized
+                width={40}
+              />
+            )}{" "}
+            {label}
+          </button>
+        ))
+      )}
       <p id={feedbackId} role="status">
         {pending ? pendingLabel : message}
       </p>

@@ -19,6 +19,7 @@ import { startPostgres } from "../postgres.ts";
 import { application, signInDirectly } from "./setup.ts";
 
 const origin = browserURL(false);
+const githubSignIn = messages.Home.signIn.replace("{provider}", "GitHub");
 const signIn = "/api/auth/sign-in/social";
 const signOut = "/api/auth/sign-out";
 const callback = "/api/auth/callback/github";
@@ -43,7 +44,7 @@ async function checkSessionTabs(browser: Browser, ip: string, homeURL = "/"): Pr
   const home = await context.newPage();
   const [initial] = await Promise.all([home.waitForResponse(sessionURL), home.goto(homeURL)]);
   ok((await initial.json()) === null);
-  const signInButton = home.getByRole("button", { name: messages.Home.signIn });
+  const signInButton = home.getByRole("button", { name: githubSignIn });
   await expect(signInButton).toBeVisible();
   const first = await context.newPage();
   await checkBrowserSession(first, () => signInDirectly(first, "alex"));
@@ -70,7 +71,7 @@ async function checkSessionTabs(browser: Browser, ip: string, homeURL = "/"): Pr
   await expect(first).toHaveURL("/");
   await second.bringToFront();
   await expect(second).toHaveURL("/");
-  await expect(second.getByRole("button", { name: messages.Home.signIn })).toBeVisible();
+  await expect(second.getByRole("button", { name: githubSignIn })).toBeVisible();
 }
 
 async function holdSignInRequest(page: Page, url: string, other: Page): Promise<Route> {
@@ -135,7 +136,7 @@ async function checkDelayedSessionRead(browser: Browser): Promise<void> {
     },
   );
   await link.click();
-  await expect(page.getByRole("button", { name: messages.Home.signIn })).toBeVisible();
+  await expect(page.getByRole("button", { name: githubSignIn })).toBeVisible();
   await expect(page).toHaveURL("/");
   ok(visits <= 2, "Expected only the server redirect and at most one client navigation");
 }
@@ -251,6 +252,8 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
     await page.goto("/account");
     await expect(page).toHaveURL("/");
     await expect(page.getByLabel(messages.Home.invitationCode)).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Google/ })).toHaveCount(0);
+    equal((await request.get("/api/auth/callback/google")).status(), 404);
     let cancel = true;
     await page.route("https://github.com/login/oauth/authorize**", async (route) => {
       const params = new URL(route.request().url()).searchParams;
@@ -264,7 +267,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
       else location.searchParams.set("code", "alex");
       await route.fulfill({ headers: { location: location.href }, status: 302 });
     });
-    const button = page.getByRole("button", { name: messages.Home.signIn });
+    const button = page.getByRole("button", { name: githubSignIn });
     await button.click();
     await expect(page.getByRole("status")).toHaveText(messages.Home.cancelled);
     equal(query('SELECT count(*) FROM "user"'), "0");
