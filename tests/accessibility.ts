@@ -1,0 +1,20 @@
+import { AxeBuilder } from "@axe-core/playwright";
+import { expect, type Page } from "@playwright/test";
+
+export async function checkAccessibility(page: Page, state: string): Promise<void> {
+  if (page.context().browser()?.browserType().name() !== "chromium") return;
+
+  const { incomplete, violations } = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+    .analyze();
+
+  // Raw results can include form values, account details and invitation codes.
+  if (incomplete.length) {
+    const rules = incomplete.map(({ id }) => id).join(", ");
+    process.stderr.write(`Review ${state} manually for ${rules}\n`);
+  }
+  expect(
+    violations.map(({ id, help, helpUrl, nodes }) => ({ count: nodes.length, help, helpUrl, id })),
+    `Accessibility violations on ${state}`,
+  ).toEqual([]);
+}

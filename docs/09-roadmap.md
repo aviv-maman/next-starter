@@ -3,9 +3,9 @@
 Use this roadmap to decide what to build next. The [starter guide](README.md) describes what works
 today.
 
-1. **Finish the unstyled Better Auth starter.** Start with [accessibility](#accessibility) testing,
-   add the preferences menu and complete [account security](#account-security). This version defines
-   the behavior all variants must preserve.
+1. **Finish the unstyled Better Auth starter.** Add the [accessibility](#accessibility) preferences
+   menu and complete [account security](#account-security). This version defines the behavior all
+   variants must preserve.
 2. **Build the [custom authentication variant](#custom-authentication)** only after both areas are
    complete. Keep the Better Auth version available.
 3. **Decide on [Astryx](#astryx)** only after the two unstyled variants have equivalent behavior.
@@ -19,33 +19,10 @@ Every variant includes a localized accessibility menu, available before sign-in.
 [WCAG 2.2 Level AA](https://www.w3.org/TR/WCAG22/) both with and without custom preferences.
 Visitors should never need to open the menu to use the application.
 
-### First PR — Test the existing UI
+Apply the [automated and manual accessibility checks](05-delivery.md#accessibility) to the menu and
+every new account flow.
 
-- Add [`@axe-core/playwright`](https://playwright.dev/docs/accessibility-testing) as a development
-  dependency after approval. Reuse the
-  [existing browser and authentication suites](05-delivery.md#verification), their signed-in
-  sessions and CI. Start with Chromium for scans. Keep the existing cross-browser keyboard, focus,
-  accessible description and ARIA snapshot checks.
-- Scan rendered pages after each distinct state is ready. Cover signed-out home and sign-in errors,
-  email entry and code confirmation, the account and session controls, reauthentication, the admin
-  directory and moderation forms, the missing page and both error boundaries. Reuse a small scan
-  helper where it avoids duplication.
-- Fix confirmed issues and fail CI on applicable violations. Investigate results that need human
-  review. Avoid blanket rule exclusions. Keep form contents and credentials out of diagnostics.
-- Document manual checks for keyboard navigation, visible focus, screen-reader announcements, form
-  errors, forced colors and reduced motion. Verify that users can paste the entire email sign-in
-  [code](https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum.html). Check
-  browser zoom,
-  [text enlargement to 200%](https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html),
-  [text spacing overrides](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html) and
-  [reflow at 320 CSS pixels](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html).
-
-Follow the
-[GOV.UK testing guide](https://design-system.service.gov.uk/accessibility/accessibility-strategy/)
-by combining automation, manual checks and feedback from people who use assistive technology. A
-clean scan alone cannot establish conformance. Apply the same checks to new account flows.
-
-### Second PR — Add visitor preferences
+### Add visitor preferences
 
 Make settings easy to find on desktop and mobile. Start with a native
 [`<details>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/details) element,

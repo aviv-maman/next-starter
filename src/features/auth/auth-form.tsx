@@ -41,11 +41,15 @@ export const AuthForm: FC<AuthFormProps> = ({
   const feedbackId = useId();
   const formId = useId();
   const codeId = useId();
+  const hintId = useId();
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
   // A failed request must leave the pasted code available for a retry.
   const [code, setCode] = useState("");
-  const [invalidInvitation, setInvalidInvitation] = useState(invitation?.invalid ?? false);
+  // null shows provider feedback. An empty string keeps it cleared after an invitation error.
+  const [invitationError, setInvitationError] = useState(
+    invitation?.invalid ? initialMessage : null,
+  );
   const headers: Record<string, string> = {};
   if ("sessionId" in props) headers["expected-session-id"] = props.sessionId;
   else if (code) headers["invitation-code"] = code;
@@ -62,6 +66,7 @@ export const AuthForm: FC<AuthFormProps> = ({
       const provider = form.get("provider");
       if (typeof provider !== "string" || !props.providers.some(({ id }) => id === provider))
         return failure;
+      setInvitationError(null);
       const authorize = props.operation === "link" ? linkSocial : signIn.social;
       const { error } = await authorize(
         {
@@ -88,8 +93,8 @@ export const AuthForm: FC<AuthFormProps> = ({
   const [message, action, pending] = useActionState(submitAuth, initialMessage);
 
   useEffect(() => {
-    if (invalidInvitation) input.current?.focus();
-  }, [invalidInvitation]);
+    if (invitationError) input.current?.focus();
+  }, [invitationError]);
 
   // Keep keyboard focus on the button. aria-disabled alone doesn't block submission.
   return (
@@ -99,15 +104,15 @@ export const AuthForm: FC<AuthFormProps> = ({
           <label htmlFor={codeId}>{invitation.label}</label>{" "}
           <input
             ref={input}
-            aria-describedby={`${codeId}-hint ${feedbackId}`}
-            aria-invalid={invalidInvitation || undefined}
+            aria-describedby={invitationError ? `${hintId} ${feedbackId}` : hintId}
+            aria-invalid={invitationError ? true : undefined}
             autoCapitalize="none"
             autoComplete="off"
             form={formId}
             id={codeId}
             name="invitationCode"
             onChange={(event) => {
-              setInvalidInvitation(false);
+              if (invitationError) setInvitationError("");
               setCode(event.currentTarget.value.trim());
             }}
             pattern="[A-Za-z0-9_\-]{43}"
@@ -116,7 +121,7 @@ export const AuthForm: FC<AuthFormProps> = ({
             type="text"
             value={code}
           />
-          <p id={`${codeId}-hint`}>{invitation.hint}</p>
+          <p id={hintId}>{invitation.hint}</p>
         </div>
       )}
       {(props.operation === "sign-out" || props.providers.length > 0) && (
@@ -136,7 +141,7 @@ export const AuthForm: FC<AuthFormProps> = ({
             props.providers.map(({ id, label }) => (
               <button
                 key={id}
-                aria-describedby={feedbackId}
+                aria-describedby={invitationError ? undefined : feedbackId}
                 aria-disabled={pending}
                 name="provider"
                 type="submit"
@@ -159,7 +164,7 @@ export const AuthForm: FC<AuthFormProps> = ({
         </form>
       )}
       <p id={feedbackId} role="status">
-        {pending ? pendingLabel : message}
+        {pending ? pendingLabel : (invitationError ?? message)}
       </p>
       {email && props.operation !== "sign-out" && (
         <EmailOtpForm
@@ -168,7 +173,7 @@ export const AuthForm: FC<AuthFormProps> = ({
           formId={formId}
           headers={headers}
           labels={email.labels}
-          onInvalidInvitation={() => setInvalidInvitation(true)}
+          onInvalidInvitation={setInvitationError}
           operation={props.operation}
           rateLimited={rateLimited}
         />

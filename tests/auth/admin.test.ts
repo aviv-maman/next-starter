@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { chromium, expect } from "@playwright/test";
 import { connect } from "drizzle-orm/postgres";
 import messages from "../../messages/en.json" with { type: "json" };
+import { checkAccessibility } from "../accessibility.ts";
 import { browserURL } from "../env.ts";
 import { startPostgres } from "../postgres.ts";
 import { application, signInDirectly } from "./setup.ts";
@@ -102,6 +103,7 @@ test("operator-assigned administration", async (t) => {
     await t.test("directory pagination, search, status and protected administrators", async () => {
       await directory.click();
       await expect(admin.getByRole("listitem")).toHaveCount(20);
+      await checkAccessibility(admin, "admin directory");
       await noOverflow();
       await admin.getByRole("link", { name: labels.next }).click();
       await expect(admin.getByRole("listitem")).toHaveCount(3);
@@ -124,6 +126,7 @@ test("operator-assigned administration", async (t) => {
         admin.goto(details),
       ]);
       await admin.getByLabel(labels.confirmAll).check();
+      await checkAccessibility(admin, "admin ban and session controls");
       query(
         `UPDATE session SET created_at = created_at - interval '15 minutes' WHERE user_id = '${alex}'`,
       );
@@ -545,6 +548,7 @@ test("operator-assigned administration", async (t) => {
         await ban("7");
         await expect(duration).toHaveValue("keep");
         await expect(admin.getByLabel(labels.reason)).toHaveValue(reason);
+        await checkAccessibility(admin, "admin edit and unban controls");
         await noOverflow();
         const expiry = query(`SELECT ban_expires ${row}`);
         const original = await context.newPage();

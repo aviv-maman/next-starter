@@ -8,6 +8,7 @@ import { chromium, expect, type Locator } from "@playwright/test";
 import { createTransport } from "nodemailer";
 import messages from "../../messages/en.json" with { type: "json" };
 import shared from "../../messages/en-shared.json" with { type: "json" };
+import { checkAccessibility } from "../accessibility.ts";
 import { browserURL } from "../env.ts";
 import { startPostgres } from "../postgres.ts";
 import { application, mockGitHubApproval, signInDirectly } from "./setup.ts";
@@ -89,6 +90,10 @@ test("email codes and security notifications through a loopback SMTP receiver", 
   context.setDefaultTimeout(5000);
   const page = await context.newPage();
   const button = (name: string): Locator => page.getByRole("button", { exact: true, name });
+  // Failed assertions on a locator can print the input's value.
+  const expectFocused = (field: Locator): Promise<void> =>
+    expect.poll(() => field.evaluate((input) => input === document.activeElement)).toBe(true);
+  const emailField = page.getByLabel(EmailOtp.email);
   const code = page.getByLabel(EmailOtp.code);
   const account = page.locator("dd code");
   const email = "sam@example.com";
@@ -99,7 +104,9 @@ test("email codes and security notifications through a loopback SMTP receiver", 
   await t.test("only an eligible new user can redeem an invitation and sign in once", async () => {
     await using server = new AsyncDisposableStack();
     await start(server, "invitation", emailOptions);
-    await page.goto("/");
+    await page.goto("/?error=access_denied");
+    const cancelled = page.getByText(Home.cancelled, { exact: true });
+    await expect(cancelled).toBeVisible();
     await expect(button(Home.signIn.replace("{provider}", "GitHub"))).toHaveCount(0);
     for (const path of [
       "sign-in/social",
@@ -139,31 +146,41 @@ test("email codes and security notifications through a loopback SMTP receiver", 
     }
     equal(query('SELECT count(*) FROM "user"'), "0");
     equal(query("SELECT count(*) FROM invitation"), "1");
-    await page.getByLabel(EmailOtp.email).fill(email.toUpperCase());
+    await emailField.fill(email.toUpperCase());
     const field = page.getByLabel(Home.invitationCode);
+    const invitationField = (description: string): Locator =>
+      page.getByRole("textbox", { description, exact: true, name: Home.invitationCode });
     await field.fill("invalid");
     await button(EmailOtp.request).click();
-    await expect(field).toBeFocused();
+    await expectFocused(field);
+    await checkAccessibility(page, "email entry with an invalid invitation");
     await field.fill(invitation);
     await field.press("Enter");
-    await expect(code).toBeFocused();
+    await expectFocused(code);
+    await checkAccessibility(page, "email code confirmation");
     const revoked = await readCode(email);
     query("DELETE FROM invitation");
     await code.fill(revoked);
     await button(EmailOtp.confirm).click();
     await expect(page.getByText(EmailOtp.invitation)).toBeVisible();
-    await expect(field).toBeFocused();
-    await expect(field).toHaveAttribute("aria-invalid", "true");
-    await expect(page.getByLabel(EmailOtp.email)).toHaveValue(email.toUpperCase());
+    await expectFocused(field);
+    await expect.poll(() => field.getAttribute("aria-invalid")).toBe("true");
+    await expect(invitationField(`${Home.invitationHint} ${EmailOtp.invitation}`)).toHaveCount(1);
+    await expect(
+      page.getByRole("textbox", { description: "", exact: true, name: EmailOtp.email }),
+    ).toHaveCount(1);
+    ok((await emailField.inputValue()) === email.toUpperCase());
     await expect(code).toHaveCount(0);
     equal(query('SELECT count(*) FROM "user"'), "0");
     equal(query("SELECT count(*) FROM session"), "0");
     const replacement = randomBytes(32).toString("base64url");
     query(`INSERT INTO invitation (code_hash) VALUES ('${hash("sha256", replacement)}')`);
     await field.fill(replacement);
-    await expect(field).not.toHaveAttribute("aria-invalid", "true");
+    await expect.poll(() => field.getAttribute("aria-invalid")).toBeNull();
+    await expect(invitationField(Home.invitationHint)).toHaveCount(1);
+    await expect(cancelled).toHaveCount(0);
     await field.press("Enter");
-    await expect(code).toBeFocused();
+    await expectFocused(code);
     const otp = await readCode(email);
     ok(!query("SELECT value FROM verification").startsWith(`${otp}:`));
     equal(query("SELECT count(*) FROM invitation"), "1");
@@ -195,6 +212,7 @@ test("email codes and security notifications through a loopback SMTP receiver", 
       query("UPDATE session SET created_at = created_at - interval '15 minutes'");
       await page.goto("/account");
       await expect(button(EmailOtp.reauthenticate)).toBeVisible();
+      await checkAccessibility(page, "email reauthentication");
       await button(EmailOtp.reauthenticate).click();
       const otp = await readCode(email);
       const changed = await page.request.post(verify, {
@@ -214,6 +232,12 @@ test("email codes and security notifications through a loopback SMTP receiver", 
       deepStrictEqual(await (await page.request.post(send, { data, headers: { origin } })).json(), {
         success: true,
       });
+      await emailField.fill(data.email);
+      await emailField.press("Enter");
+      await expectFocused(code);
+      await button(EmailOtp.different).press("Enter");
+      await expectFocused(emailField);
+      ok((await emailField.inputValue()) === data.email);
       equal(query("SELECT count(*) FROM verification"), "0");
     },
   );
@@ -287,7 +311,7 @@ test("email codes and security notifications through a loopback SMTP receiver", 
     await expect(other.getByText(EmailOtp.method, { exact: true })).toBeVisible();
     equal(query("SELECT id FROM session"), id);
     await button(Account.signOut).click();
-    await page.getByLabel(EmailOtp.email).fill(alex);
+    await emailField.fill(alex);
     await page.setExtraHTTPHeaders({ "x-forwarded-for": "192.0.2.23" });
     await button(EmailOtp.request).click();
     await code.fill(await readCode(alex));
@@ -364,7 +388,7 @@ test("email codes and security notifications through a loopback SMTP receiver", 
     await expect(account).toHaveText(owner);
     equal(query('SELECT count(*) FROM "user"'), "2");
     await button(Account.signOut).click();
-    await page.getByLabel(EmailOtp.email).fill(email);
+    await emailField.fill(email);
     await button(EmailOtp.request).click();
     const beforeBan = await readCode(email);
     query(`UPDATE "user" SET banned = true WHERE id = '${owner}'`);

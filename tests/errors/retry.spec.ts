@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import messages from "../../messages/en-shared.json" with { type: "json" };
+import { checkAccessibility } from "../accessibility.ts";
 import { test } from "./fixture.ts";
 
 const { appName } = messages.Common;
@@ -32,6 +33,7 @@ for (const target of ["page", "layout", "same title"]) {
     await expect(main).not.toContainText("Synthetic failure");
     if (target === "layout") await expect(page).toHaveTitle(`Something went wrong · ${appName}`);
     if (sameTitle) await expect(page).toHaveTitle(appName);
+    if (!sameTitle) await checkAccessibility(page, `${target} error boundary`);
     await page.context().clearCookies({ name: "failure" });
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Try again" })).toBeFocused();
