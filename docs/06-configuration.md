@@ -77,6 +77,17 @@ credentials separate.
 
 ## Prepare PostgreSQL
 
+Install [PostgreSQL 19](https://www.postgresql.org/download/) and put its `bin` directory first on
+`PATH`. Check `postgres --version` and `psql --version`. Both should report 19.x. For example, in
+PowerShell with the default Windows installation, use this for the current terminal.
+
+```powershell
+$env:Path = "C:\Program Files\PostgreSQL\19\bin;$env:Path"
+```
+
+The [integration tests](05-delivery.md#verification) start their own servers. You can leave the
+local PostgreSQL service stopped when running them.
+
 Use a fresh database or an existing database dedicated to this deployment. For self-managed
 PostgreSQL, an operator can run the following in
 [psql](https://www.postgresql.org/docs/current/app-psql.html) as a database administrator on a fresh

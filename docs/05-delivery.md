@@ -41,14 +41,16 @@ credentials and disposable databases. Verify authorization on the server.
 Chromium, WebKit and separate database and authentication tests. Local `bun run check` also covers
 Firefox and emulated mobile Chrome.
 
-Run `bun run test:db` separately with `initdb`, `pg_ctl`, `psql` and `openssl` on `PATH` as a
-non-root user. The [database test](../tests/database.test.ts) creates a temporary loopback cluster
-and its own credentials. It applies migrations twice, checks provider identity ownership and
-exercises the runtime role and pool. It counts driver calls after setup to verify that a successful
-session lookup and a provider account lookup each load their user in one `SELECT`. Both the
-application and migration commands must reject untrusted and mismatched certificates. These checks
-cover the test grants. The suite also verifies the audit table's column permissions and the
-retention cutoff. Verify each deployment's grants separately.
+Run `bun run test:db` as a non-root user with
+[PostgreSQL 19](06-configuration.md#prepare-postgresql) and `openssl` on `PATH`. Both `test:db` and
+`test:auth` check the major version of `postgres`, `initdb`, `pg_ctl` and `psql` before starting a
+cluster. The [database test](../tests/database.test.ts) creates a temporary loopback cluster and its
+own credentials. It applies migrations twice, checks provider identity ownership and exercises the
+runtime role and pool. It counts driver calls after setup to verify that a successful session lookup
+and a provider account lookup each load their user in one `SELECT`. Both the application and
+migration commands must reject untrusted and mismatched certificates. These checks cover the test
+grants. The suite also verifies the audit table's column permissions and the retention cutoff.
+Verify each deployment's grants separately.
 
 Run `bun run test:auth` with the same tools and Playwright Chromium and WebKit. The
 [authentication test](../tests/auth.test.ts) uses a fresh cluster and an isolated production build.
@@ -96,10 +98,10 @@ during a ban rolls back the change and intentionally produces a fixed diagnostic
 the saved reason and expiry after revoking sessions between a failed ban and its retry, with both
 edited and untouched drafts.
 
-The
-[Ubuntu 24.04 runner](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md#postgresql)
-currently provides PostgreSQL 16. CI prints the selected binary directory and server version so
-changes to the runner image are visible in the log.
+CI selects `/usr/lib/postgresql/19/bin` on Ubuntu 26.04. If the server or client is missing, CI
+installs the versioned packages from the
+[PostgreSQL APT repository](https://www.postgresql.org/download/linux/ubuntu/). The workflow prints
+the server version and uses the same disposable clusters as local tests.
 
 [Playwright](../playwright.config.ts) builds isolated copies of the app and error fixture. Import
 `test` from the [error fixture](../tests/errors/fixture.ts) in error specs. Both apps start even for

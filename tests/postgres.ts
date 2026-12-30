@@ -29,6 +29,13 @@ export async function startPostgres(resources: AsyncDisposableStack): Promise<{
   const port = await availablePort();
   const env = testEnvironment(process.env);
   const local = { cwd: directory.path, env, timeout: 30_000 };
+  for (const tool of ["postgres", "initdb", "pg_ctl", "psql"]) {
+    const version = execFileSync(tool, ["--version"], { ...local, encoding: "utf8" }).trim();
+    if (!version.includes("(PostgreSQL) 19.")) {
+      throw new Error(`Expected PostgreSQL 19 on PATH for ${tool}, found ${version}`);
+    }
+  }
+
   const owner = randomBytes(24).toString("hex");
   const migrator = randomBytes(24).toString("hex");
   const app = randomBytes(24).toString("hex");
