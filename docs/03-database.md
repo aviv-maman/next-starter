@@ -31,17 +31,29 @@ between requests. To run the [read-only connection check](../scripts/check-db.ts
 `DATABASE_URL`, use `node --conditions=react-server scripts/check-db.ts`. The check verifies pool
 reuse and a simple query.
 
-## Expired sessions
+## Daily cleanup
 
-Schedule [cleanup-sessions.sql](../scripts/cleanup-sessions.sql) daily in the deployment scheduler.
-Use the application role and the deployment's protected PostgreSQL connection settings. From the
-project root, run `psql -X -v ON_ERROR_STOP=1 -f scripts/cleanup-sessions.sql`. Monitor the exit
-status and the deleted row count. The app starts no background job.
+Schedule session, invitation and [audit](#administration-audit-log) cleanup once a day per database,
+even when several app instances share it. The app starts no background job. Use the
+[Linux cron example](08-deployment.md#schedule-database-cleanup) or run the same commands in the
+deployment scheduler. Use
+[`psql -Xw -v ON_ERROR_STOP=1`](https://www.postgresql.org/docs/19/app-psql.html) to skip startup
+files, avoid password prompts and stop on SQL errors.
+
+### Expired sessions
+
+Run [cleanup-sessions.sql](../scripts/cleanup-sessions.sql) as `starter_app`.
 
 Better Auth rejects expired sessions even if no request deletes the row. The job removes obsolete
 tokens, IP addresses and user agents. It compares the UTC timestamps to the database clock
 independently of the scheduler's time zone. Measure the job on real data before adding an expiry
 index.
+
+### Expired invitations
+
+Run [cleanup-invitations.sql](../scripts/cleanup-invitations.sql) as `starter_app`. An invitation
+cannot be redeemed at or after its expiry. The job removes the leftover hash and keeps valid
+invitations. Both expiry jobs use the database clock.
 
 ## Administration audit log
 
@@ -56,15 +68,12 @@ user records.
 Start with **90 days** of history for investigating moderation decisions. Choose a window that fits
 the deployment's
 [retention requirements](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html#disposal-of-logs),
-including backups and exports. Schedule [cleanup-audit.sql](../scripts/cleanup-audit.sql) daily with
-the [maintenance role](06-configuration.md#audit-access). For a 90-day window, run
+including backups and exports. Run [cleanup-audit.sql](../scripts/cleanup-audit.sql) daily as
+[`starter_retention`](06-configuration.md#audit-access). The
+[example schedule](../deployment/cleanup.crontab) passes `-v retention_days=90` to `psql`.
 
-```sh
-psql -X -v ON_ERROR_STOP=1 -v retention_days=90 -f scripts/cleanup-audit.sql
-```
-
-The job deletes events older than the specified number of 24-hour periods. Zero and negative values
-delete nothing. Monitor the exit status and deleted row count. Events remain until a job runs.
+The job deletes events older than the specified number of 24-hour periods. It keeps events at the
+exact cutoff. Zero and negative values delete nothing. Events remain until a job runs.
 
 ## Migration ownership
 
@@ -75,9 +84,6 @@ session and its user in one SQL statement.
 Keep [Better Auth's four core tables](../src/db/schema/auth.ts) separate from application tables.
 Drizzle Kit manages [invitations](../src/db/schema/invitations.ts) and
 [audit events](../src/db/schema/audit.ts) separately from the Better Auth CLI output.
-
-Expired invitations cannot be redeemed. To remove leftover hashes, schedule
-`DELETE FROM invitation WHERE expires_at <= CURRENT_TIMESTAMP` alongside session cleanup.
 
 The [Better Auth CLI](https://better-auth.com/docs/concepts/cli) discovers the named `auth` export
 in [src/lib/auth.ts](../src/lib/auth.ts). The CLI needs runtime settings. Next.js loads the same

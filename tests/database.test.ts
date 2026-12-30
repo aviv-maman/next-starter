@@ -139,6 +139,31 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
     },
   );
 
+  await t.test("invitation cleanup removes invitations at expiry and keeps valid ones", () => {
+    const cleanup = readFileSync(
+      new URL("../scripts/cleanup-invitations.sql", import.meta.url),
+      "utf8",
+    );
+    query(
+      `BEGIN;
+       SET LOCAL TIME ZONE 'America/Los_Angeles';
+       INSERT INTO invitation (code_hash, expires_at) VALUES
+         ('cleanup-expired', now() - interval '1 millisecond'),
+         ('cleanup-boundary', now()),
+         ('cleanup-soon', now() + interval '1 millisecond'),
+         ('cleanup-later', now() + interval '1 day');
+       SET LOCAL ROLE starter_app;
+       ${cleanup}
+       COMMIT;`,
+    );
+    equal(
+      query(`SELECT string_agg(code_hash, ',' ORDER BY expires_at)
+        FROM invitation
+        WHERE code_hash IN ('cleanup-expired', 'cleanup-boundary', 'cleanup-soon', 'cleanup-later')`),
+      "cleanup-soon,cleanup-later",
+    );
+  });
+
   await t.test("audit cleanup honors the configured window and keeps the exact boundary", () => {
     const cleanup = readFileSync(new URL("../scripts/cleanup-audit.sql", import.meta.url), "utf8");
     const retained = "SELECT string_agg(target_id, ',' ORDER BY target_id) FROM audit_event";
