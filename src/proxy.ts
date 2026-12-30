@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
-import { baseContentSecurityPolicy } from "@/lib/content-security-policy";
+import { baseContentSecurityPolicy } from "@/lib/security-headers";
 
 export function proxy(request: NextRequest): NextResponse {
   const nonce = randomBytes(16).toString("base64");
