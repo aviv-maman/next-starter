@@ -4,6 +4,8 @@ import { expect, type Page } from "@playwright/test";
 export async function checkAccessibility(page: Page, state: string): Promise<void> {
   if (page.context().browser()?.browserType().name() !== "chromium") return;
 
+  // Next.js can stream the title after the page controls are ready.
+  await expect(page, `Document title on ${state}`).toHaveTitle(/\S/);
   const { incomplete, violations } = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
