@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { REPORT_ONLY_CSP } from "../../src/lib/security-headers.ts";
 
 test("the home page and missing routes send the security headers", async ({ request }) => {
   for (const [path, status] of [
@@ -15,7 +16,9 @@ test("the home page and missing routes send the security headers", async ({ requ
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["x-frame-options"]).toBe("DENY");
     expect(headers["referrer-policy"]).toBe("strict-origin-when-cross-origin");
-    expect(headers["permissions-policy"]).toBe("camera=(), microphone=(), geolocation=()");
+    expect(headers["permissions-policy"]).toBe(
+      "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    );
     expect(headers["content-security-policy"]?.split("; ")).toEqual(
       expect.arrayContaining([
         "base-uri 'none'",
@@ -36,4 +39,23 @@ test("the home page and missing routes send the security headers", async ({ requ
       );
     }
   }
+});
+
+test("the reporting headers and CSP receiver use the same switch", async ({ request }) => {
+  const headers = (await request.get("/")).headers();
+  const response = await request.post("/api/csp-report", {
+    data: [],
+    headers: { "content-type": "application/reports+json" },
+  });
+  if (!REPORT_ONLY_CSP.enabled) {
+    expect(headers["reporting-endpoints"]).toBeUndefined();
+    expect(headers["content-security-policy-report-only"]).toBeUndefined();
+    expect(response.status()).toBe(404);
+
+    return;
+  }
+  expect(headers["reporting-endpoints"]).toBe('csp="/api/csp-report"');
+  expect(headers["content-security-policy-report-only"]).toContain("report-uri /api/csp-report");
+  expect(headers["content-security-policy-report-only"]).toContain("report-to csp");
+  expect(response.status()).toBe(204);
 });
