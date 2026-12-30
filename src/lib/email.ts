@@ -4,6 +4,38 @@ import { getEmailConfig } from "../env.ts";
 
 let transport: Transporter | undefined;
 
+export async function notifySignInMethodAdded(to: string, provider?: string): Promise<void> {
+  const addedAt = new Date();
+  const deliver = async (): Promise<void> => {
+    try {
+      const { getFormatter, getTranslations } = await import("next-intl/server");
+      const [t, format] = await Promise.all([getTranslations(), getFormatter()]);
+      await sendEmail({
+        subject: t("Email.methodAddedSubject", { app: t("Common.appName") }),
+        text: t("Email.methodAddedBody", {
+          method: provider ?? t("EmailOtp.method"),
+          time: format.dateTime(addedAt, {
+            dateStyle: "medium",
+            timeStyle: "long",
+            timeZone: "UTC",
+          }),
+        }),
+        to,
+      });
+    } catch {
+      process.stderr.write("Could not send a sign-in method notification.\n");
+    }
+  };
+
+  try {
+    if (!getEmailConfig(process.env)) return;
+    const { after } = await import("next/server");
+    after(deliver);
+  } catch {
+    process.stderr.write("Could not schedule a sign-in method notification.\n");
+  }
+}
+
 export async function sendEmail({
   to,
   subject,

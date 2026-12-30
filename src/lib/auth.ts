@@ -24,7 +24,7 @@ import { findInvitationId, redeemInvitation } from "../db/invitations.ts";
 import * as schema from "../db/schema/auth.ts";
 import { recordSecurityEvent } from "../db/security-events.ts";
 import { validateRuntimeEnv } from "../env.ts";
-import { sendEmail } from "./email.ts";
+import { notifySignInMethodAdded, sendEmail } from "./email.ts";
 
 const env = validateRuntimeEnv(process.env);
 export const emailSignInEnabled = env.EMAIL_OTP_ENABLED;
@@ -265,7 +265,10 @@ const browserResponse = createAuthMiddleware(async (ctx) => {
 
     const result = await connectEmail(session.session.id, session.user.email);
     if (result === "invalid") throw new APIError("FORBIDDEN");
-    if (result === "connected") await recordSecurityEvent(session.user.id, "link");
+    if (result === "connected") {
+      await notifySignInMethodAdded(session.user.email);
+      await recordSecurityEvent(session.user.id, "link");
+    }
 
     return ctx.json({ success: true });
   }
@@ -297,10 +300,15 @@ export const auth = betterAuth({
   databaseHooks: {
     account: {
       create: {
-        after: async ({ userId }) => {
+        after: async ({ userId }, ctx) => {
           const request = signIn.getStore();
           // Registration also creates an account. Only explicit linking adds a method.
           if (request?.method === "oauth" && (await getOAuthState())?.link) {
+            // Use the account owner verified in validateUserInfo, never the provider profile.
+            const owner = ctx?.context.session?.user;
+            if (owner?.id === userId && owner.emailVerified) {
+              await notifySignInMethodAdded(owner.email, request.provider);
+            }
             await recordSecurityEvent(userId, "link", request.provider);
           }
         },

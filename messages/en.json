@@ -104,6 +104,8 @@
     "connectBody": "Your code to connect email sign-in is {otp}. It expires in 5 minutes. Never share it. If you did not request this, ignore this message.",
     "connectSubject": "Confirm email sign-in",
     "defaultName": "User",
+    "methodAddedBody": "{method} is now a sign-in method for your account.\nThis change was made on {time}.\n\nIf this was you, no action is needed.\n\nIf you didn’t make this change, contact the site administrator immediately. Open the site directly and go to My account. Review your recent security activity and sign out of all other sessions. Signing out leaves the new sign-in method connected.",
+    "methodAddedSubject": "New sign-in method for {app}",
     "signInBody": "Your sign-in code is {otp}. It expires in 5 minutes. Never share it. If you did not request this, ignore this message.",
     "signInSubject": "Your sign-in code"
   },

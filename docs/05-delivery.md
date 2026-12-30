@@ -52,12 +52,13 @@ Run `npm run test:db` as a non-root user with
 `test:auth` check the major version of `postgres`, `initdb`, `pg_ctl` and `psql` before starting a
 cluster. The [database test](../tests/database.test.ts) creates a temporary loopback cluster and its
 own credentials. It applies migrations twice, checks provider identity ownership and exercises the
-runtime role and pool. It counts driver calls after setup to verify that a successful session lookup
-and a provider account lookup each load their user in one `SELECT`. Both the application and
-migration commands must reject untrusted and mismatched certificates. These checks cover the test
-grants. The suite checks permissions for both event tables, the latest 20 personal events and the
-ordering of events with matching timestamps. Cleanup must remove invitations at expiry and keep both
-kinds of events at the retention cutoff. Verify each deployment's grants separately.
+runtime role and pool. Concurrent email confirmations must connect the address only once. It counts
+driver calls after setup to verify that a successful session lookup and a provider account lookup
+each load their user in one `SELECT`. Both the application and migration commands must reject
+untrusted and mismatched certificates. These checks cover the test grants. The suite checks
+permissions for both event tables, the latest 20 personal events and the ordering of events with
+matching timestamps. Cleanup must remove invitations at expiry and keep both kinds of events at the
+retention cutoff. Verify each deployment's grants separately.
 
 Run `npm run test:auth` with the same tools and Playwright Chromium, WebKit and locally Firefox. The
 [auth tests](../tests/auth/) run serially in one Node process. They share one temporary production
@@ -88,11 +89,16 @@ emails, session freshness through the callback, replacement and revocation, prov
 and a Google-only deployment. Signing in again must preserve the account even when the user selects
 another provider identity. Each provider must reach the same user after an explicit connection.
 
-The [email code test](../tests/auth/email-otp.test.ts) uses a loopback SMTP receiver and Chromium.
-It checks concurrent requests, single use, recovery from a revoked invitation, rollback, session
+The [email suite](../tests/auth/email-otp.test.ts) uses a loopback SMTP receiver and Chromium. It
+checks concurrent requests, single use, recovery from a revoked invitation, rollback, session
 replacement, bans, response privacy and explicit connections in both directions. Two tabs verify
-that a delayed GitHub callback cannot replace the same user's newer email sign-in. No messages leave
-the test machine.
+that a delayed GitHub callback cannot replace the same user's newer email sign-in.
+
+The suite checks the recipient and method for each
+[security notification](04-authentication.md#security-notifications). A verified Google profile
+cannot trigger a notification to an unverified local address. GitHub linking finishes while SMTP
+delays and then rejects the notification. Google linking still sends a notification when email
+sign-in is disabled and the activity insert fails. No messages leave the test machine.
 
 The [personal session suite](../tests/auth/sessions.test.ts) checks individual and bulk sign-out,
 keyboard focus, profile drafts and browser response privacy in Chromium, WebKit and locally in
