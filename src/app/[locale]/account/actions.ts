@@ -1,6 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
+import { unstable_rethrow } from "next/navigation";
 import type { Locale } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
@@ -43,7 +44,11 @@ export async function updateDisplayName(
   if (!(form instanceof FormData)) return redirect({ href: "/", locale });
   const value = form.get("name");
   const draft = typeof value === "string" ? value : "";
-  const result = await saveName(form.get("expectedUserId"), draft).catch(() => "failed" as const);
+  const result = await saveName(form.get("expectedUserId"), draft).catch((error: unknown) => {
+    unstable_rethrow(error);
+
+    return "failed" as const;
+  });
   if (result === "stale") return redirect({ href: "/", locale });
   if (result === "invalid") return { draft, invalid: true, message: t("invalidName") };
   if (result === "failed") {
