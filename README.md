@@ -24,7 +24,7 @@ Use the [pinned Node.js version](.node-version) and the npm version bundled with
    in a separate operator shell.
 5. Run `npm run dev` with the application role and open [the home page](http://127.0.0.1:3000).
 
-Edit [the page](src/app/page.tsx) or [its English messages](messages/en.json). See the
+Edit [the page](src/app/[locale]/page.tsx) or [its English messages](messages/en.json). See the
 [starter guide](docs/README.md) for the application structure and conventions.
 
 ## Verify changes

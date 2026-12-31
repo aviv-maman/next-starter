@@ -3,14 +3,14 @@ import { cpSync, existsSync, mkdtempDisposableSync, readFileSync, writeFileSync 
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
+import { MESSAGE_FILES } from "../env.ts";
 
 test("both test builds exclude local files and shell credentials", async () => {
   using project = mkdtempDisposableSync(".browser-");
   const marker = "synthetic-local-setting";
   for (const path of [
     "src",
-    "messages/en.json",
-    "messages/en-shared.json",
+    ...MESSAGE_FILES,
     "next.config.ts",
     "package.json",
     "public/google.svg",

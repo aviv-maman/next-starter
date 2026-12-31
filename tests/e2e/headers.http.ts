@@ -1,12 +1,28 @@
 import { expect, test } from "@playwright/test";
 import { REPORT_ONLY_CSP } from "../../src/lib/security-headers.ts";
 
+test("unprefixed pages keep their query and static files keep their URL", async ({ request }) => {
+  const response = await request.get("/admin?status=active&page=2", {
+    headers: { "accept-language": "fr" },
+    maxRedirects: 0,
+  });
+  expect(response.status()).toBe(307);
+  const location = new URL(response.headers().location ?? "", response.url());
+  expect(location.pathname + location.search).toBe("/en/admin?status=active&page=2");
+  expect(response.headers()["set-cookie"]).toBeUndefined();
+  const asset = await request.get("/google.svg", { maxRedirects: 0 });
+  expect(asset.headers()["content-type"]).toContain("image/svg+xml");
+});
+
 test("the home page and missing routes send the security headers", async ({ request }) => {
   for (const [path, status] of [
-    ["/", 200],
-    ["/missing", 404],
+    ["/en", 200],
+    ["/en/missing", 404],
+    ["/api/missing", 404],
+    ["/api/missing.txt", 404],
+    ["/_next/missing", 404],
   ] as const) {
-    const response = await request.get(path);
+    const response = await request.get(path, { maxRedirects: 0 });
     const headers = response.headers();
 
     expect(response.status()).toBe(status);
@@ -42,7 +58,7 @@ test("the home page and missing routes send the security headers", async ({ requ
 });
 
 test("the reporting headers and CSP receiver use the same switch", async ({ request }) => {
-  const headers = (await request.get("/")).headers();
+  const headers = (await request.get("/en")).headers();
   const response = await request.post("/api/csp-report", {
     data: [],
     headers: { "content-type": "application/reports+json" },

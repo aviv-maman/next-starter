@@ -1,9 +1,9 @@
 import type { ReactElement } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { getDirectory } from "@/features/admin/users";
 import { SessionStatus } from "@/features/auth/session-status";
+import { getPathname, Link } from "@/i18n/navigation";
 import { permissions } from "@/lib/permissions";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -14,8 +14,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function AdminPage({
   searchParams,
-}: PageProps<"/admin">): Promise<ReactElement> {
-  const [t, directory] = await Promise.all([getTranslations(), searchParams.then(getDirectory)]);
+}: PageProps<"/[locale]/admin">): Promise<ReactElement> {
+  const [t, directory, locale] = await Promise.all([
+    getTranslations(),
+    searchParams.then(getDirectory),
+    getLocale(),
+  ]);
+  const directoryPath = getPathname({ href: "/admin", locale });
   const { admin, filter, hasNext, users } = directory;
   const { page, search, status } = filter;
 
@@ -25,7 +30,7 @@ export default async function AdminPage({
       <Link href="/account">{t("Account.title")}</Link>
       <h2>{t("Admin.users")}</h2>
       <search>
-        <form action="/admin" method="get">
+        <form action={directoryPath} method="get">
           <label htmlFor="search">{t("Admin.search")}</label>{" "}
           <input
             autoCapitalize="none"
@@ -44,8 +49,8 @@ export default async function AdminPage({
             <option value="banned">{t("Admin.banned")}</option>
           </select>{" "}
           <button type="submit">{t("Admin.apply")}</button>{" "}
-          {/* A document navigation also clears unsent edits when the URL is already /admin. */}
-          <a href="/admin">{t("Admin.clear")}</a>
+          {/* A document navigation also clears unsent edits on the unfiltered directory. */}
+          <a href={directoryPath}>{t("Admin.clear")}</a>
         </form>
       </search>
       {users.length === 0 && <p>{t("Admin.empty")}</p>}
@@ -60,7 +65,10 @@ export default async function AdminPage({
           return (
             <li key={user.id}>
               {permissions.getUser ? (
-                <Link href={`/admin/${user.id}`} prefetch={false}>
+                <Link
+                  href={{ params: { userId: user.id }, pathname: "/admin/[userId]" }}
+                  prefetch={false}
+                >
                   {identity}
                 </Link>
               ) : (

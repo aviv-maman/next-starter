@@ -1,6 +1,5 @@
 "use server";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import {
@@ -11,6 +10,8 @@ import {
   unbanUser,
   updateDisplayName,
 } from "@/db/admin";
+import { getPathname, redirect, redirectWithHash } from "@/i18n/navigation";
+import { getFormLocale } from "@/i18n/request";
 import { displayName, sessionId } from "@/lib/account-validation";
 import { canModerate } from "@/lib/permissions";
 import { requireAdmin, userId } from "./users";
@@ -65,18 +66,19 @@ async function applyChange(ids: ModerationIds, change: z.infer<typeof command>):
 }
 
 export async function moderate(_previous: string, form: FormData): Promise<string> {
-  const admin = await requireAdmin();
-  const t = await getTranslations("Admin");
+  const locale = getFormLocale(form);
+  const admin = await requireAdmin(locale);
+  const t = await getTranslations({ locale, namespace: "Admin" });
   const { isAdmin } = await import("@/lib/auth");
   if (!(form instanceof FormData) || form.get("confirmed") !== "yes") return t("invalid");
-  if (form.get("expectedSessionId") !== admin.id) redirect("/account");
-  if (!admin.isFresh) redirect("/account#sign-in-methods");
+  if (form.get("expectedSessionId") !== admin.id) return redirect({ href: "/account", locale });
+  if (!admin.isFresh) redirectWithHash({ href: "/account", locale }, "#sign-in-methods");
   const target = userId.safeParse(form.get("userId"));
   const change = command.safeParse(Object.fromEntries(form));
   if (!target.success) return t("invalid");
   if (!change.success) {
     if (change.error.issues.some((issue) => issue.path[0] === "name")) {
-      const account = await getTranslations("Account");
+      const account = await getTranslations({ locale, namespace: "Account" });
 
       return account("invalidName");
     }
@@ -94,8 +96,10 @@ export async function moderate(_previous: string, form: FormData): Promise<strin
     return t("failed");
   }
 
-  revalidatePath(`/admin/${target.data}`);
-  revalidatePath("/admin");
+  revalidatePath(
+    getPathname({ href: { params: { userId: target.data }, pathname: "/admin/[userId]" }, locale }),
+  );
+  revalidatePath("/[locale]/admin", "page");
 
   return changed ? t("success") : t("stale");
 }

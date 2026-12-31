@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_SERVER } from "next/constants.js";
 import createNextIntlPlugin from "next-intl/plugin";
 import { validateRuntimeEnv } from "./src/env.ts";
+import { DEFAULT_LOCALE } from "./src/i18n/locales.ts";
 import { IMAGE_HOSTS } from "./src/lib/image-hosts.ts";
 import { getSecurityHeaders, STRICT_TRANSPORT_SECURITY } from "./src/lib/security-headers.ts";
 
@@ -13,6 +14,7 @@ const config: NextConfig = {
   experimental: {
     agentFeedback: false,
     agentUpgrade: "security",
+    globalNotFound: true,
     strictRouteTypes: true,
     turbopackRustReactCompiler: true,
   },
@@ -33,12 +35,16 @@ const config: NextConfig = {
     remotePatterns: IMAGE_HOSTS.map((hostname) => ({ hostname, protocol: "https" as const })),
   },
   logging: {
-    incomingRequests: { ignore: [/^\/api\/auth\/callback\//, /^\/admin(?:[/?]|$)/] },
+    incomingRequests: { ignore: [/^\/api\/auth\/callback\//, /^\/(?:[^/?]+\/)?admin(?:[/?]|$)/] },
     serverFunctions: false,
   },
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
   reactCompiler: true,
+  rewrites() {
+    // After checking public files, keep missing filenames out of the [locale] segment.
+    return [{ destination: `/${DEFAULT_LOCALE}/:file`, source: "/:file([^/]*\\.[^/]*)" }];
+  },
   serverExternalPackages: ["drizzle-orm"],
   typedRoutes: true,
 };

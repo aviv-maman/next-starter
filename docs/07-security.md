@@ -12,8 +12,8 @@ Use synthetic credentials for automated checks. Review generated files before co
 OAuth providers send a temporary authorization code and state in the callback URL. The
 [Next.js request filter](../next.config.ts) omits callback paths from the
 [development request log](https://nextjs.org/docs/app/api-reference/config/next-config-js/logging).
-Directory searches can contain names or emails. The development filter also omits `/admin`. Server
-Function logging is disabled because
+Directory searches can contain names or emails. The development filter also omits `/admin` and its
+language-prefixed routes, including `/en/admin`. Server Function logging is disabled because
 [`useActionState`](https://react.dev/reference/react/useActionState) passes the previous result,
 including failed form drafts, into the next submission. Exclude these URLs and account and
 moderation form data from production proxy logs and monitoring tools. Search terms can remain in
@@ -53,7 +53,7 @@ Only development permits `unsafe-eval` for React debugging.
 
 [Nonces require dynamic rendering](https://nextjs.org/docs/app/guides/content-security-policy#how-nonces-work-in-nextjs).
 Session reads already make the home, account and admin pages dynamic. The
-[404 page](../src/app/not-found.tsx) waits for the request with
+[404 page](../src/app/[locale]/not-found.tsx) waits for the request with
 [`connection()`](https://nextjs.org/docs/app/api-reference/functions/connection). Do the same for
 new pages that would otherwise render at build time. Avoid caching HTML across requests at a reverse
 proxy or CDN. The [browser tests](../tests/e2e/csp.spec.ts) check nonce freshness, the rendered

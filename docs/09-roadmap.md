@@ -29,19 +29,20 @@ When styling any variant, check these behaviors as the device settings change wi
 
 ## English and Hebrew
 
-Make this the next PR after the accessibility menu. Use the installed
-[next-intl](https://next-intl.dev/docs/getting-started/app-router) to demonstrate left-to-right
-English (`en`) and right-to-left Hebrew (`he`) in every variant. Keep both languages working as
-account features are added.
+Add right-to-left Hebrew (`he`) to the existing left-to-right English (`en`)
+[routing](01-architecture.md#language-and-navigation) before the next account security feature. Keep
+both languages working in every variant as account features are added.
 
-- Decide whether the language belongs in the URL or in a browser preference before implementation.
-  Agree on the first visit, explicit switching, unsupported languages and shared links. Preserve the
-  current destination through sign-in, account linking and reauthentication.
+- Use `/en/account` and `/he/account`. Keep route names shared and the language cookie disabled.
+  Respect the URL on shared links. For unprefixed pages, match the browser's languages and fall back
+  to English. Switching language should preserve the current page, filters and fragment. Preserve
+  the destination through sign-in, account linking and reauthentication.
 - Offer a keyboard-accessible language switch before and after sign-in. Set `lang` and
   [`dir` on the server-rendered document](https://www.w3.org/International/questions/qa-html-dir).
   Use logical CSS properties. Isolate mixed-direction names, email addresses, codes and identifiers.
 - Translate page titles, forms, validation and status messages, accessibility controls, account and
-  admin screens, and transactional email. Use locale-aware dates, numbers and plurals.
+  admin screens, and transactional email. Pass the initiating language to email and OAuth flows that
+  run outside the page route. Use locale-aware dates, numbers and plurals.
 - Keep the [global error page](../src/app/global-error.tsx) usable when the root layout and
   translation provider fail. Recover the language and direction independently, with a safe fallback.
   Include a localized title, heading and retry action. Check page errors and missing pages too.

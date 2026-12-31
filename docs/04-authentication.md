@@ -141,20 +141,20 @@ this application only. The first OAuth provider supplies the initial name for so
 Later sign-ins preserve edits because
 [`overrideUserInfoOnSignIn`](https://better-auth.com/docs/reference/options) stays disabled.
 
-The [Server Action](../src/app/account/actions.ts) checks the database session again. If the session
-has expired or another account has signed in, it redirects home without saving. The action trims the
-name and accepts a single line of 1 to 100 [Unicode code points](https://zod.dev/api#strings). The
-server enforces this limit because
+The [Server Action](../src/app/[locale]/account/actions.ts) checks the database session again. If
+the session has expired or another account has signed in, it redirects home without saving. The
+action trims the name and accepts a single line of 1 to 100
+[Unicode code points](https://zod.dev/api#strings). The server enforces this limit because
 [HTML maxlength](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Attributes/maxlength)
 counts some characters twice. The action passes only the name to
 [Better Auth's `updateUser`](https://better-auth.com/docs/concepts/users-accounts). Better Auth uses
 the request's session to identify the user. The public `/api/auth/update-user` route stays closed,
 and the action leaves the browser's session cookie alone.
 
-The [form](../src/app/account/display-name-form.tsx) keeps the draft after validation or save errors
-while the account is available. Saving works before JavaScript loads. If the server cannot verify
-the session when rendering the page, it hides the profile and form. **Try again** loads the saved
-profile without repeating the submission. You may need to re-enter the draft.
+The [form](../src/app/[locale]/account/display-name-form.tsx) keeps the draft after validation or
+save errors while the account is available. Saving works before JavaScript loads. If the server
+cannot verify the session when rendering the page, it hides the profile and form. **Try again**
+loads the saved profile without repeating the submission. You may need to re-enter the draft.
 
 A successful save refreshes the account page. Other open tabs show the new name on their next page
 load.
@@ -165,7 +165,7 @@ Under **My account**, **Current session** shows when you signed in. **Sign out**
 **Other active sessions** shows the sign-in time and current expiry in UTC for each other session.
 Expiry can change on renewal. Confirm **Sign out this session** to end one, or **Sign out all other
 sessions** to end every other active session at submission time. These
-[forms](../src/app/account/session-forms.tsx) work before JavaScript loads.
+[forms](../src/app/[locale]/account/session-forms.tsx) work before JavaScript loads.
 
 Select **Save display name** before signing out other sessions or continuing to a provider. While
 JavaScript is loading or disabled, the browser can submit the form and reload the page. A full
@@ -181,7 +181,7 @@ Reloading the resulting GET refreshes the list without submitting the old confir
 redirect carries a fixed feedback code. The server reads the active sessions again before displaying
 the result. Display name drafts and session identifiers stay out of the URL.
 
-The page and the [Server Action](../src/app/account/actions.ts) both require
+The page and the [Server Action](../src/app/[locale]/account/actions.ts) both require
 [recent authentication](#recent-authentication) to view or end other sessions.
 
 The server checks the request's session against the one that rendered the form. A new sign-in, even
@@ -199,10 +199,10 @@ visible until a session check or navigation. Reload to see sessions opened elsew
 ### Personal security activity
 
 Open **My account** and select **Recent security activity**. [Sign in again](#recent-authentication)
-if prompted. The [page](../src/app/account/activity/page.tsx) shows up to 20 of your own events,
-newest first, with times in UTC. It records successful sign-ins, new sign-in methods, sign-outs and
-sessions you ended elsewhere. Signing in again creates a new entry. Ending all other sessions
-creates one entry.
+if prompted. The [page](../src/app/[locale]/account/activity/page.tsx) shows up to 20 of your own
+events, newest first, with times in UTC. It records successful sign-ins, new sign-in methods,
+sign-outs and sessions you ended elsewhere. Signing in again creates a new entry. Ending all other
+sessions creates one entry.
 
 Failed attempts, automatic session renewals and administrator actions stay out of this list. History
 can have gaps if a write failed or [cleanup](03-database.md#event-retention) removed older events.
@@ -277,7 +277,7 @@ needs a first storage read to receive these events. No identity or token travels
 notification.
 
 The client waits for pending session checks to finish before acting on cached data. Signing in,
-signing out or switching users sends stale tabs to `/`, clearing any previous OAuth error.
+signing out or switching users sends stale tabs to `/en`, clearing any previous OAuth error.
 [SessionStatus](../src/features/auth/session-status.tsx) navigates after rendering so stale browser
 data cannot repeatedly interrupt the signed-out home page.
 
@@ -336,13 +336,13 @@ Only the operator assigns administrators. The default list is empty.
 2. Copy the internal **User ID** from **My account**. Usernames, provider IDs and email addresses
    are separate identifiers.
 3. Set the server-only `ADMIN_USER_IDS` to a comma-separated list of internal IDs and restart the
-   application. Open **My account** and follow **Administration** to `/admin`.
+   application. Open **My account** and follow **Administration** to `/en/admin`.
 4. To remove access, remove the ID and restart. The next request checks the new list, even from an
    existing session or a form opened before the restart. A stored `admin` role grants no access.
 
-The [directory](../src/app/admin/page.tsx) lists 20 users per page. Search by name or email and
-filter by active or banned status. The [user page](../src/app/admin/[userId]/page.tsx) shows
-registration details. Viewing active sessions and submitting any moderation action require
+The [directory](../src/app/[locale]/admin/page.tsx) lists 20 users per page. Search by name or email
+and filter by active or banned status. The [user page](../src/app/[locale]/admin/[userId]/page.tsx)
+shows registration details. Viewing active sessions and submitting any moderation action require
 [recent authentication](#recent-authentication). After signing in again, reopen the user page. An
 earlier session's confirmation no longer applies. Administrators cannot moderate themselves or each
 other. Revoke one session or all sessions to require a fresh sign-in. A ban also blocks sign-in for

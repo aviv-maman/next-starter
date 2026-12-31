@@ -104,7 +104,7 @@ test("email codes and security notifications through a loopback SMTP receiver", 
   await t.test("only an eligible new user can redeem an invitation and sign in once", async () => {
     await using server = new AsyncDisposableStack();
     await start(server, "invitation", emailOptions);
-    await page.goto("/?error=access_denied");
+    await page.goto("/en?error=access_denied");
     const cancelled = page.getByText(Home.cancelled, { exact: true });
     await expect(cancelled).toBeVisible();
     await expect(button(Home.signIn.replace("{provider}", "GitHub"))).toHaveCount(0);
@@ -188,7 +188,7 @@ test("email codes and security notifications through a loopback SMTP receiver", 
     await expect(page.getByText(EmailOtp.sent)).toBeVisible();
     await code.fill(otp);
     await button(EmailOtp.confirm).click();
-    await page.waitForURL("/account");
+    await page.waitForURL("/en/account");
     await expect(account).toHaveText(query('SELECT id FROM "user"'));
     await expect(page.getByLabel(Account.name)).toHaveValue(messages.Email.defaultName);
     await expect(page.getByText(EmailOtp.method, { exact: true })).toBeVisible();
@@ -210,7 +210,7 @@ test("email codes and security notifications through a loopback SMTP receiver", 
       await start(server, "closed", emailOptions);
       const id = query("SELECT id FROM session");
       query("UPDATE session SET created_at = created_at - interval '15 minutes'");
-      await page.goto("/account");
+      await page.goto("/en/account");
       await expect(button(EmailOtp.reauthenticate)).toBeVisible();
       await checkAccessibility(page, "email reauthentication");
       await button(EmailOtp.reauthenticate).click();
@@ -279,7 +279,7 @@ test("email codes and security notifications through a loopback SMTP receiver", 
     await page.reload();
     await using other = await context.newPage();
     await other.setExtraHTTPHeaders({ "x-forwarded-for": "192.0.2.25" });
-    await other.goto("/account");
+    await other.goto("/en/account");
     const connectOther = other.getByRole("button", { name: EmailOtp.connect });
     await expect(connectOther).toBeVisible();
     await button(EmailOtp.connect).click();
@@ -336,13 +336,13 @@ test("email codes and security notifications through a loopback SMTP receiver", 
     query("UPDATE session SET created_at = created_at - interval '15 minutes'");
     await using github = await context.newPage();
     const approve = await mockGitHubApproval(github, "alex");
-    await github.goto("/account");
+    await github.goto("/en/account");
     const name = Account.reauthenticate.replace("{provider}", "GitHub");
     await github.getByRole("button", { name }).click();
     await expect(approve).toBeVisible();
 
     // Email replaces the session without overwriting the pending OAuth state cookie.
-    await page.goto("/account");
+    await page.goto("/en/account");
     await button(EmailOtp.reauthenticate).click();
     await code.fill(await readCode(alex));
     await button(EmailOtp.confirm).click();
@@ -367,7 +367,7 @@ test("email codes and security notifications through a loopback SMTP receiver", 
     deepStrictEqual(await (await page.request.post(verify, { data, headers })).json(), {
       success: true,
     });
-    await page.goto("/account");
+    await page.goto("/en/account");
     await expect(account).toHaveText(owner);
     const approve = await mockGitHubApproval(page, "sam");
     // The callback must finish while the mail server is still withholding its answer.
@@ -405,7 +405,7 @@ test("email codes and security notifications through a loopback SMTP receiver", 
   const linkGoogle = async (identity: "alex" | "sam"): Promise<void> => {
     const session = query("SELECT id FROM session");
     const response = await page.request.post("/api/auth/link-social", {
-      data: { callbackURL: "/account", provider: "google" },
+      data: { callbackURL: "/en/account", provider: "google" },
       headers: { "expected-session-id": session, origin },
     });
     equal(response.status(), 200);

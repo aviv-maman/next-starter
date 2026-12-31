@@ -4,13 +4,28 @@ import { A11Y_COOKIE } from "../../src/features/accessibility/preferences.ts";
 
 test.use({ javaScriptEnabled: false });
 
+test("missing pages and files offer a route home without JavaScript", async ({ page }) => {
+  const home = page.getByRole("link", { name: "Go to the home page" });
+  for (const path of ["/en/missing", "/en/missing.svg", "/missing.txt"]) {
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(404);
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
+    await expect(home).toHaveAttribute("href", "/en");
+  }
+  await home.click();
+  await expect(page).toHaveURL("/en");
+});
+
 test("the home page renders its localized title and heading without JavaScript", async ({
   page,
 }) => {
   await page.goto("/");
 
+  await expect(page).toHaveURL("/en");
   await expect(page).toHaveTitle(messages.Common.appName);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(
     messages.Common.appName,
   );
@@ -24,7 +39,7 @@ test("the first render applies only known preferences without JavaScript", async
   const url = new URL("/", baseURL).href;
   const root = page.locator("html");
   await context.addCookies([{ name: A11Y_COOKIE, url, value: "999.unknown" }]);
-  await page.goto("/");
+  await page.goto("/en");
   await expect(root).toHaveAttribute("data-a11y-options", "");
   await expect(root).toHaveAttribute("data-a11y-size", "100");
   const baseline = await root.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));

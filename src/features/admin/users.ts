@@ -1,9 +1,12 @@
 import "server-only";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
+import type { Locale } from "next-intl";
+import { getLocale } from "next-intl/server";
 import { z } from "zod";
 import { type Directory, findUser, listUsers, type UserProfile } from "@/db/admin";
 import { type ActiveSession, listActiveSessions } from "@/db/sessions";
 import { getSession, type Session } from "@/features/auth/session";
+import { redirect } from "@/i18n/navigation";
 import { permissions } from "@/lib/permissions";
 
 const filters = z.object({
@@ -14,9 +17,9 @@ const filters = z.object({
 
 export const userId = z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/);
 
-export async function requireAdmin(): Promise<Session> {
+export async function requireAdmin(locale?: Locale): Promise<Session> {
   const admin = await getSession();
-  if (!admin) redirect("/");
+  if (!admin) return redirect({ href: "/", locale: locale ?? (await getLocale()) });
   if (!admin.isAdmin) notFound();
 
   return admin;

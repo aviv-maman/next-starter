@@ -1,11 +1,10 @@
 import type { ReactElement } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { listSecurityEvents } from "@/db/security-events";
 import { getSession } from "@/features/auth/session";
 import { SessionStatus } from "@/features/auth/session-status";
+import { Link, redirect, redirectWithHash } from "@/i18n/navigation";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("SecurityActivity");
@@ -14,9 +13,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SecurityActivityPage(): Promise<ReactElement> {
-  const session = await getSession();
-  if (!session) redirect("/");
-  if (!session.isFresh) redirect("/account#sign-in-methods");
+  const [session, locale] = await Promise.all([getSession(), getLocale()]);
+  if (!session) return redirect({ href: "/", locale });
+  if (!session.isFresh) redirectWithHash({ href: "/account", locale }, "#sign-in-methods");
 
   const [t, format, events] = await Promise.all([
     getTranslations(),
@@ -39,11 +38,7 @@ export default async function SecurityActivityPage(): Promise<ReactElement> {
           {events.map(({ action, createdAt, id, provider }) => (
             <li key={id}>
               <time dateTime={createdAt.toISOString()}>
-                {format.dateTime(createdAt, {
-                  dateStyle: "medium",
-                  timeStyle: "long",
-                  timeZone: "UTC",
-                })}
+                {format.dateTime(createdAt, "utcTimestamp")}
               </time>{" "}
               {action === "signIn" || action === "link"
                 ? t(`SecurityActivity.${action}`, { method: provider ?? t("EmailOtp.method") })

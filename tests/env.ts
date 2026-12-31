@@ -1,9 +1,15 @@
 import { randomBytes } from "node:crypto";
 import { cpSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { LOCALES } from "../src/i18n/locales.ts";
 
 export const projectRoot = resolve(import.meta.dirname, "..");
 export const unusedDatabase = "postgresql://test@127.0.0.1:1/starter_test";
+
+export const MESSAGE_FILES = LOCALES.flatMap((locale) => [
+  `messages/${locale}.json`,
+  `messages/${locale}-shared.json`,
+]);
 
 // Only pass the host settings needed to run local test processes.
 const allowed = new Set([
@@ -72,8 +78,7 @@ export function prepareBrowserBuild(
   source: NodeJS.ProcessEnv,
 ): NodeJS.ProcessEnv {
   for (const path of [
-    "messages/en.json",
-    "messages/en-shared.json",
+    ...MESSAGE_FILES,
     "next.config.ts",
     "package.json",
     "public/google.svg",
@@ -83,9 +88,9 @@ export function prepareBrowserBuild(
     cpSync(join(projectRoot, path), join(directory, path), { recursive: true });
   }
   if (errors) {
-    for (const file of ["page.tsx", "providers.tsx"]) {
-      cpSync(join(projectRoot, "tests/errors", file), join(directory, "src/app", file));
-    }
+    const fixtures = join(projectRoot, "tests/errors");
+    cpSync(join(fixtures, "page.tsx"), join(directory, "src/app/[locale]/page.tsx"));
+    cpSync(join(fixtures, "providers.tsx"), join(directory, "src/app/providers.tsx"));
   }
 
   return {

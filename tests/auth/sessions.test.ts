@@ -55,7 +55,7 @@ test("personal session management", async (t) => {
       });
       const profile = await context.newPage();
       await signInDirectly(profile, "alex");
-      const response = await profile.request.get("/account");
+      const response = await profile.request.get("/en/account");
       equal(response.status(), 200);
       const html = await response.text();
       const secrets = query("SELECT token FROM session UNION SELECT ip_address FROM session");
@@ -82,9 +82,9 @@ test("personal session management", async (t) => {
       await expect(draft).toHaveValue("Still editing");
       await expect(list.getByText(labels.nativeWarning)).toBeVisible();
       await second.reload();
-      await expect(second).toHaveURL("/");
+      await expect(second).toHaveURL("/en");
       await first.reload();
-      await expect(first).toHaveURL("/account");
+      await expect(first).toHaveURL("/en/account");
 
       await list.getByLabel(labels.confirmAll).check();
       await button(profile, labels.signOutAll).click();
@@ -93,10 +93,10 @@ test("personal session management", async (t) => {
       await expect(list.getByText(labels.nativeWarning)).toHaveCount(0);
       await expect(draft).toHaveValue("Still editing");
       await first.reload();
-      await expect(first).toHaveURL("/");
+      await expect(first).toHaveURL("/en");
       for (const retained of [profile, sam]) {
         await retained.reload();
-        await expect(retained).toHaveURL("/account");
+        await expect(retained).toHaveURL("/en/account");
       }
       equal(query("SELECT count(*) FROM session"), "2");
       await profile.getByRole("link", { name: activity.title }).click();
@@ -105,7 +105,7 @@ test("personal session management", async (t) => {
       await checkAccessibility(profile, "security activity");
       await expect(events.first()).toContainText(activity.revokeAll);
       await expect(events.nth(1)).toContainText(activity.revokeSession);
-      await sam.goto("/account/activity");
+      await sam.goto("/en/account/activity");
       await expect(sam.getByRole("listitem")).toHaveCount(1);
     });
 
@@ -165,9 +165,9 @@ test("personal session management", async (t) => {
       await button(profile, labels.signOutAll).click();
       await expect(list.getByText(labels.recentSignIn)).toBeVisible();
       await expect(profile.getByText(activity.recentSignIn)).toBeVisible();
-      const stale = await profile.request.get("/account/activity", { maxRedirects: 0 });
+      const stale = await profile.request.get("/en/account/activity", { maxRedirects: 0 });
       equal(stale.status(), 307);
-      equal(stale.headers().location, "/account#sign-in-methods");
+      equal(stale.headers().location, "/en/account#sign-in-methods");
       await expect(list.getByRole("checkbox")).toHaveCount(0);
       await expect(button(profile, labels.signOut)).toBeEnabled();
       await expect(button(profile, labels.save)).toBeEnabled();
@@ -208,6 +208,8 @@ test("personal session management", async (t) => {
             button(profile, labels.signOutAll).click(),
           ]);
           equal(sent.status(), 303);
+          const notice = denied ? "failed" : "updated";
+          await expect(profile).toHaveURL(`/en/account?sessions=${notice}#other-sessions`);
           await expect(draft).toHaveValue(name);
           await expect(list.getByRole("status")).toHaveText(
             denied ? labels.revokeFailed : labels.revokedAll,
@@ -257,7 +259,7 @@ test("personal session management", async (t) => {
       await owner.transaction(async (tx) => {
         await tx.query("LOCK TABLE security_event IN SHARE MODE");
         await button(profile, labels.signOut).click();
-        await expect(profile).toHaveURL("/");
+        await expect(profile).toHaveURL("/en");
         equal(query("SELECT count(*) FROM session"), "0");
         equal(
           query(
@@ -278,10 +280,10 @@ test("personal session management", async (t) => {
         await expect(profile.getByText(activity.unavailable)).toBeVisible();
         await profile.getByRole("link", { name: labels.title }).click();
         await button(profile, labels.signOut).click();
-        await expect(profile).toHaveURL("/");
+        await expect(profile).toHaveURL("/en");
         equal(query("SELECT count(*) FROM session"), "0");
-        await profile.goto("/account/activity");
-        await expect(profile).toHaveURL("/");
+        await profile.goto("/en/account/activity");
+        await expect(profile).toHaveURL("/en");
       } finally {
         query("GRANT SELECT, INSERT (action, provider, user_id) ON security_event TO starter_app");
       }
@@ -302,7 +304,7 @@ test("personal session management", async (t) => {
           try {
             const [response] = await Promise.all([
               profile.waitForResponse(
-                (r) => r.url() === `${baseURL}/account` && r.request().method() === "POST",
+                (r) => r.url() === `${baseURL}/en/account` && r.request().method() === "POST",
               ),
               submit.click(),
             ]);
@@ -330,14 +332,14 @@ test("personal session management", async (t) => {
       const other = await context.newPage();
       await signInDirectly(profile, "alex");
       for (const user of ["alex", "sam"] as const) {
-        await profile.goto("/account");
+        await profile.goto("/en/account");
         await others(profile).getByLabel(labels.confirmAll).check();
         await signInDirectly(other, user);
         await button(profile, labels.signOutAll).click();
-        await expect(profile).toHaveURL("/");
+        await expect(profile).toHaveURL("/en");
         equal(query("SELECT count(*) FROM session"), "3");
       }
-      await profile.goto("/account");
+      await profile.goto("/en/account");
       await others(profile).getByLabel(labels.confirmAll).check();
       await button(profile, labels.signOutAll).click();
       await expect(others(profile).getByText(labels.revokedAll)).toBeVisible();

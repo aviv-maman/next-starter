@@ -119,14 +119,18 @@ each device.
 ```sh
 curl -sSI http://app.example.com/
 curl -sSI https://app.example.com/
-curl -sSI https://app.example.com/missing
+curl -sSI https://app.example.com/en
+curl -sSI https://app.example.com/en/missing
 ```
 
-Expect an HTTP redirect to HTTPS without HSTS. Both HTTPS responses (200 and 404) should include
-exactly one `Strict-Transport-Security: max-age=63072000` from [Next.js](../next.config.ts) and
-`Cache-Control` with `private` and `no-store`. Sign in, save a display name and connect any other
-enabled methods in **My account**. Sign out and sign back in with each method. Confirm that every
-method reaches the same user ID and shows the saved name.
+Expect HTTP to redirect to HTTPS without HSTS. On HTTPS, `/` should return a 307 redirect to `/en`.
+Expect 200 from `/en` and 404 from `/en/missing`. All three HTTPS responses should include exactly
+one `Strict-Transport-Security: max-age=63072000` from [Next.js](../next.config.ts). The 200 and 404
+responses should include `Cache-Control` with `private` and `no-store`.
+
+Sign in, save a display name and connect any other enabled methods in **My account**. Sign out and
+sign back in with each method. Confirm that every method reaches the same user ID and shows the
+saved name.
 
 In a disposable staging setup, stop the app and request a page through Caddy with synthetic values
 in the query string and `Invitation-Code` header. Confirm Caddy records the 502 error without the

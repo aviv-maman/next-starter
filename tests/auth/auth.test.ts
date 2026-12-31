@@ -37,7 +37,7 @@ function currentSignIn(page: Page): Locator {
   return page.getByRole("region", { name: messages.Account.session }).locator("time");
 }
 
-async function checkSessionTabs(browser: Browser, ip: string, homeURL = "/"): Promise<void> {
+async function checkSessionTabs(browser: Browser, ip: string, homeURL = "/en"): Promise<void> {
   await using context = await browser.newContext({
     baseURL: origin,
     extraHTTPHeaders: { "x-forwarded-for": ip },
@@ -50,7 +50,7 @@ async function checkSessionTabs(browser: Browser, ip: string, homeURL = "/"): Pr
   const first = await context.newPage();
   await checkBrowserSession(first, () => signInDirectly(first, "alex"));
   await expect(home.getByRole("link", { name: messages.Account.title })).toBeVisible();
-  await expect(home).toHaveURL("/");
+  await expect(home).toHaveURL("/en");
   await expect(signInButton).toHaveCount(0);
   await expect(home.getByText(messages.Home.switchFailed)).toHaveCount(0);
 
@@ -65,13 +65,13 @@ async function checkSessionTabs(browser: Browser, ip: string, homeURL = "/"): Pr
   await home.close();
 
   const second = await checkAccountSwitch(first);
-  await checkBrowserSession(first, () => first.goto("/account"));
+  await checkBrowserSession(first, () => first.goto("/en/account"));
   await expect(displayName(first)).toHaveValue("Sam");
   await first.bringToFront();
   await first.getByRole("button", { exact: true, name: messages.Account.signOut }).click();
-  await expect(first).toHaveURL("/");
+  await expect(first).toHaveURL("/en");
   await second.bringToFront();
-  await expect(second).toHaveURL("/");
+  await expect(second).toHaveURL("/en");
   await expect(second.getByRole("button", { name: githubSignIn })).toBeVisible();
 }
 
@@ -98,7 +98,7 @@ async function checkDelayedSessionRead(browser: Browser): Promise<void> {
   });
   const page = await context.newPage();
   await checkBrowserSession(page, () => signInDirectly(page, "alex"));
-  await checkBrowserSession(page, () => page.goto("/"));
+  await checkBrowserSession(page, () => page.goto("/en"));
   const other = await context.newPage();
 
   // Navigate with the first sign-in still cached and the second already on the server.
@@ -126,11 +126,11 @@ async function checkDelayedSessionRead(browser: Browser): Promise<void> {
   await expect(time).toHaveAttribute("datetime", third);
 
   // Losing the cookie produces no notification. Cached data must not keep redirecting home.
-  await checkBrowserSession(page, () => page.goto("/"));
+  await checkBrowserSession(page, () => page.goto("/en"));
   await context.clearCookies();
   let visits = 0;
   await page.route(
-    (url) => url.pathname === "/",
+    (url) => url.pathname === "/en",
     (route) => {
       visits++;
       return visits <= 2 ? route.continue() : route.abort();
@@ -138,7 +138,7 @@ async function checkDelayedSessionRead(browser: Browser): Promise<void> {
   );
   await link.click();
   await expect(page.getByRole("button", { name: githubSignIn })).toBeVisible();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/en");
   ok(visits <= 2, "Expected only the server redirect and at most one client navigation");
 }
 
@@ -150,13 +150,13 @@ async function checkOverlappingSignIns(browser: Browser): Promise<void> {
   const account = await context.newPage();
   await checkBrowserSession(account, () => signInDirectly(account, "alex"));
   const home = await context.newPage();
-  await checkBrowserSession(home, () => home.goto("/?error=SESSION_CREATION_FAILED"));
+  await checkBrowserSession(home, () => home.goto("/en?error=SESSION_CREATION_FAILED"));
   const failure = home.getByText(messages.Home.switchFailed);
   await expect(failure).toBeVisible();
 
   // Fetch the second sign-in's account page, but hold it until this tab sees the third sign-in.
   const other = await context.newPage();
-  const refresh = await holdSignInRequest(account, `${origin}/account`, other);
+  const refresh = await holdSignInRequest(account, `${origin}/en/account`, other);
   const delayed = await refresh.fetch();
   const second = await currentSignIn(other).getAttribute("datetime");
   ok(second && (await delayed.text()).includes(second));
@@ -164,7 +164,7 @@ async function checkOverlappingSignIns(browser: Browser): Promise<void> {
   // Only the effect that observed the third sign-in can request this next refresh.
   const [latest, nextRefresh] = await Promise.all([
     account.waitForResponse(sessionURL),
-    holdSignInRequest(account, `${origin}/account`, other),
+    holdSignInRequest(account, `${origin}/en/account`, other),
   ]);
   const third = await currentSignIn(other).getAttribute("datetime");
   ok(third && third !== second);
@@ -172,7 +172,7 @@ async function checkOverlappingSignIns(browser: Browser): Promise<void> {
   await refresh.fulfill({ response: delayed });
   await nextRefresh.continue();
   await expect(currentSignIn(account)).toHaveAttribute("datetime", third);
-  await expect(home).toHaveURL("/");
+  await expect(home).toHaveURL("/en");
   await expect(failure).toHaveCount(0);
 }
 
@@ -217,7 +217,7 @@ async function checkAccountSwitch(first: Page): Promise<Page> {
   const second = await first.context().newPage();
   await checkBrowserSession(second, () => signInDirectly(second, "sam"));
   await expect(displayName(second)).toHaveValue("Sam");
-  await expect(first).toHaveURL("/");
+  await expect(first).toHaveURL("/en");
   await expect(displayName(first)).toHaveCount(0);
 
   return second;
@@ -250,8 +250,8 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
   {
     await using server = new AsyncDisposableStack();
     await start(server, "open");
-    await page.goto("/account");
-    await expect(page).toHaveURL("/");
+    await page.goto("/en/account");
+    await expect(page).toHaveURL("/en");
     await expect(page.getByLabel(messages.Home.invitationCode)).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Google/ })).toHaveCount(0);
     equal((await request.get("/api/auth/callback/google")).status(), 404);
@@ -325,7 +325,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
       headers: { origin: "https://untrusted.example" },
     });
     equal(crossOrigin.status(), 403);
-    await page.goto("/");
+    await page.goto("/en");
     await skipToMain(page);
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: messages.Account.title })).toBeFocused();
@@ -353,8 +353,8 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
     await context.addCookies(cookies);
     revoked = await request.get(sessionURL);
     ok((await revoked.json()) === null);
-    await page.goto("/account");
-    await expect(page).toHaveURL("/");
+    await page.goto("/en/account");
+    await expect(page).toHaveURL("/en");
     await context.clearCookies();
 
     equal((await request.get("/api/auth/list-sessions")).status(), 404);
@@ -426,18 +426,18 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
       query("REVOKE DELETE ON session FROM starter_app");
       try {
         await checkBrowserSession(page, () => signInDirectly(page, "alex"));
-        await expect(page).toHaveURL("/?error=SESSION_CREATION_FAILED");
+        await expect(page).toHaveURL("/en?error=SESSION_CREATION_FAILED");
         await expect(page.getByText(messages.Home.switchFailed)).toBeVisible();
         equal(query("SELECT count(*) FROM session"), "1");
       } finally {
         query("GRANT DELETE ON session TO starter_app");
       }
-      await checkBrowserSession(page, () => page.goto("/account"));
+      await checkBrowserSession(page, () => page.goto("/en/account"));
       await expect(page.locator("code")).toHaveText(userId);
       query("UPDATE session SET expires_at = created_at - interval '1 minute'");
     }
     await page.reload();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/en");
     await page.unroute(sessionURL);
   }
 
@@ -460,7 +460,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
     query("REVOKE INSERT ON session FROM starter_app");
     try {
       await checkBrowserSession(page, () => signInDirectly(page, "sam"));
-      await expect(page).toHaveURL("/?error=SESSION_CREATION_FAILED");
+      await expect(page).toHaveURL("/en?error=SESSION_CREATION_FAILED");
       await expect(page.getByText(messages.Home.switchFailed)).toBeVisible();
       equal(query(activeSessions), originalId);
     } finally {
@@ -482,7 +482,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
   );
   await using server = new AsyncDisposableStack();
   await start(server, "closed");
-  await checkBrowserSession(page, () => page.goto("/account"));
+  await checkBrowserSession(page, () => page.goto("/en/account"));
   await expect(displayName(page)).toHaveValue("Alex");
   query(ageSession);
   const renewal = await request.post(sessionURL, { headers: { origin } });
@@ -505,8 +505,8 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
   // A late renewal POST can deliver the old cookie before Sam's page has loaded.
   const current = await context.cookies();
   await context.addCookies(previous);
-  await page.goto("/account");
-  await expect(page).toHaveURL("/");
+  await page.goto("/en/account");
+  await expect(page).toHaveURL("/en");
   await context.addCookies(current);
 
   // Clean up the expired row from closed mode, preserving both browsers' active sessions.
@@ -517,11 +517,11 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
   equal(query("SELECT count(*) FROM session"), "3");
   query(`SET ROLE starter_app; SET TIME ZONE 'America/Los_Angeles';\n${cleanup}`);
   equal(query("SELECT count(*) FROM session"), "2");
-  await page.goto("/account");
+  await page.goto("/en/account");
   await expect(displayName(page)).toHaveValue("Sam");
   await independent.reload();
   await expect(displayName(independent)).toHaveValue("Alex");
-  await checkSessionTabs(browser, "192.0.2.4", "/?error=access_denied");
+  await checkSessionTabs(browser, "192.0.2.4", "/en?error=access_denied");
   await checkOverlappingSignIns(browser);
   await checkDelayedSessionRead(browser);
   await using webkitBrowser = await webkit.launch();
@@ -540,7 +540,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
     await checkBrowserSession(other, () => signInDirectly(other, "alex"));
     await expect(displayName(other)).toHaveValue("Alex");
     await page.getByRole("button", { name: labels.save }).click();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL("/en");
     equal(savedName(userId), "Alex");
     equal(savedName(samId), "Sam");
   });
@@ -553,7 +553,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
       const status = (text: string) => independent.getByRole("status").filter({ hasText: text });
       const submitted = (): Promise<Response> =>
         independent.waitForResponse(
-          (r) => r.url() === `${origin}/account` && r.request().method() === "POST",
+          (r) => r.url() === `${origin}/en/account` && r.request().method() === "POST",
           { timeout: 10_000 },
         );
       await name.fill("   ");
@@ -584,7 +584,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
 
       let held: Route | undefined;
       await independent.route(
-        `${origin}/account`,
+        `${origin}/en/account`,
         (route) => {
           held = route;
         },
@@ -668,12 +668,12 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
   );
 
   await t.test("an expired session cannot save a display name", async () => {
-    await independent.goto("/account");
+    await independent.goto("/en/account");
     const original = savedName(userId);
     await displayName(independent).fill("Expired draft");
     query("UPDATE session SET expires_at = created_at - interval '1 minute'");
     await independent.getByRole("button", { name: labels.save }).click();
-    await expect(independent).toHaveURL("/");
+    await expect(independent).toHaveURL("/en");
     equal(savedName(userId), original);
   });
 });

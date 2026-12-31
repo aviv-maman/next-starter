@@ -1,11 +1,10 @@
 import type { ReactElement } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getFormatter, getMessages, getTranslations } from "next-intl/server";
+import { getFormatter, getLocale, getMessages, getTranslations } from "next-intl/server";
 import { AuthForm } from "@/features/auth/auth-form";
 import { getAccountSession, getLinkedProviders, getSignInMethods } from "@/features/auth/session";
 import { SessionStatus } from "@/features/auth/session-status";
+import { getPathname, Link, redirect } from "@/i18n/navigation";
 import { permissions } from "@/lib/permissions";
 import { DisplayNameForm } from "./display-name-form";
 import { OtherSessions } from "./other-sessions";
@@ -18,11 +17,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function AccountPage({
   searchParams,
-}: PageProps<"/account">): Promise<ReactElement> {
-  const [session, t, format, { error, sessions }] = await Promise.all([
+}: PageProps<"/[locale]/account">): Promise<ReactElement> {
+  const [session, t, format, locale, { error, sessions }] = await Promise.all([
     getAccountSession(),
     getTranslations(),
     getFormatter(),
+    getLocale(),
     searchParams,
   ]);
   if (session === undefined) {
@@ -31,11 +31,11 @@ export default async function AccountPage({
         <h1>{t("Account.title")}</h1>
         <p>{t("Account.unavailable")}</p>
         {/* A fresh GET avoids resubmitting a failed native POST. */}
-        <a href="/account">{t("Errors.retry")}</a>
+        <a href={getPathname({ href: "/account", locale })}>{t("Errors.retry")}</a>
       </main>
     );
   }
-  if (!session) redirect("/");
+  if (!session) return redirect({ href: "/", locale });
   const { user } = session;
   const { providers, email } = await getSignInMethods();
   const linked =
@@ -140,11 +140,7 @@ export default async function AccountPage({
           <dt>{t("Account.signedIn")}</dt>
           <dd>
             <time dateTime={session.createdAt.toISOString()}>
-              {format.dateTime(session.createdAt, {
-                dateStyle: "medium",
-                timeStyle: "long",
-                timeZone: "UTC",
-              })}
+              {format.dateTime(session.createdAt, "utcTimestamp")}
             </time>
           </dd>
         </dl>

@@ -5,14 +5,14 @@ import { checkAccessibility, skipToMain } from "../accessibility.ts";
 const { appName } = messages.Common;
 
 test("a missing page offers a keyboard route home", async ({ page }) => {
-  const response = await page.goto("/missing");
+  const response = await page.goto("/en/missing");
   expect(response?.status()).toBe(404);
   await expect(page).toHaveTitle(`Page not found · ${appName}`);
   await expect(page.getByRole("main")).toMatchAriaSnapshot(`
     - heading "Page not found" [level=1]
     - paragraph: Check the address or return to the home page.
     - link "Go to the home page":
-      - /url: /
+      - /url: /en
   `);
 
   await checkAccessibility(page, "missing page");
@@ -25,7 +25,7 @@ test("a missing page offers a keyboard route home", async ({ page }) => {
     loaded = true;
   });
   await page.keyboard.press("Enter");
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/en");
   await expect(page).toHaveTitle(appName);
   const heading = page.getByRole("heading", { level: 1, name: appName });
   await expect(heading).toBeVisible();

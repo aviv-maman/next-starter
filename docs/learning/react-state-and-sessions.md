@@ -1,7 +1,7 @@
 # React state, shared sessions and visitor preferences
 
 Imagine a header and an account panel that both display the signed-in user. If you sign out, both
-should update. If you then open a bookmark to `/account`, the server should send you home.
+should update. If you then open a bookmark to `/en/account`, the server should send you home.
 
 These are two separate jobs. **React keeps the screen up to date. The server decides what each
 request may read or change.** You can change how the header gets its data without changing how the
@@ -133,10 +133,10 @@ signal after a successful sign-in in a new document. The message carries no user
 
 The starter's [SessionStatus component](../../src/features/auth/session-status.tsx) and
 `useSessionStatus()` compare the browser result with the user ID and sign-in time supplied by the
-server. The hook reports status. The [account page](../../src/app/account/page.tsx) gets the actual
-profile on the server. When the session changes, the component can refresh the page or send the
-visitor home. If a notification is missed, the old screen may remain visible until another check.
-The next protected server request still has to pass its own checks.
+server. The hook reports status. The [account page](../../src/app/[locale]/account/page.tsx) gets
+the actual profile on the server. When the session changes, the component can refresh the page or
+send the visitor home. If a notification is missed, the old screen may remain visible until another
+check. The next protected server request still has to pass its own checks.
 
 ### Why might another app have a SessionProvider?
 
@@ -152,37 +152,37 @@ changes the cookie.
 
 ## How does a protected route work?
 
-Open `/account` directly in a new tab. No client component has mounted yet.
+Open `/en/account` directly in a new tab. No client component has mounted yet.
 
 1. The browser sends the applicable cookies with the request.
-2. The [account page](../../src/app/account/page.tsx) calls `getAccountSession()` on the server. The
-   [session helper](../../src/features/auth/session.ts) passes the request headers to
+2. The [account page](../../src/app/[locale]/account/page.tsx) calls `getAccountSession()` on the
+   server. The [session helper](../../src/features/auth/session.ts) passes the request headers to
    [Better Auth](https://better-auth.com/docs/integrations/next#rsc-and-server-actions), which
    verifies the session against PostgreSQL.
 3. A valid session lets the page show that user's account. A missing or expired session redirects to
-   `/`. If verification fails unexpectedly, the page offers a retry and withholds the profile.
+   `/en`. If verification fails unexpectedly, the page offers a retry and withholds the profile.
 
 **Authentication** identifies the user. **Authorization** checks what that user may do. For example,
 the security activity page starts with these checks before it loads any events.
 
 ```ts
-const session = await getSession();
-if (!session) redirect("/");
-if (!session.isFresh) redirect("/account#sign-in-methods");
+const [session, locale] = await Promise.all([getSession(), getLocale()]);
+if (!session) redirect(`/${locale}`);
+if (!session.isFresh) redirect(`/${locale}/account#sign-in-methods`);
 ```
 
-| Request                                                           | Server decision                                                                                        |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| [View security activity](../../src/app/account/activity/page.tsx) | Require a valid session and a sign-in less than 15 minutes ago before loading events.                  |
-| [Open the admin directory](../../src/features/admin/users.ts)     | Redirect signed-out visitors home. Return a 404 for ordinary members or when listing is disabled.      |
-| [Submit a moderation change](../../src/features/admin/actions.ts) | Recheck the administrator, original session, freshness, confirmation, operation permission and target. |
+| Request                                                                    | Server decision                                                                                        |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| [View security activity](../../src/app/[locale]/account/activity/page.tsx) | Require a valid session and a sign-in less than 15 minutes ago before loading events.                  |
+| [Open the admin directory](../../src/features/admin/users.ts)              | Redirect signed-out visitors home. Return a 404 for ordinary members or when listing is disabled.      |
+| [Submit a moderation change](../../src/features/admin/actions.ts)          | Recheck the administrator, original session, freshness, confirmation, operation permission and target. |
 
 ### Why check again when saving a form?
 
 Suppose you open your profile in tab A, then sign out in tab B. Before tab A updates, you press
-**Save display name**. The [Server Action](../../src/app/account/actions.ts) checks the new request
-and refuses to save. If someone signed in with a different account, the old form's expected user ID
-also catches the switch. The verified session identifies whose name can change.
+**Save display name**. The [Server Action](../../src/app/[locale]/account/actions.ts) checks the new
+request and refuses to save. If someone signed in with a different account, the old form's expected
+user ID also catches the switch. The verified session identifies whose name can change.
 
 The same principle applies to protected Route Handlers. A hidden button or a redirect in a shared
 layout cannot enforce permissions on a separate request. Next.js can reuse layouts across
@@ -399,10 +399,12 @@ while the page is open?**
 
 For example, a URL, a cookie or an account record could determine whether a request uses English or
 Hebrew. The server can choose the locale, load the translations and set the document language and
-direction. The [root layout](../../src/app/layout.tsx) already uses
+direction. The [root layout](../../src/app/[locale]/layout.tsx) already uses
 [`NextIntlClientProvider`](https://next-intl.dev/docs/usage/configuration) to share localization
-settings with Client Components. The current [request configuration](../../src/i18n/request.ts) uses
-English. The choice between localized URLs and a remembered locale is still open.
+settings with Client Components. The starter uses
+[language-prefixed URLs](../01-architecture.md#language-and-navigation). Opening `/en/account`
+selects English, including after a reload or when opening a shared link. There is no separate React
+state or language cookie to keep in sync with the URL.
 
 A site that deliberately follows live browser language changes could observe
 [`languagechange`](https://developer.mozilla.org/en-US/docs/Web/API/Window/languagechange_event).

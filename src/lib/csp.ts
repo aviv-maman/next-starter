@@ -1,4 +1,5 @@
 import "server-only";
+import { LOCALES } from "../i18n/locales.ts";
 import { REPORT_ONLY_CSP } from "./security-headers.ts";
 
 const MAX_LOGS_PER_MINUTE = 30;
@@ -32,10 +33,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 // Never log an arbitrary page path. Even paths without a query can contain private identifiers.
 function pageGroup(url: string): string {
-  const path = URL.parse(url)?.pathname;
-  if (path === "/") return "/";
-  if (path === "/account" || path?.startsWith("/account/")) return "/account";
-  if (path === "/admin" || path?.startsWith("/admin/")) return "/admin";
+  const [, first, second] = URL.parse(url)?.pathname.split("/", 3) ?? [];
+  const page = LOCALES.some((locale) => locale === first) ? (second ?? "") : first;
+  if (page === "") return "/";
+  if (page === "account" || page === "admin") return `/${page}`;
 
   return "other";
 }

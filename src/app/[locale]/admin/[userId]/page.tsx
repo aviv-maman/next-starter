@@ -1,11 +1,11 @@
 import type { ReactElement } from "react";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { BanFields } from "@/features/admin/ban-fields";
 import { type Control, ModerationForms } from "@/features/admin/moderation-forms";
 import { getAdminUser } from "@/features/admin/users";
 import { SessionStatus } from "@/features/auth/session-status";
+import { Link } from "@/i18n/navigation";
 import { canModerate, permissions } from "@/lib/permissions";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -16,7 +16,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function AdminUserPage({
   params,
-}: PageProps<"/admin/[userId]">): Promise<ReactElement> {
+}: PageProps<"/[locale]/admin/[userId]">): Promise<ReactElement> {
   const [t, format, data] = await Promise.all([
     getTranslations(),
     getFormatter(),
@@ -24,9 +24,7 @@ export default async function AdminUserPage({
   ]);
   const { admin, profile, protectedAccount, sessions } = data;
   const time = (date: Date): ReactElement => (
-    <time dateTime={date.toISOString()}>
-      {format.dateTime(date, { dateStyle: "medium", timeStyle: "long", timeZone: "UTC" })}
-    </time>
+    <time dateTime={date.toISOString()}>{format.dateTime(date, "utcTimestamp")}</time>
   );
   const controls: Control[] = [];
   if (canModerate("updateDisplayName")) {
@@ -155,7 +153,7 @@ export default async function AdminUserPage({
       {!admin.isFresh &&
         (permissions.listSessions || (!protectedAccount && controls.length > 0)) && (
           <p>
-            <Link href="/account#sign-in-methods" prefetch={false}>
+            <Link href={{ hash: "sign-in-methods", pathname: "/account" }} prefetch={false}>
               {t("Admin.recentSignIn")}
             </Link>
           </p>

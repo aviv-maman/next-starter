@@ -24,6 +24,7 @@ import { findInvitationId, redeemInvitation } from "../db/invitations.ts";
 import * as schema from "../db/schema/auth.ts";
 import { recordSecurityEvent } from "../db/security-events.ts";
 import { validateRuntimeEnv } from "../env.ts";
+import { DEFAULT_LOCALE } from "../i18n/locales.ts";
 import { notifySignInMethodAdded, sendEmail } from "./email.ts";
 
 const env = validateRuntimeEnv(process.env);
@@ -45,7 +46,7 @@ const emailPlugin = emailOTP({
     after(async () => {
       try {
         const { getTranslations } = await import("next-intl/server");
-        const t = await getTranslations("Email");
+        const t = await getTranslations({ locale: DEFAULT_LOCALE, namespace: "Email" });
         const connect = type === "email-verification";
         await sendEmail({
           subject: connect ? t("connectSubject") : t("signInSubject"),
@@ -338,7 +339,7 @@ export const auth = betterAuth({
               throw new APIError("FORBIDDEN", { code: "SESSION_NOT_FRESH" });
             }
             const { getTranslations } = await import("next-intl/server");
-            const t = await getTranslations("Email");
+            const t = await getTranslations({ locale: DEFAULT_LOCALE, namespace: "Email" });
 
             return { data: { emailOtpEnabled: true, name: t("defaultName") } };
           }

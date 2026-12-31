@@ -1,5 +1,6 @@
 "use client";
 import { type FC, type ReactNode, useActionState, useEffect, useRef } from "react";
+import { useLocale } from "next-intl";
 import { signOutOtherSessions } from "./actions";
 
 export type SessionControl = Readonly<
@@ -25,6 +26,7 @@ export const SessionForms: FC<SessionFormsProps> = ({
   initialMessage,
   pendingLabel,
 }) => {
+  const locale = useLocale();
   const [message, action, pending] = useActionState(signOutOtherSessions, initialMessage);
   const feedback = useRef<HTMLParagraphElement>(null);
 
@@ -46,6 +48,7 @@ export const SessionForms: FC<SessionFormsProps> = ({
         >
           <fieldset>
             <legend>{control.legend}</legend>
+            <input name="locale" type="hidden" value={locale} />
             <input name="expectedSessionId" type="hidden" value={currentId} />
             <input name="scope" type="hidden" value={control.scope} />
             {control.scope === "one" && (

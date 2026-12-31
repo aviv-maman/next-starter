@@ -108,7 +108,7 @@ test("Google and GitHub share an account only after an explicit connection", asy
     const code = randomBytes(32).toString("base64url");
     const issue = `INSERT INTO invitation (code_hash) VALUES ('${hash("sha256", code)}')`;
     query(issue);
-    await page.goto("/");
+    await page.goto("/en");
     await invitation.fill(code);
     await button(page, googleSignIn).click();
     await expect(status).toHaveText(Home.unverified);
@@ -132,7 +132,7 @@ test("Google and GitHub share an account only after an explicit connection", asy
     await expect(account).toHaveText(user);
 
     const link = await page.request.post("/api/auth/link-social", {
-      data: { callbackURL: "/account", provider: "github" },
+      data: { callbackURL: "/en/account", provider: "github" },
       headers: { "expected-session-id": query("SELECT id FROM session"), origin },
     });
     equal(link.status(), 200);
@@ -188,7 +188,7 @@ test("Google and GitHub share an account only after an explicit connection", asy
       {
         await using server = new AsyncDisposableStack();
         await start(server, "open");
-        await page.goto("/");
+        await page.goto("/en");
         await button(page, githubSignIn).click();
         await expect(button(page, connectGoogle)).toBeVisible();
         user = query(`SELECT id FROM "user" WHERE email = 'sam@example.com'`);
@@ -197,21 +197,21 @@ test("Google and GitHub share an account only after an explicit connection", asy
       }
       await using server = new AsyncDisposableStack();
       await start(server, "closed", { adminIds: [user] });
-      await page.goto("/");
+      await page.goto("/en");
       // Let the account page read the original sign-in time before aging the session.
       // A late check would refresh the page and remove the open connection form.
       const [sessionCheck] = await Promise.all([
         page.waitForResponse(
           (response) =>
             response.url() === `${origin}/api/auth/get-session` &&
-            response.request().headers().referer === `${origin}/account`,
+            response.request().headers().referer === `${origin}/en/account`,
         ),
         button(page, githubSignIn).click(),
       ]);
       equal(sessionCheck.status(), 200);
       await expect(account).toHaveText(user);
       const previousForm = {
-        data: { callbackURL: "/account", errorCallbackURL: "/account", provider: "google" },
+        data: { callbackURL: "/en/account", errorCallbackURL: "/en/account", provider: "google" },
         headers: { "expected-session-id": query("SELECT id FROM session"), origin },
       };
       const link = await page.request.post("/api/auth/link-social", previousForm);
@@ -239,7 +239,7 @@ test("Google and GitHub share an account only after an explicit connection", asy
       const accounts = query("SELECT count(*) FROM account");
       identity = "sam-unverified";
       await button(page, connectGoogle).click();
-      await expect(page).toHaveURL("/account?error=unable_to_link_account");
+      await expect(page).toHaveURL("/en/account?error=unable_to_link_account");
       await expect(methods(page).getByRole("status")).toHaveText(Account.linkFailed);
       equal(query("SELECT id FROM session"), session);
       equal(query("SELECT count(*) FROM account"), accounts);
@@ -266,13 +266,13 @@ test("Google and GitHub share an account only after an explicit connection", asy
     await using page = await browser.newPage({ baseURL: origin });
     let identity = "sam";
     await mockProviders(page, () => identity);
-    await page.goto("/");
+    await page.goto("/en");
     await button(page, googleSignIn).click();
     await expect(page.getByText(Account.noOtherSessions)).toBeVisible();
     const original = query("SELECT id, user_id FROM session");
     query("UPDATE session SET created_at = created_at - interval '15 minutes'");
     for (identity of ["alex", "new"]) {
-      await page.goto("/account");
+      await page.goto("/en/account");
       await button(page, Account.reauthenticate.replace("{provider}", "Google")).click();
       await expect(methods(page).getByRole("status")).toHaveText(Account.reauthFailed);
       equal(query("SELECT id, user_id FROM session"), original);
@@ -291,7 +291,7 @@ test("Google and GitHub share an account only after an explicit connection", asy
     let identity = "new";
     await mockProviders(page, () => identity);
     const status = page.getByRole("status");
-    await page.goto("/");
+    await page.goto("/en");
     await expect(button(page, githubSignIn)).toHaveCount(0);
     equal((await page.request.get("/api/auth/callback/github")).status(), 404);
     equal((await page.request.post("/api/auth/link-social")).status(), 404);

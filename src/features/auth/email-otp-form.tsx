@@ -1,6 +1,6 @@
 import { type FC, useActionState, useEffect, useId, useRef } from "react";
-import { useRouter } from "next/navigation";
-import type { Messages } from "next-intl";
+import { type Messages, useLocale } from "next-intl";
+import { getPathname, useRouter } from "@/i18n/navigation";
 import { emailOtp, signIn } from "@/lib/auth-client";
 
 type EmailOtpFormProps = Readonly<{
@@ -29,6 +29,7 @@ export const EmailOtpForm: FC<EmailOtpFormProps> = ({
   const feedbackId = useId();
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
+  const locale = useLocale();
   const connecting = operation === "link";
   const request = connecting
     ? labels.connect
@@ -74,7 +75,7 @@ export const EmailOtpForm: FC<EmailOtpFormProps> = ({
         return { ...previous, email, message: error.status === 429 ? rateLimited : failure };
       }
       if (!verifying) return { email, message: labels.sent, sent: true };
-      window.location.replace("/account");
+      window.location.replace(getPathname({ href: "/account", locale }));
 
       return previous;
     } catch {

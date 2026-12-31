@@ -24,14 +24,19 @@ for (const target of ["page", "layout", "same title"]) {
         { name: "failure", url, value: sameTitle ? "page" : target },
         ...(sameTitle ? [{ name: "inheritTitle", url, value: "true" }] : []),
       ]);
-    await page.goto("/");
+    await page.goto("/en");
     const main = page.getByRole("main");
     await expect(main).toMatchAriaSnapshot(`
       - heading "Something went wrong" [level=1]
       - button "Try again"
     `);
     await expect(main).not.toContainText("Synthetic failure");
-    if (target === "layout") await expect(page).toHaveTitle(`Something went wrong · ${appName}`);
+    if (target === "layout") {
+      const html = page.locator("html");
+      await expect(html).toHaveAttribute("lang", "en");
+      await expect(html).toHaveAttribute("dir", "ltr");
+      await expect(page).toHaveTitle(`Something went wrong · ${appName}`);
+    }
     if (sameTitle) await expect(page).toHaveTitle(appName);
     if (!sameTitle) await checkAccessibility(page, `${target} error boundary`);
     await page.context().clearCookies({ name: "failure" });
@@ -79,7 +84,7 @@ test("retry preserves focus already placed on a recovered control", async ({ bas
   await page
     .context()
     .addCookies([{ name: "failure", url: new URL("/", baseURL).href, value: "layout" }]);
-  await page.goto("/");
+  await page.goto("/en");
   await page.context().clearCookies({ name: "failure" });
   // Move focus as soon as the new control appears, before any deferred fallback runs.
   await page.evaluate(() => {

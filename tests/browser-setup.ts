@@ -43,7 +43,7 @@ export async function buildApplication(
   if (fixture === "app") {
     cpSync(
       resolve(projectRoot, "tests/e2e/accessibility-page.tsx"),
-      resolve(app.path, "src/app/test-accessibility/page.tsx"),
+      resolve(app.path, "src/app/[locale]/test-accessibility/page.tsx"),
     );
   }
   // Only the disposable auth copy can switch policies between servers sharing one build.
