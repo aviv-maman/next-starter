@@ -5,7 +5,7 @@ import { chromium, expect, type Locator, type Page } from "@playwright/test";
 import messages from "../../messages/en.json" with { type: "json" };
 import { browserURL } from "../env.ts";
 import { startPostgres } from "../postgres.ts";
-import { application } from "./setup.ts";
+import { application, signInDirectly } from "./setup.ts";
 
 const origin = browserURL(false);
 const { Account, Home } = messages;
@@ -256,6 +256,36 @@ test("Google and GitHub share an account only after an explicit connection", asy
       checkLinkedAccounts();
       await button(page, Account.signOut).click();
       await expect(button(page, googleSignIn)).toBeVisible();
+    },
+  );
+
+  await t.test(
+    "a failed provider lookup hides linking choices but allows profile edits",
+    async () => {
+      await using server = new AsyncDisposableStack();
+      await start(server, "open");
+      await using page = await browser.newPage({ baseURL: origin });
+      await signInDirectly(page, "sam");
+      await expect(button(page, connectGoogle)).toBeVisible();
+
+      const unavailable = methods(page).getByText(Account.methodsUnavailable);
+      const name = page.getByRole("textbox", { name: Account.name });
+      query("REVOKE SELECT ON account FROM starter_app");
+      try {
+        await page.reload();
+        await expect(unavailable).toBeVisible();
+        await expect(methods(page).getByRole("button")).toHaveCount(0);
+        await name.fill("Sam Lee");
+        await button(page, Account.save).click();
+        await expect(page.getByText(Account.nameSaved)).toBeVisible();
+      } finally {
+        query("GRANT SELECT ON account TO starter_app");
+      }
+
+      await page.reload();
+      await expect(button(page, connectGoogle)).toBeVisible();
+      await expect(unavailable).toHaveCount(0);
+      await expect(name).toHaveValue("Sam Lee");
     },
   );
 
