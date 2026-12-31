@@ -1,7 +1,7 @@
 import { equal, ok } from "node:assert/strict";
 import { hash, randomBytes } from "node:crypto";
 import { test } from "node:test";
-import { chromium, expect, type Locator } from "@playwright/test";
+import { chromium, expect, type Locator, type Page } from "@playwright/test";
 import messages from "../../messages/en.json" with { type: "json" };
 import { browserURL } from "../env.ts";
 import { startPostgres } from "../postgres.ts";
@@ -14,18 +14,11 @@ const googleSignIn = Home.signIn.replace("{provider}", "Google");
 const connectGitHub = Account.connect.replace("{provider}", "GitHub");
 const connectGoogle = Account.connect.replace("{provider}", "Google");
 
-test("Google and GitHub share an account only after an explicit connection", async (t) => {
-  await using resources = new AsyncDisposableStack();
-  const { query, runtime } = await startPostgres(resources);
-  const start = application().createServer(runtime, ["github", "google"]);
-  await using browser = await chromium.launch();
-  const page = await browser.newPage({ baseURL: origin });
-  const button = (name: string): Locator => page.getByRole("button", { exact: true, name });
-  const methods = page.getByRole("region", { name: Account.methods });
-  const status = page.getByRole("status");
-  const invitation = page.getByLabel(Home.invitationCode);
-  const account = page.locator("dd code");
-  let identity = "alex";
+const button = (page: Page, name: string): Locator =>
+  page.getByRole("button", { exact: true, name });
+const methods = (page: Page): Locator => page.getByRole("region", { name: Account.methods });
+
+async function mockProviders(page: Page, getIdentity: () => string): Promise<void> {
   let ip = 10;
   // Each sign-in gets an independent rate limit. OAuth never leaves the test browser.
   await page.route("/api/auth/sign-in/social", (route) =>
@@ -55,17 +48,48 @@ test("Google and GitHub share an account only after an explicit connection", asy
       const state = params.get("state");
       ok(state);
       callback.searchParams.set("state", state);
-      callback.searchParams.set("code", identity);
+      callback.searchParams.set("code", getIdentity());
       await route.fulfill({ headers: { location: callback.href }, status: 302 });
     },
   );
+}
 
-  const rejectImplicitLink = async (label: string): Promise<void> => {
+test("Google and GitHub share an account only after an explicit connection", async (t) => {
+  await using resources = new AsyncDisposableStack();
+  const { query, runtime } = await startPostgres(resources);
+  const start = application().createServer(runtime, ["github", "google"]);
+  await using browser = await chromium.launch();
+
+  t.beforeEach(() => {
+    // Deleting users also clears their linked accounts, sessions and security events.
+    query('DELETE FROM "user"; DELETE FROM invitation; DELETE FROM verification');
+  });
+
+  const seedLinkedUsers = (): void => {
+    query(`INSERT INTO "user" (id, name, email, email_verified) VALUES
+      ('user-sam', 'Sam', 'sam@example.com', true),
+      ('user-alex', 'Google Alex', 'alexander.reallylongaddress.for.testing.reflow@example.com', true);
+      INSERT INTO account (id, provider_id, account_id, user_id, updated_at) VALUES
+      ('google-sam', 'google', 'sam', 'user-sam', now()),
+      ('github-sam', 'github', '456', 'user-sam', now()),
+      ('google-alex', 'google', 'alex', 'user-alex', now()),
+      ('github-alex', 'github', '123', 'user-alex', now())`);
+  };
+
+  const checkLinkedAccounts = (): void => {
+    equal(query('SELECT count(*) FROM "user"'), "1");
+    equal(query("SELECT count(*) FROM account"), "2");
+    equal(query("SELECT count(*) FROM account WHERE id_token IS NOT NULL"), "0");
+    equal(query("SELECT count(*) FROM account WHERE access_token = 'synthetic-google-token'"), "0");
+  };
+
+  const rejectImplicitLink = async (page: Page, label: string): Promise<void> => {
+    const status = page.getByRole("status");
     const count = query("SELECT count(*) FROM account");
-    await button(label).click();
+    await button(page, label).click();
     await expect(status).toHaveText(Home.notLinked);
-    await expect(button(githubSignIn)).toBeVisible();
-    await expect(button(googleSignIn)).toBeVisible();
+    await expect(button(page, githubSignIn)).toBeVisible();
+    await expect(button(page, googleSignIn)).toBeVisible();
     await page.reload();
     await expect(status).toHaveText(Home.notLinked);
     equal(query("SELECT count(*) FROM account"), count);
@@ -75,31 +99,36 @@ test("Google and GitHub share an account only after an explicit connection", asy
   await t.test("Google first, verified invitation and explicit GitHub connection", async () => {
     await using server = new AsyncDisposableStack();
     await start(server, "invitation");
+    await using page = await browser.newPage({ baseURL: origin });
+    let identity = "sam-unverified";
+    await mockProviders(page, () => identity);
+    const invitation = page.getByLabel(Home.invitationCode);
+    const account = page.locator("dd code");
+    const status = page.getByRole("status");
     const code = randomBytes(32).toString("base64url");
     const issue = `INSERT INTO invitation (code_hash) VALUES ('${hash("sha256", code)}')`;
     query(issue);
     await page.goto("/");
-    identity = "sam-unverified";
     await invitation.fill(code);
-    await button(googleSignIn).click();
+    await button(page, googleSignIn).click();
     await expect(status).toHaveText(Home.unverified);
     equal(query('SELECT count(*) FROM "user"'), "0");
     equal(query("SELECT count(*) FROM invitation"), "1");
 
     identity = "alex";
     await invitation.fill(code);
-    await button(googleSignIn).click();
-    await expect(button(connectGitHub)).toBeVisible();
+    await button(page, googleSignIn).click();
+    await expect(button(page, connectGitHub)).toBeVisible();
     const user = query('SELECT id FROM "user"');
     await expect(account).toHaveText(user);
     const email = query('SELECT email FROM "user"');
     equal(query("SELECT count(*) FROM invitation"), "0");
     query(issue);
-    await button(Account.signOut).click();
+    await button(page, Account.signOut).click();
     await invitation.fill(code);
-    await rejectImplicitLink(githubSignIn);
+    await rejectImplicitLink(page, githubSignIn);
     equal(query("SELECT count(*) FROM invitation"), "1");
-    await button(googleSignIn).click();
+    await button(page, googleSignIn).click();
     await expect(account).toHaveText(user);
 
     const link = await page.request.post("/api/auth/link-social", {
@@ -113,17 +142,17 @@ test("Google and GitHub share an account only after an explicit connection", asy
     await page.goto(`/api/auth/callback/github?${new URLSearchParams({ code: "alex", state })}`);
     await expect(status).toHaveText(Home.failed);
     equal(query("SELECT count(*) FROM account"), "1");
-    await button(googleSignIn).click();
+    await button(page, googleSignIn).click();
     await expect(account).toHaveText(user);
 
     identity = "sam";
-    await button(connectGitHub).click();
-    await expect(methods.getByRole("status")).toHaveText(Account.emailMismatch);
+    await button(page, connectGitHub).click();
+    await expect(methods(page).getByRole("status")).toHaveText(Account.emailMismatch);
     equal(query("SELECT count(*) FROM account"), "1");
     identity = "alex";
     const session = query("SELECT id FROM session");
-    await button(connectGitHub).click();
-    await expect(methods.getByRole("listitem")).toHaveCount(2);
+    await button(page, connectGitHub).click();
+    await expect(methods(page).getByRole("listitem")).toHaveCount(2);
     equal(query("SELECT id FROM session"), session);
     equal(query("SELECT count(*) FROM invitation"), "1");
     // Registration and rejected callbacks must not appear as connections.
@@ -133,35 +162,38 @@ test("Google and GitHub share an account only after an explicit connection", asy
       ),
       "signIn Google,signOut,signIn Google,signIn Google,link GitHub",
     );
-    await button(Account.signOut).click();
-    await button(githubSignIn).click();
+    await button(page, Account.signOut).click();
+    await button(page, githubSignIn).click();
     await expect(account).toHaveText(user);
     await expect(page.getByLabel(Account.name)).toHaveValue("Google Alex");
 
-    await button(Account.signOut).click();
+    await button(page, Account.signOut).click();
     identity = "changed";
-    await button(googleSignIn).click();
+    await button(page, googleSignIn).click();
     await expect(account).toHaveText(user);
-    equal(query('SELECT count(*) FROM "user"'), "1");
+    checkLinkedAccounts();
     equal(query('SELECT email FROM "user"'), email);
-    await button(Account.signOut).click();
+    await button(page, Account.signOut).click();
     await expect(invitation).toBeVisible();
   });
 
   await t.test(
     "GitHub first, linking requires a fresh session and works when registration closes",
     async () => {
-      identity = "sam";
+      await using page = await browser.newPage({ baseURL: origin });
+      let identity = "sam";
+      await mockProviders(page, () => identity);
+      const account = page.locator("dd code");
       let user: string;
       {
         await using server = new AsyncDisposableStack();
         await start(server, "open");
         await page.goto("/");
-        await button(githubSignIn).click();
-        await expect(button(connectGoogle)).toBeVisible();
+        await button(page, githubSignIn).click();
+        await expect(button(page, connectGoogle)).toBeVisible();
         user = query(`SELECT id FROM "user" WHERE email = 'sam@example.com'`);
-        await button(Account.signOut).click();
-        await rejectImplicitLink(googleSignIn);
+        await button(page, Account.signOut).click();
+        await rejectImplicitLink(page, googleSignIn);
       }
       await using server = new AsyncDisposableStack();
       await start(server, "closed", { adminIds: [user] });
@@ -174,7 +206,7 @@ test("Google and GitHub share an account only after an explicit connection", asy
             response.url() === `${origin}/api/auth/get-session` &&
             response.request().headers().referer === `${origin}/account`,
         ),
-        button(githubSignIn).click(),
+        button(page, githubSignIn).click(),
       ]);
       equal(sessionCheck.status(), 200);
       await expect(account).toHaveText(user);
@@ -187,16 +219,18 @@ test("Google and GitHub share an account only after an explicit connection", asy
       ok(state);
       query("UPDATE session SET created_at = created_at - interval '15 minutes'");
       equal((await page.request.post("/api/auth/link-social", previousForm)).status(), 403);
-      await button(connectGoogle).click();
+      await button(page, connectGoogle).click();
       await expect(page.getByText(Account.reauthWarning)).toBeVisible();
       const callback = new URLSearchParams({ code: "sam", state });
       await page.goto(`/api/auth/callback/google?${callback}`);
-      await expect(methods.getByRole("status")).toHaveText(Account.linkRequiresSignIn);
+      await expect(methods(page).getByRole("status")).toHaveText(Account.linkRequiresSignIn);
       equal(query(`SELECT count(*) FROM account WHERE user_id = '${user}'`), "1");
-      await expect(button(connectGoogle)).toHaveCount(0);
-      await expect(button(Account.reauthenticate.replace("{provider}", "Google"))).toHaveCount(0);
-      await button(Account.reauthenticate.replace("{provider}", "GitHub")).click();
-      await expect(button(connectGoogle)).toBeVisible();
+      await expect(button(page, connectGoogle)).toHaveCount(0);
+      await expect(
+        button(page, Account.reauthenticate.replace("{provider}", "Google")),
+      ).toHaveCount(0);
+      await button(page, Account.reauthenticate.replace("{provider}", "GitHub")).click();
+      await expect(button(page, connectGoogle)).toBeVisible();
       // The login is fresh again, but a form from the previous session is still invalid.
       equal((await page.request.post("/api/auth/link-social", previousForm)).status(), 403);
 
@@ -204,77 +238,78 @@ test("Google and GitHub share an account only after an explicit connection", asy
       const session = query("SELECT id FROM session");
       const accounts = query("SELECT count(*) FROM account");
       identity = "sam-unverified";
-      await button(connectGoogle).click();
+      await button(page, connectGoogle).click();
       await expect(page).toHaveURL("/account?error=unable_to_link_account");
-      await expect(methods.getByRole("status")).toHaveText(Account.linkFailed);
+      await expect(methods(page).getByRole("status")).toHaveText(Account.linkFailed);
       equal(query("SELECT id FROM session"), session);
       equal(query("SELECT count(*) FROM account"), accounts);
 
       identity = "sam";
-      await button(connectGoogle).click();
-      await expect(methods.getByRole("listitem")).toHaveCount(2);
+      await button(page, connectGoogle).click();
+      await expect(methods(page).getByRole("listitem")).toHaveCount(2);
       equal(query("SELECT id FROM session"), session);
-      await button(Account.signOut).click();
-      await button(googleSignIn).click();
+      await button(page, Account.signOut).click();
+      await button(page, googleSignIn).click();
       await expect(account).toHaveText(user);
       await expect(page.getByRole("link", { name: messages.Admin.title })).toBeVisible();
       await expect(page.getByLabel(Account.name)).toHaveValue("Sam");
-      equal(query('SELECT count(*) FROM "user"'), "2");
-      equal(query("SELECT count(*) FROM account"), "4");
-      equal(query("SELECT count(*) FROM account WHERE id_token IS NOT NULL"), "0");
-      equal(
-        query("SELECT count(*) FROM account WHERE access_token = 'synthetic-google-token'"),
-        "0",
-      );
-      await button(Account.signOut).click();
-      await expect(button(googleSignIn)).toBeVisible();
+      checkLinkedAccounts();
+      await button(page, Account.signOut).click();
+      await expect(button(page, googleSignIn)).toBeVisible();
     },
   );
 
   await t.test("signing in again cannot switch accounts or register a new one", async () => {
     await using server = new AsyncDisposableStack();
+    seedLinkedUsers();
     await start(server, "open");
+    await using page = await browser.newPage({ baseURL: origin });
+    let identity = "sam";
+    await mockProviders(page, () => identity);
     await page.goto("/");
-    identity = "sam";
-    await button(googleSignIn).click();
+    await button(page, googleSignIn).click();
     await expect(page.getByText(Account.noOtherSessions)).toBeVisible();
     const original = query("SELECT id, user_id FROM session");
     query("UPDATE session SET created_at = created_at - interval '15 minutes'");
     for (identity of ["alex", "new"]) {
       await page.goto("/account");
-      await button(Account.reauthenticate.replace("{provider}", "Google")).click();
-      await expect(methods.getByRole("status")).toHaveText(Account.reauthFailed);
+      await button(page, Account.reauthenticate.replace("{provider}", "Google")).click();
+      await expect(methods(page).getByRole("status")).toHaveText(Account.reauthFailed);
       equal(query("SELECT id, user_id FROM session"), original);
       equal(query('SELECT count(*) FROM "user"'), "2");
     }
-    await button(Account.signOut).click();
-    await expect(button(googleSignIn)).toBeVisible();
+    await button(page, Account.signOut).click();
+    await expect(button(page, googleSignIn)).toBeVisible();
   });
 
   await t.test("Google alone supports sign-in and reauthentication without GitHub", async () => {
     await using server = new AsyncDisposableStack();
+    seedLinkedUsers();
     const googleOnly = application().createServer(runtime, ["google"]);
     await googleOnly(server, "closed");
+    await using page = await browser.newPage({ baseURL: origin });
+    let identity = "new";
+    await mockProviders(page, () => identity);
+    const status = page.getByRole("status");
     await page.goto("/");
-    await expect(button(githubSignIn)).toHaveCount(0);
+    await expect(button(page, githubSignIn)).toHaveCount(0);
     equal((await page.request.get("/api/auth/callback/github")).status(), 404);
     equal((await page.request.post("/api/auth/link-social")).status(), 404);
-    identity = "new";
-    await button(googleSignIn).click();
+    await button(page, googleSignIn).click();
     await expect(status).toHaveText(Home.registrationDisabled);
     identity = "sam";
-    await button(googleSignIn).click();
-    await expect(methods.getByRole("listitem")).toHaveText("Google");
-    await expect(button(connectGitHub)).toHaveCount(0);
+    await button(page, googleSignIn).click();
+    await expect(methods(page).getByRole("listitem")).toHaveText("Google");
+    await expect(button(page, connectGitHub)).toHaveCount(0);
     query("UPDATE session SET created_at = created_at - interval '15 minutes'");
     await page.reload();
     await expect(page.getByRole("button", { name: /GitHub/ })).toHaveCount(0);
-    await button(Account.reauthenticate.replace("{provider}", "Google")).click();
+    await button(page, Account.reauthenticate.replace("{provider}", "Google")).click();
     await expect(page.getByText(Account.noOtherSessions)).toBeVisible();
-    await button(Account.signOut).click();
-    await expect(button(googleSignIn)).toBeVisible();
+    await button(page, Account.signOut).click();
+    await expect(button(page, googleSignIn)).toBeVisible();
     query(`UPDATE "user" SET banned = true WHERE email = 'sam@example.com'`);
-    await button(googleSignIn).click();
+    await button(page, googleSignIn).click();
     await expect(status).toHaveText(Home.banned);
     equal(query("SELECT count(*) FROM session"), "0");
   });
