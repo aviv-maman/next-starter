@@ -5,6 +5,7 @@ import { BanFields } from "@/features/admin/ban-fields";
 import { type Control, ModerationForms } from "@/features/admin/moderation-forms";
 import { getAdminUser } from "@/features/admin/users";
 import { SessionStatus } from "@/features/auth/session-status";
+import { SessionTimes } from "@/features/auth/session-times";
 import { Link } from "@/i18n/navigation";
 import { canModerate, permissions } from "@/lib/permissions";
 
@@ -172,8 +173,7 @@ export default async function AdminUserPage({
             <ol>
               {sessions.map((item) => (
                 <li key={item.id}>
-                  {t("Account.signedIn")} {time(item.createdAt)}. {t("Admin.expires")}{" "}
-                  {time(item.expiresAt)}.
+                  <SessionTimes createdAt={item.createdAt} expiresAt={item.expiresAt} />
                 </li>
               ))}
             </ol>

@@ -1,4 +1,3 @@
-"use client";
 import type { FC, ReactNode } from "react";
 import { AccessibilityProvider } from "@/features/accessibility/accessibility-provider";
 import type { A11yPreferences } from "@/features/accessibility/preferences";

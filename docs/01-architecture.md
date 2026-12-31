@@ -11,6 +11,10 @@ When saving changes, check permissions again and use the verified session to ide
 
 - Use [Server Components](https://nextjs.org/docs/app/getting-started/server-and-client-components)
   for server-rendered reads. Put interactive behavior in Client Components where needed.
+- Put [`"use client"`](https://nextjs.org/docs/app/api-reference/directives/use-client) at the entry
+  point. [Providers](../src/app/providers.tsx) can compose the interactive accessibility provider on
+  the server. [RetryPanel](../src/app/retry-panel.tsx) uses hooks, but both error pages already
+  import it inside the client boundary.
 - Use [server-side authorization](https://nextjs.org/docs/app/guides/authentication) near the data
   being accessed. Keep database connections and private configuration behind `server-only`.
 - Use [Route Handlers](https://nextjs.org/docs/app/guides/backend-for-frontend) for HTTP endpoints
@@ -60,6 +64,18 @@ the server. Pass only the
 [messages needed by Client Components](https://next-intl.dev/docs/environments/server-client-components#option-3-providing-individual-messages)
 to this provider. The accessibility menu uses `Accessibility` and the page error boundary uses
 `Errors`. Keep other page translations on the server.
+
+When the server knows which operation a form offers, pass
+[translated labels](https://next-intl.dev/docs/environments/server-client-components) as props. The
+[email code form](../src/features/auth/email-otp-form.tsx) receives its request and confirmation
+labels for that operation. Calling the translator on the server preserves message formatting and
+fallback handling. Reading a string directly from the catalog bypasses both.
+
+For sentences containing markup, let the translation control word order and punctuation.
+[SessionTimes](../src/features/auth/session-times.tsx) uses
+[`t.rich()`](https://next-intl.dev/docs/usage/translations#rich-text) to render both UTC timestamps
+as `<time>` elements. The account page passes the rendered legend to the interactive session form.
+The admin page reuses the same component.
 
 Keep translated default titles and the child page title template in the root layout. The
 [global 404](../src/app/global-not-found.tsx) uses Next.js's experimental

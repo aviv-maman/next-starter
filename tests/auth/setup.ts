@@ -1,5 +1,7 @@
+import { ok } from "node:assert/strict";
 import { after, before } from "node:test";
-import type { Locator, Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+import messages from "../../messages/en.json" with { type: "json" };
 import { type Application, buildApplication } from "../browser-setup.ts";
 import { browserURL } from "../env.ts";
 
@@ -14,6 +16,30 @@ after(() => resources.disposeAsync());
 
 export function application(): Application {
   return app;
+}
+
+export async function expectSessionTimes(container: Locator, timestamps: string): Promise<void> {
+  const [createdAt, expiresAt] = timestamps.split("|");
+  ok(createdAt && expiresAt && createdAt !== expiresAt);
+  const format = new Intl.DateTimeFormat("en", {
+    dateStyle: "medium",
+    timeStyle: "long",
+    timeZone: "UTC",
+  });
+  const checkTime = async (timestamp: string): Promise<string> => {
+    // PostgreSQL stores these UTC timestamps without a time zone.
+    const date = new Date(`${timestamp.replace(" ", "T")}Z`);
+    const text = format.format(date);
+    await expect(container.locator(`time[datetime="${date.toISOString()}"]`)).toHaveText(text);
+
+    return text;
+  };
+
+  await expect(container.locator("time")).toHaveCount(2);
+  const expected = messages.Account.sessionTimes
+    .replace("<signedIn></signedIn>", await checkTime(createdAt))
+    .replace("<expires></expires>", await checkTime(expiresAt));
+  await expect(container).toHaveText(expected);
 }
 
 export async function mockGitHubApproval(page: Page, code: "alex" | "sam"): Promise<Locator> {

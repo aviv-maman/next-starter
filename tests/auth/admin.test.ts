@@ -8,7 +8,7 @@ import { A11Y_COOKIE } from "../../src/features/accessibility/preferences.ts";
 import { checkAccessibility } from "../accessibility.ts";
 import { browserURL } from "../env.ts";
 import { startPostgres } from "../postgres.ts";
-import { application, signInDirectly } from "./setup.ts";
+import { application, expectSessionTimes, signInDirectly } from "./setup.ts";
 
 const baseURL = browserURL(false);
 const labels = messages.Admin;
@@ -217,6 +217,9 @@ test("operator-assigned administration", async (t) => {
       async () => {
         const other = await browser.newPage({ baseURL });
         await signInDirectly(other, "sam");
+        const otherTimes = query(
+          `SELECT created_at, expires_at ${sessions} ORDER BY created_at DESC LIMIT 1`,
+        );
         query(`INSERT INTO session (id, token, user_id, expires_at, updated_at)
         VALUES ('expired', 'expired-secret', '${sam}',
           (now() AT TIME ZONE 'UTC') - interval '1 hour', now())`);
@@ -227,6 +230,7 @@ test("operator-assigned administration", async (t) => {
           ok(!html.includes(token), "The admin page must not serialize tokens");
         }
         await expect(admin.getByRole("listitem")).toHaveCount(2);
+        await expectSessionTimes(admin.getByRole("listitem").first(), otherTimes);
         await noOverflow();
         const select = admin.getByLabel(labels.session);
         await select.selectOption({ label: "1" });

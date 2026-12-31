@@ -1,10 +1,10 @@
 "use client";
 import { type FC, useActionState, useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
-import { type Messages, useLocale } from "next-intl";
+import { useLocale } from "next-intl";
 import { getPathname, useRouter } from "@/i18n/navigation";
 import { linkSocial, signIn, signOut } from "@/lib/auth-client";
-import { EmailOtpForm } from "./email-otp-form";
+import { type AccountEmailOptions, EmailOtpForm, type SignInEmailOptions } from "./email-otp-form";
 
 type ProviderButton = Readonly<{ id: string; label: string }>;
 
@@ -14,17 +14,19 @@ type AuthFormProps = Readonly<
     failure: string;
     rateLimited: string;
     initialMessage?: string;
-    email?:
-      | Readonly<{ address?: string; banned?: string; labels: Messages["EmailOtp"] }>
-      | undefined;
     invitation?: Readonly<{ hint: string; invalid: boolean; label: string }> | undefined;
   } & (
-    | { operation: "sign-out"; label: string }
-    | { operation: "sign-in"; providers: readonly ProviderButton[] }
+    | { operation: "sign-out"; label: string; email?: never }
+    | {
+        operation: "sign-in";
+        providers: readonly ProviderButton[];
+        email?: SignInEmailOptions | undefined;
+      }
     | {
         operation: "link" | "reauthenticate";
         providers: readonly ProviderButton[];
         sessionId: string;
+        email?: AccountEmailOptions | undefined;
       }
   )
 >;
@@ -172,13 +174,11 @@ export const AuthForm: FC<AuthFormProps> = ({
       </p>
       {email && props.operation !== "sign-out" && (
         <EmailOtpForm
-          address={email.address}
-          banned={email.banned}
           formId={formId}
           headers={headers}
-          labels={email.labels}
           onInvalidInvitation={setInvitationError}
           operation={props.operation}
+          options={email}
           rateLimited={rateLimited}
         />
       )}

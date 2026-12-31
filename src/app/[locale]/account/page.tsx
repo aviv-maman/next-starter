@@ -1,8 +1,9 @@
 import type { ReactElement } from "react";
 import type { Metadata } from "next";
 import { unstable_rethrow } from "next/navigation";
-import { getFormatter, getLocale, getMessages, getTranslations } from "next-intl/server";
+import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { AuthForm } from "@/features/auth/auth-form";
+import { getEmailOtpLabels } from "@/features/auth/email-otp-labels";
 import { getAccountSession, getLinkedProviders, getSignInMethods } from "@/features/auth/session";
 import { SessionStatus } from "@/features/auth/session-status";
 import { getPathname, Link, redirect } from "@/i18n/navigation";
@@ -53,6 +54,7 @@ export default async function AccountPage({
   const hasMethod = connected.length > 0 || user.emailOtpEnabled;
   const choices = session.isFresh ? available : connected;
   const offerEmail = session.isFresh ? email && !user.emailOtpEnabled : user.emailOtpEnabled;
+  const operation = session.isFresh ? "link" : "reauthenticate";
   const failure = session.isFresh ? t("Account.linkFailed") : t("Account.reauthFailed");
   let message = "";
   if (error === "email_does_not_match") message = t("Account.emailMismatch");
@@ -110,14 +112,14 @@ export default async function AccountPage({
                 offerEmail
                   ? {
                       address: user.email,
-                      banned: t("Home.banned"),
-                      labels: (await getMessages()).EmailOtp,
+                      labels: getEmailOtpLabels(t, operation),
+                      stale: t("EmailOtp.stale"),
                     }
                   : undefined
               }
               failure={failure}
               initialMessage={message}
-              operation={session.isFresh ? "link" : "reauthenticate"}
+              operation={operation}
               pendingLabel={t("Home.signingIn")}
               providers={choices.map(({ id, name }) => ({
                 id,

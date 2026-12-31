@@ -54,18 +54,12 @@ current TypeScript handlers and build defaults.
 
 ### Step 2. Server and Client Components
 
-Review composition, client boundaries and data passed to the browser.
-
-- **Translations.** Compare the raw `EmailOtp` messages passed by the
-  [home](../src/app/[locale]/page.tsx) and [account](../src/app/[locale]/account/page.tsx) pages
-  with [labels translated on the server][intl-components]. Check formatting, missing labels and what
-  reaches the browser. Keep the provider scoped to `Accessibility` and `Errors`. Use synchronous
-  components for presentation where practical and keep asynchronous reads on the server.
-- **Sentence structure.** Review the
-  [session legends](../src/app/[locale]/account/other-sessions.tsx) and similar fragments against
-  [next-intl's design principles](https://next-intl.dev/docs/design-principles). Try a complete
-  message with [`t.rich()`](https://next-intl.dev/docs/usage/translations#rich-text) so translators
-  can reorder the dates and punctuation while preserving both `<time>` elements.
+Keep [client entry points](01-architecture.md#application-boundary) close to the interaction. The
+[home](../src/app/[locale]/page.tsx) and [account](../src/app/[locale]/account/page.tsx) pages pass
+[translated labels][intl-components] for the current email operation. Keep the shared provider
+scoped to `Accessibility` and `Errors`. Follow
+[next-intl's design principles](https://next-intl.dev/docs/design-principles) for complete messages
+such as the [session timestamps](../src/features/auth/session-times.tsx).
 
 ### Step 3. Data fetching, metadata and rendering
 
@@ -173,7 +167,9 @@ Use the existing [test suites](05-delivery.md#development-commands) with real
 each language without repeating the entire suite.
 
 - **Node.js** — Compare catalog keys and ICU arguments. Format representative dates, numbers and
-  plurals in both languages and check for formatting errors.
+  plurals in both languages and check for formatting errors. In each `Account.sessionTimes`
+  translation, require the `signedIn` and `expires` rich-text tags exactly once each, in either
+  order. Check that missing and duplicate tags fail validation.
 - **HTTP** — With Hebrew preferred in
   [`Accept-Language`](https://next-intl.dev/docs/routing/middleware#locale-detection), check that
   `/` redirects to `/he` and `/en` stays in English. With only an unsupported language such as `fr`,
@@ -187,7 +183,8 @@ each language without repeating the entire suite.
   [Server Action error][intl-actions] visible and check for stale feedback. Cover a layout failure
   and retry. Run axe in both directions and check the Hebrew manually.
 - **Authentication** — Complete a Hebrew sign-in with an English browser preference. Check the
-  destination and the subject and body of the captured email.
+  destination and the subject and body of the captured email. Verify that the sign-in and expiry
+  times read correctly in RTL on both account and admin pages and retain their ISO values.
 - **Performance** — Repeat the Step 9 measurements on the same routes in English and Hebrew. Check
   which messages each page sends to the browser and explain any increase.
 
@@ -201,9 +198,9 @@ Decide during Hebrew implementation whether to supply English for missing messag
 catalog. Compare this with localized fallback text for unexpected failures. Check the original
 catalogs before merging any defaults so missing keys and mismatched placeholders still fail tests.
 
-In a separate Hebrew fixture, remove `EmailOtp.email`. Check how Step 2 supplies labels to the
-[email code form](../src/features/auth/email-otp-form.tsx). A raw catalog lookup bypasses
-`getMessageFallback`. Verify that catalog validation catches the missing key. Render the sign-in
+In a separate Hebrew fixture, remove `EmailOtp.email`. Verify that catalog validation catches the
+missing key and that the [home page](../src/app/[locale]/page.tsx) uses the translator's fallback
+when preparing the [email code form](../src/features/auth/email-otp-form.tsx). Render the sign-in
 form with the chosen fallback and check the email input's visible label and accessible name. If a
 label gains a plural or variable, format it with
 [next-intl](https://next-intl.dev/docs/usage/translations) and verify the rendered Hebrew. Keep
