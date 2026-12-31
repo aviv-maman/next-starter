@@ -1,8 +1,8 @@
 "use client";
 import { type FC, useActionState, useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
-import type { Messages } from "next-intl";
+import { type Messages, useLocale } from "next-intl";
+import { getPathname, useRouter } from "@/i18n/navigation";
 import { linkSocial, signIn, signOut } from "@/lib/auth-client";
 import { EmailOtpForm } from "./email-otp-form";
 
@@ -44,6 +44,7 @@ export const AuthForm: FC<AuthFormProps> = ({
   const hintId = useId();
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
+  const locale = useLocale();
   // A failed request must leave the pasted code available for a retry.
   const [code, setCode] = useState("");
   // null shows provider feedback. An empty string keeps it cleared after an invitation error.
@@ -59,7 +60,7 @@ export const AuthForm: FC<AuthFormProps> = ({
       if (props.operation === "sign-out") {
         const { error } = await signOut();
         if (error) return error.status === 429 ? rateLimited : failure;
-        window.location.replace("/");
+        window.location.replace(getPathname({ href: "/", locale }));
 
         return "";
       }
@@ -70,8 +71,11 @@ export const AuthForm: FC<AuthFormProps> = ({
       const authorize = props.operation === "link" ? linkSocial : signIn.social;
       const { error } = await authorize(
         {
-          callbackURL: "/account",
-          errorCallbackURL: props.operation === "sign-in" ? "/" : "/account",
+          callbackURL: getPathname({ href: "/account", locale }),
+          errorCallbackURL: getPathname({
+            href: props.operation === "sign-in" ? "/" : "/account",
+            locale,
+          }),
           provider,
         },
         { headers },

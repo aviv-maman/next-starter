@@ -1,7 +1,7 @@
 "use client";
 import type { ReactElement } from "react";
 import { useTranslations } from "next-intl";
-import { RetryPanel } from "./retry-panel";
+import { RetryPanel } from "../retry-panel";
 
 type ErrorPageProps = Readonly<{ retry: () => void }>;
 

@@ -42,6 +42,7 @@ test("nested suite names cannot select the wrong test application", () => {
   for (const file of [
     "package.json",
     "playwright.config.ts",
+    "src/i18n/locales.ts",
     "tests/env.ts",
     "tests/browser-setup.ts",
   ]) {

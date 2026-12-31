@@ -35,7 +35,7 @@ export async function mockGitHubApproval(page: Page, code: "alex" | "sam"): Prom
 
 export async function signInDirectly(page: Page, code: "alex" | "sam"): Promise<void> {
   const response = await page.request.post("/api/auth/sign-in/social", {
-    data: { callbackURL: "/account", provider: "github", requestSignUp: true },
+    data: { callbackURL: "/en/account", provider: "github", requestSignUp: true },
     headers: { origin: browserURL(false) },
   });
   if (response.status() !== 200) throw new Error(`Sign-in returned ${response.status()}`);

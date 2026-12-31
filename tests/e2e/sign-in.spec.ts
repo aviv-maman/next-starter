@@ -12,8 +12,8 @@ test("sign-in disables submission while pending and lets the user retry after a 
     await pending.promise;
     await route.fulfill({ json: {}, status: 429 });
   });
-  await page.goto("/account");
-  await expect(page).toHaveURL("/");
+  await page.goto("/en/account");
+  await expect(page).toHaveURL("/en");
   const button = page.getByRole("button", { name: /GitHub/ });
   const status = page.getByRole("status");
   await skipToMain(page);

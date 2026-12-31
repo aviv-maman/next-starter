@@ -1,11 +1,13 @@
 import type { ReactElement } from "react";
-import Link from "next/link";
 import { getMessages, getTranslations } from "next-intl/server";
 import { AuthForm } from "@/features/auth/auth-form";
 import { getSession, getSignInMethods } from "@/features/auth/session";
 import { SessionStatus } from "@/features/auth/session-status";
+import { Link } from "@/i18n/navigation";
 
-export default async function HomePage({ searchParams }: PageProps<"/">): Promise<ReactElement> {
+export default async function HomePage({
+  searchParams,
+}: PageProps<"/[locale]">): Promise<ReactElement> {
   const [t, session, { error }] = await Promise.all([
     getTranslations(),
     getSession(),

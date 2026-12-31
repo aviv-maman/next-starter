@@ -16,7 +16,37 @@ When saving changes, check permissions again and use the verified session to ide
 - Use [Route Handlers](https://nextjs.org/docs/app/guides/backend-for-frontend) for HTTP endpoints
   such as the Better Auth integration. Avoid internal HTTP requests for ordinary server-side reads.
 
-The [root layout](../src/app/layout.tsx) renders
+## Language and navigation
+
+Page URLs always start with a language, such as `/en/account`. English is the only enabled language.
+For an unprefixed page, [Proxy](../src/proxy.ts) uses the browser's language preferences and falls
+back to English. An explicit prefix takes precedence. A bookmark preserves the language. Opening `/`
+negotiates again. The starter sets no language cookie.
+
+Define the supported languages, default language and text directions in
+[locales.ts](../src/i18n/locales.ts). Register each page in [routing.ts](../src/i18n/routing.ts) and
+use the [typed navigation helpers](../src/i18n/navigation.ts) for links and browser navigation. Keep
+route names the same across languages. Use `getPathname` for native form destinations and OAuth
+return pages. Keep API paths, provider callbacks and public files outside language routing.
+
+Register each locale in `MESSAGE_LOADERS` in the [request configuration](../src/i18n/request.ts).
+Use literal import paths so the build includes only the intended message files. Each loader reads
+`messages/{locale}-shared.json` and `messages/{locale}.json` in parallel after locale validation.
+Keep their top-level namespaces distinct. The English files define the message keys and arguments
+for TypeScript.
+
+Pages get the locale from
+[`next/root-params`](https://nextjs.org/docs/app/api-reference/functions/next-root-params). Server
+Actions and Route Handlers cannot read root parameters. Forms submit the current locale as a hidden
+field. Actions validate it against the supported languages. The authentication API uses the default
+locale for email.
+
+Use `format.dateTime(date, "utcTimestamp")` to display account and security timestamps in UTC across
+pages and email. Define shared formats in the request configuration.
+[global.d.ts](../src/i18n/global.d.ts) gives next-intl the types for locales, messages and format
+names.
+
+The [root layout](../src/app/[locale]/layout.tsx) renders
 [NextIntlClientProvider](https://next-intl.dev/docs/usage/configuration#nextintlclientprovider) on
 the server. Pass only the
 [messages needed by Client Components](https://next-intl.dev/docs/environments/server-client-components#option-3-providing-individual-messages)
@@ -24,10 +54,21 @@ to this provider. The accessibility menu uses `Accessibility` and the page error
 `Errors`. Keep other page translations on the server.
 
 Keep translated default titles and the child page title template in the root layout. The
-[missing page](../src/app/not-found.tsx) links home. The [page error](../src/app/error.tsx) uses the
-layout's translations. The [global error](../src/app/global-error.tsx) supplies its own document and
-English messages if the layout fails. Keep diagnostics out of both
+[global 404](../src/app/global-not-found.tsx) uses Next.js's experimental
+[`globalNotFound`](https://nextjs.org/docs/app/api-reference/file-conventions/not-found#global-not-foundjs-experimental)
+because the root layout lives under a dynamic segment. Unmatched URLs have no route parameters.
+Proxy forwards the validated URL language in the `x-url-locale` request header so the global 404 can
+render the layout and [missing page](../src/app/[locale]/not-found.tsx) in that language, even for
+missing files and with JavaScript disabled. The [page error](../src/app/[locale]/error.tsx) uses the
+layout's translations. Keep diagnostics out of both
 [error boundaries](https://nextjs.org/docs/app/api-reference/file-conventions/error).
+
+The [global error page](../src/app/global-error.tsx) replaces the root layout. It reads the URL
+prefix with Next.js's `usePathname` and falls back to the default locale if the prefix is missing or
+unsupported. Register each locale's small shared message file in `ERROR_MESSAGES` with a static
+import so the title, heading and retry button work even if the translation provider fails.
+
+## Accessible pages
 
 Prefer native controls with visible names and one page heading. Give each page a single
 `<main id="main" tabIndex={-1}>` so the skip link moves keyboard focus past the header. Use
@@ -85,8 +126,8 @@ field holds the visitor's own choices. System changes leave those choices intact
 - Use `hasFinePointer` to check whether any precise pointer is available. Touch may also be
   available.
 
-The [root layout](../src/app/layout.tsx) reads the `accessibility` cookie and renders matching
-`data-a11y-*` attributes on `<html>` before JavaScript runs. The
+The [root layout](../src/app/[locale]/layout.tsx) reads the `accessibility` cookie and renders
+matching `data-a11y-*` attributes on `<html>` before JavaScript runs. The
 [parser](../src/features/accessibility/preferences.ts) accepts known sizes and options only. The
 server and browser decode cookie values once and ignore malformed escapes. The provider enables the
 controls after hydration and keeps newer edits in effect if a delayed refresh returns older

@@ -11,7 +11,7 @@ import { application } from "./setup.ts";
 
 const origin = browserURL(false);
 const signIn = "/api/auth/sign-in/social";
-const data = { callbackURL: "/account", provider: "github", requestSignUp: true };
+const data = { callbackURL: "/en/account", provider: "github", requestSignUp: true };
 type Finish = (identity: "alex" | "sam") => Promise<string>;
 
 test("GitHub registration with single-use invitations", async (t) => {
@@ -187,7 +187,7 @@ test("GitHub registration with single-use invitations", async (t) => {
     async () => {
       const [alex, sam] = await Promise.all([begin(shared.code), begin(shared.code)]);
       const results = await Promise.all([alex("alex"), sam("sam")]);
-      equal(results.filter((result) => result === "/account").length, 1, results.join(", "));
+      equal(results.filter((result) => result === "/en/account").length, 1, results.join(", "));
       ok(results.includes("INVITATION_REQUIRED"));
       equal(query('SELECT count(*) FROM "user"'), "1");
       equal(query("SELECT count(*) FROM account"), "1");
@@ -203,7 +203,7 @@ test("GitHub registration with single-use invitations", async (t) => {
     const replay = await begin(shared.code);
     equal(await replay(newcomer), "INVITATION_REQUIRED");
     const returning = await begin(next.code);
-    equal(await returning(existing), "/account");
+    equal(await returning(existing), "/en/account");
     equal(available(), "1");
   });
 
@@ -228,7 +228,7 @@ test("GitHub registration with single-use invitations", async (t) => {
         else location.searchParams.set("code", newcomer);
         await route.fulfill({ headers: { location: location.href }, status: 302 });
       });
-      await page.goto("/");
+      await page.goto("/en");
       const field = page.getByLabel(messages.Home.invitationCode);
       await expect(field).toHaveAccessibleDescription(messages.Home.invitationHint);
       await field.fill(next.code);
@@ -245,7 +245,7 @@ test("GitHub registration with single-use invitations", async (t) => {
       try {
         await field.fill(next.code);
         await field.press("Enter");
-        await expect(page).toHaveURL("/?error=SESSION_CREATION_FAILED");
+        await expect(page).toHaveURL("/en?error=SESSION_CREATION_FAILED");
       } finally {
         query("GRANT INSERT ON session TO starter_app");
       }
@@ -254,7 +254,7 @@ test("GitHub registration with single-use invitations", async (t) => {
       equal(query("SELECT count(*) FROM account"), "2");
       await expect.poll(async () => (await field.inputValue()) === "").toBe(true);
       await page.getByRole("button", { name: /GitHub/ }).click();
-      await expect(page).toHaveURL("/account");
+      await expect(page).toHaveURL("/en/account");
     },
   );
 });

@@ -1,6 +1,6 @@
 "use client";
 import { type FC, useEffect } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter } from "@/i18n/navigation";
 import { useSessionStatus } from "@/lib/auth-client";
 
 type SessionStatusProps = Readonly<{

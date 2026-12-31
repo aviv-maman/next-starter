@@ -9,7 +9,7 @@ test("a delayed refresh preserves newer menu changes and rendered styles", async
   context,
   page,
 }) => {
-  await page.goto("/test-accessibility");
+  await page.goto("/en/test-accessibility");
   const root = page.locator("html");
   const baseline = await root.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
   await page.getByText(labels.title, { exact: true }).click();
@@ -41,7 +41,7 @@ test("a delayed refresh preserves newer menu changes and rendered styles", async
 
 test("the keyboard menu and sign-in controls fit at every text size", async ({ page }) => {
   await page.setViewportSize({ height: 640, width: 320 });
-  await page.goto("/");
+  await page.goto("/en");
   const summary = page.getByText(labels.title, { exact: true });
   const size = page.getByLabel(labels.textSize);
   const reset = page.getByRole("button", { name: labels.reset });
@@ -101,7 +101,7 @@ test("the keyboard menu and sign-in controls fit at every text size", async ({ p
 
 test("React and CSS follow system changes independently of saved choices", async ({ page }) => {
   await page.emulateMedia({ contrast: "no-preference", reducedMotion: "no-preference" });
-  await page.goto("/test-accessibility");
+  await page.goto("/en/test-accessibility");
   await page.getByText(labels.title, { exact: true }).click();
   const motion = page.getByLabel(labels.reducedMotion);
   const contrast = page.getByLabel(labels.highContrast);
@@ -160,7 +160,7 @@ test("the menu keeps the server settings and stays usable when cookie access fai
     if (window.cookieStore) window.cookieStore.get = async () => blocked();
     Object.defineProperty(document, "cookie", { get: blocked, set: blocked });
   });
-  await page.goto("/");
+  await page.goto("/en");
   await page.getByText(labels.title, { exact: true }).click();
   const size = page.getByLabel(labels.textSize);
   await expect(size).toBeEnabled();
@@ -181,7 +181,7 @@ test("silently ignored saves and resets stay local across sync events", async ({
 }) => {
   const url = new URL("/", baseURL).href;
   await context.addCookies([{ name: A11Y_COOKIE, url, value: "150.grayscale" }]);
-  await page.goto("/");
+  await page.goto("/en");
   await page.getByText(labels.title, { exact: true }).click();
   const size = page.getByLabel(labels.textSize);
   await expect(size).toBeEnabled();
@@ -238,7 +238,7 @@ test("browser cookie reads decode once and ignore malformed escapes", async ({
   page,
 }) => {
   const url = new URL("/", baseURL).href;
-  await page.goto("/");
+  await page.goto("/en");
   await page.getByText(labels.title, { exact: true }).click();
   const size = page.getByLabel(labels.textSize);
   await expect(size).toBeEnabled();
@@ -262,10 +262,10 @@ test("preferences survive navigation and reload, and reset across tabs", async (
   context,
   page,
 }) => {
-  await page.goto("/missing");
+  await page.goto("/en/missing");
   const root = page.locator("html");
   const other = await context.newPage();
-  await other.goto("/");
+  await other.goto("/en");
   await other.getByText(labels.title, { exact: true }).click();
   await page.getByText(labels.title, { exact: true }).click();
   await page.getByLabel(labels.textSize).selectOption("150");
@@ -284,7 +284,7 @@ test("preferences survive navigation and reload, and reset across tabs", async (
   await expect(other.getByLabel(labels.textSize)).toHaveValue(size);
 
   await page.getByRole("link", { name: messages.NotFound.back }).click();
-  await expect(page).toHaveURL("/");
+  await expect(page).toHaveURL("/en");
   await expect(root).toHaveCSS("filter", /grayscale/);
   await page.reload();
   await expect(root).toHaveAttribute("data-a11y-size", size);

@@ -1,5 +1,6 @@
 "use client";
 import { type FC, useActionState, useEffect, useId, useRef, useState } from "react";
+import { useLocale } from "next-intl";
 import { updateDisplayName } from "./actions";
 
 type DisplayNameFormProps = Readonly<{
@@ -17,6 +18,7 @@ export const DisplayNameForm: FC<DisplayNameFormProps> = ({
   save,
   saving,
 }) => {
+  const locale = useLocale();
   const [result, action, pending] = useActionState(updateDisplayName, null);
   const [editing, setEditing] = useState(false);
   const input = useRef<HTMLInputElement>(null);
@@ -35,6 +37,7 @@ export const DisplayNameForm: FC<DisplayNameFormProps> = ({
         else setEditing(false);
       }}
     >
+      <input name="locale" type="hidden" value={locale} />
       <input name="expectedUserId" type="hidden" value={userId} />
       <label>
         {label}{" "}

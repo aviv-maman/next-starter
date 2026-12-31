@@ -7,6 +7,7 @@ import {
   useEffect,
   useRef,
 } from "react";
+import { useLocale } from "next-intl";
 import type { ModerationOperation } from "@/lib/permissions";
 import { moderate } from "./actions";
 
@@ -31,6 +32,7 @@ export const ModerationForms: FC<ModerationFormsProps> = ({
   controls,
   pendingLabel,
 }) => {
+  const locale = useLocale();
   const [message, action, pending] = useActionState(moderate, "");
   const feedback = useRef<HTMLParagraphElement>(null);
 
@@ -68,6 +70,7 @@ export const ModerationForms: FC<ModerationFormsProps> = ({
         >
           <fieldset>
             <legend>{control.label}</legend>
+            <input name="locale" type="hidden" value={locale} />
             <input name="expectedSessionId" type="hidden" value={currentId} />
             <input name="userId" type="hidden" value={userId} />
             <input name="operation" type="hidden" value={control.operation} />

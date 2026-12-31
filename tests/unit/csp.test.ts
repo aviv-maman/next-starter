@@ -53,7 +53,7 @@ test("CSP reports share a sanitized, bounded log across both browser formats", a
   const body = {
     blockedURL: "https://cdn.example.com/private.png?key=secret",
     disposition: "report",
-    documentURL: "https://app.example.com/admin/private-id?email=private",
+    documentURL: "https://app.example.com/en/admin/private-id?email=private",
     effectiveDirective: "img-src",
     sample: "private",
   };
@@ -84,7 +84,7 @@ test("CSP reports share a sanitized, bounded log across both browser formats", a
     body: {
       ...body,
       blockedURL: "https://images.example.com",
-      documentURL: "https://app.example.com/",
+      documentURL: "https://app.example.com/en",
     },
     type: "csp-violation",
   };

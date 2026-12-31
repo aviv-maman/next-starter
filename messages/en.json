@@ -146,7 +146,7 @@
   "Home": {
     "banned": "This account cannot sign in. Contact an administrator for help.",
     "cancelled": "Sign-in was canceled.",
-    "description": "Edit <code>src/app/page.tsx</code> to change this page. The English text lives in <code>messages/en.json</code>.",
+    "description": "Edit <code>src/app/[locale]/page.tsx</code> to change this page. The English text lives in <code>messages/en.json</code>.",
     "failed": "Sign-in failed. Please try again.",
     "invitationCode": "Invitation code",
     "invitationHint": "Enter your 43-character code to create an account. Leave this blank if you already have one.",

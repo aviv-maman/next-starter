@@ -10,7 +10,8 @@ import {
   parseA11yPreferences,
 } from "@/features/accessibility/preferences";
 import { SkipLink } from "@/features/accessibility/skip-link";
-import { Providers } from "./providers";
+import { LOCALE_DIRECTIONS } from "@/i18n/locales";
+import { Providers } from "../providers";
 import "@/features/accessibility/preferences.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -31,7 +32,7 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
   const a11yPreferences = parseA11yPreferences(cookieStore.get(A11Y_COOKIE)?.value);
 
   return (
-    <html lang={locale} {...getA11yAttributes(a11yPreferences)}>
+    <html dir={LOCALE_DIRECTIONS[locale]} lang={locale} {...getA11yAttributes(a11yPreferences)}>
       <body>
         <NextIntlClientProvider locale={locale} messages={{ Accessibility, Errors }}>
           <Providers initialA11yPreferences={a11yPreferences}>

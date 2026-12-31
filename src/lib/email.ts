@@ -1,6 +1,7 @@
 import "server-only";
 import { createTransport, type Transporter } from "nodemailer";
 import { getEmailConfig } from "../env.ts";
+import { DEFAULT_LOCALE } from "../i18n/locales.ts";
 
 let transport: Transporter | undefined;
 
@@ -9,16 +10,15 @@ export async function notifySignInMethodAdded(to: string, provider?: string): Pr
   const deliver = async (): Promise<void> => {
     try {
       const { getFormatter, getTranslations } = await import("next-intl/server");
-      const [t, format] = await Promise.all([getTranslations(), getFormatter()]);
+      const [t, format] = await Promise.all([
+        getTranslations({ locale: DEFAULT_LOCALE }),
+        getFormatter({ locale: DEFAULT_LOCALE }),
+      ]);
       await sendEmail({
         subject: t("Email.methodAddedSubject", { app: t("Common.appName") }),
         text: t("Email.methodAddedBody", {
           method: provider ?? t("EmailOtp.method"),
-          time: format.dateTime(addedAt, {
-            dateStyle: "medium",
-            timeStyle: "long",
-            timeZone: "UTC",
-          }),
+          time: format.dateTime(addedAt, "utcTimestamp"),
         }),
         to,
       });

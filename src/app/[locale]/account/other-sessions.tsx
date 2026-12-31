@@ -30,9 +30,7 @@ export const OtherSessions: FC<OtherSessionsProps> = async ({ notice, session })
   }
 
   const time = (date: Date): ReactElement => (
-    <time dateTime={date.toISOString()}>
-      {format.dateTime(date, { dateStyle: "medium", timeStyle: "long", timeZone: "UTC" })}
-    </time>
+    <time dateTime={date.toISOString()}>{format.dateTime(date, "utcTimestamp")}</time>
   );
   const controls: SessionControl[] = [];
   for (const item of sessions) {
