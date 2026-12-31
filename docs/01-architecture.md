@@ -20,6 +20,24 @@ When saving changes, check permissions again and use the verified session to ide
 - Use [Route Handlers](https://nextjs.org/docs/app/guides/backend-for-frontend) for HTTP endpoints
   such as the Better Auth integration. Avoid internal HTTP requests for ordinary server-side reads.
 
+### Loading the account page
+
+The [account page](../src/app/[locale]/account/page.tsx) verifies the session before rendering
+protected sections. [Sign-in methods](../src/app/[locale]/account/sign-in-methods.tsx) and
+[other sessions](../src/app/[locale]/account/other-sessions.tsx) are sibling Server Components. Each
+starts its own read, so
+[a slow provider lookup can overlap the session query](https://nextjs.org/docs/app/getting-started/fetching-data#parallel-data-fetching).
+A stale session skips the active-session list. If social providers are configured, the account still
+needs the linked identities to offer reauthentication. Email-only deployments skip the provider
+lookup. Each section handles its own lookup failure and profile editing remains available.
+
+Keep redirects and access checks ahead of any
+[loading fallback](https://nextjs.org/docs/app/api-reference/file-conventions/loading#status-codes).
+Rendering one can commit HTTP 200 before a redirect or 404. The account sections currently load in
+parallel and appear together. The
+[streaming experiment](learning/tasks.md#when-can-i-edit-my-profile) shows how to reveal the profile
+earlier and why native forms need a separate check with JavaScript disabled.
+
 ## Language and navigation
 
 Page URLs always start with a language, such as `/en/account`. English is the only enabled language.
@@ -77,8 +95,13 @@ For sentences containing markup, let the translation control word order and punc
 as `<time>` elements. The account page passes the rendered legend to the interactive session form.
 The admin page reuses the same component.
 
-Keep translated default titles and the child page title template in the root layout. The
-[global 404](../src/app/global-not-found.tsx) uses Next.js's experimental
+Keep translated default titles and the child page title template in the root layout. Account,
+activity and admin pages set
+[`robots: { index: false }`](https://nextjs.org/docs/app/api-reference/functions/generate-metadata#robots)
+in their own metadata. This asks crawlers that receive those pages to omit them from search results.
+Server-side access checks still apply. The public home page has no indexing restriction.
+
+The [global 404](../src/app/global-not-found.tsx) uses Next.js's experimental
 [`globalNotFound`](https://nextjs.org/docs/app/api-reference/file-conventions/not-found#global-not-foundjs-experimental)
 because the root layout lives under a dynamic segment. Unmatched URLs have no route parameters.
 Proxy forwards the validated URL language in the `x-url-locale` request header so the global 404 can

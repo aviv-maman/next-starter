@@ -11,7 +11,7 @@ export async function generateMetadata({
 }: PageProps<"/[locale]/admin">): Promise<Metadata> {
   const [t] = await Promise.all([getTranslations("Admin"), searchParams.then(getDirectory)]);
 
-  return { title: t("title") };
+  return { robots: { index: false }, title: t("title") };
 }
 
 export default async function AdminPage({

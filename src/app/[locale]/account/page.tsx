@@ -1,20 +1,19 @@
 import type { ReactElement } from "react";
 import type { Metadata } from "next";
-import { unstable_rethrow } from "next/navigation";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { AuthForm } from "@/features/auth/auth-form";
-import { getEmailOtpLabels } from "@/features/auth/email-otp-labels";
-import { getAccountSession, getLinkedProviders, getSignInMethods } from "@/features/auth/session";
+import { getAccountSession } from "@/features/auth/session";
 import { SessionStatus } from "@/features/auth/session-status";
 import { getPathname, Link, redirect } from "@/i18n/navigation";
 import { permissions } from "@/lib/permissions";
 import { DisplayNameForm } from "./display-name-form";
 import { OtherSessions } from "./other-sessions";
+import { SignInMethods } from "./sign-in-methods";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Account");
 
-  return { title: t("title") };
+  return { robots: { index: false }, title: t("title") };
 }
 
 export default async function AccountPage({
@@ -39,30 +38,6 @@ export default async function AccountPage({
   }
   if (!session) return redirect({ href: "/", locale });
   const { user } = session;
-  const { providers, email } = await getSignInMethods();
-  const linked =
-    providers.length === 0
-      ? new Set<string>()
-      : await getLinkedProviders().catch((error: unknown) => {
-          unstable_rethrow(error);
-          process.stderr.write("Could not load sign-in methods.\n");
-
-          return undefined;
-        });
-  const connected = providers.filter(({ id }) => linked?.has(id));
-  const available = linked ? providers.filter(({ id }) => !linked.has(id)) : [];
-  const hasMethod = connected.length > 0 || user.emailOtpEnabled;
-  const choices = session.isFresh ? available : connected;
-  const offerEmail = session.isFresh ? email && !user.emailOtpEnabled : user.emailOtpEnabled;
-  const operation = session.isFresh ? "link" : "reauthenticate";
-  const failure = session.isFresh ? t("Account.linkFailed") : t("Account.reauthFailed");
-  let message = "";
-  if (error === "email_does_not_match") message = t("Account.emailMismatch");
-  else if (error === "SESSION_NOT_FRESH") message = t("Account.linkRequiresSignIn");
-  else if (error === "reauthentication_failed") message = t("Account.reauthFailed");
-  else if (error === "access_denied")
-    message = session.isFresh ? t("Account.linkCancelled") : t("Home.cancelled");
-  else if (error !== undefined) message = failure;
 
   return (
     <main id="main" tabIndex={-1}>
@@ -91,50 +66,7 @@ export default async function AccountPage({
           <code>{user.id}</code>
         </dd>
       </dl>
-      <section aria-labelledby="sign-in-methods">
-        <h2 id="sign-in-methods">{t("Account.methods")}</h2>
-        {hasMethod ? (
-          <ul>
-            {user.emailOtpEnabled && <li>{t("EmailOtp.method")}</li>}
-            {connected.map(({ id, name }) => (
-              <li key={id}>{name}</li>
-            ))}
-          </ul>
-        ) : (
-          <p>{t("Account.methodsUnavailable")}</p>
-        )}
-        {hasMethod && (offerEmail || choices.length > 0) ? (
-          <>
-            <p>{session.isFresh ? t("Account.linkHint") : t("Account.reauthWarning")}</p>
-            <AuthForm
-              key={`${session.id}:${session.isFresh}`}
-              email={
-                offerEmail
-                  ? {
-                      address: user.email,
-                      labels: getEmailOtpLabels(t, operation),
-                      stale: t("EmailOtp.stale"),
-                    }
-                  : undefined
-              }
-              failure={failure}
-              initialMessage={message}
-              operation={operation}
-              pendingLabel={t("Home.signingIn")}
-              providers={choices.map(({ id, name }) => ({
-                id,
-                label: session.isFresh
-                  ? t("Account.connect", { provider: name })
-                  : t("Account.reauthenticate", { provider: name }),
-              }))}
-              rateLimited={t("Auth.rateLimited")}
-              sessionId={session.id}
-            />
-          </>
-        ) : (
-          message && <p role="status">{message}</p>
-        )}
-      </section>
+      <SignInMethods error={error} session={session} />
       <section aria-labelledby="current-session">
         <h2 id="current-session">{t("Account.session")}</h2>
         <noscript>

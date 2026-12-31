@@ -24,6 +24,7 @@ test("the home page renders its localized title and heading without JavaScript",
 
   await expect(page).toHaveURL("/en");
   await expect(page).toHaveTitle(messages.Common.appName);
+  await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
   await expect(page.getByRole("main").getByRole("heading", { level: 1 })).toHaveText(

@@ -275,6 +275,7 @@ test("Google and GitHub share an account only after an explicit connection", asy
         await page.reload();
         await expect(unavailable).toBeVisible();
         await expect(methods(page).getByRole("button")).toHaveCount(0);
+        await expect(page.getByText(Account.noOtherSessions)).toBeVisible();
         await name.fill("Sam Lee");
         await button(page, Account.save).click();
         await expect(page.getByText(Account.nameSaved)).toBeVisible();

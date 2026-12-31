@@ -1,24 +1,23 @@
 # Roadmap
 
-Use this roadmap to decide what to build next. The [starter guide](README.md) describes what works
-today. Start with the [framework review](#framework-review) before changing application code.
+Follow this order. The [starter guide](README.md) describes what works today.
 
-1. **Finish the unstyled Better Auth starter.** Follow the accessibility menu with
-   [English and Hebrew](#english-and-hebrew), then complete [account security](#account-security).
-   This version defines the behavior all variants must preserve. After Hebrew, consider an
-   [optional Astryx comparison](#early-astryx-comparison) without delaying account security.
-2. **Improve [observability and error recovery](#observability-and-error-recovery)** after account
-   security. Keep recovery usable without a monitoring service.
-3. **Investigate
-   [Cache Components and CSP](learning/tasks.md#partial-prefetching-and-script-nonces).** Decide
-   which rendering approach preserves script protection before building the example.
-4. **Build a [removable to-do example](#to-do-example)** with the unstyled Better Auth starter. Use
-   it to learn how a feature works from the browser through PostgreSQL and back.
-5. **Build the [custom authentication variant](#custom-authentication)** and verify equivalent
+1. **Finish [Step 3A](#3a-account-reads-and-private-metadata).** Close it when the account reads and
+   private metadata changes merge. Pause the remaining framework review.
+2. **Add [Hebrew and RTL](#english-and-hebrew).** Establish language switching, bilingual pages and
+   transactional email so new account flows work in both languages from the start.
+3. **Complete [account security](#account-security)** in the unstyled Better Auth starter. Begin
+   with email address changes.
+4. **Build the [functional to-do list](#to-do-example).** Keep it private and removable. Use the
+   existing rendering and caching configuration.
+5. **Resume the [framework review](#framework-review)** at
+   [Step 3B](#3b-streaming-and-loading-feedback), then complete Steps 4–9. Compare the account and
+   task flows when deciding which patterns to reuse.
+6. **Build the [custom authentication variant](#custom-authentication)** and verify equivalent
    behavior with the same account and task scenarios. Keep the Better Auth version available.
-6. **Decide on [Astryx](#astryx)** only after the two unstyled variants have equivalent behavior.
-7. **Evaluate [optional examples](learning/tasks.md#optional-examples)** individually as useful
-   learning projects.
+7. **Decide on [Astryx](#astryx)** after the two unstyled variants have equivalent behavior.
+
+Keep [optional examples](learning/tasks.md#optional-examples) separate from these milestones.
 
 Keep every variant passwordless. Permanently exclude passwords, password resets and administrator
 password management. [Passkeys](#later) remain deferred in every variant.
@@ -30,17 +29,21 @@ upgrade, recheck
 [Partial Prefetching and script nonces](learning/tasks.md#partial-prefetching-and-script-nonces).
 Verify that the initial HTML and its security policy still agree on every request.
 
-## Framework review
-
-Finish one step before starting the next. Compare the installed Next.js 16 and React 19
-documentation with current official guidance and relevant
-[project skills](skills.md#choosing-skills). Explain what to keep or change and why. Implement,
-document and verify agreed changes in focused PRs. Resolve independent review findings and merge
-with approval. If the current behavior already meets the goal, record why and move on.
+For each feature and review step, compare the installed Next.js 16 and React 19 documentation with
+current official guidance and relevant [project skills](skills.md#choosing-skills). Review the
+existing code, explain the alternatives and agree on a plan before editing the implementation.
+Implement, document and verify agreed changes in focused PRs. Resolve independent review findings
+and merge with approval. If the current behavior already meets the goal, record why and move on.
 
 Defer a finding only when it belongs to a later step or needs a feature that does not exist yet.
 Record it **under the receiving step or feature** with the reason, when to revisit it and how to
 verify the result. Check those items again before closing that step.
+
+## Framework review
+
+Steps 1 and 2 are complete. While the review is paused after 3A, apply the relevant guidance as each
+feature ships. Save the cross-feature comparisons for the review. Resume with 3B once the
+[functional list](#to-do-example) works, then finish one review step at a time.
 
 ### Step 1. Configuration, routing and Proxy
 
@@ -63,18 +66,35 @@ such as the [session timestamps](../src/features/auth/session-times.tsx).
 
 ### Step 3. Data fetching, metadata and rendering
 
-Review caching, streaming and loading states alongside these checks.
+#### 3A. Account reads and private metadata
 
-- **Metadata.** Check [localized titles][intl-metadata] on direct loads, navigation and errors.
-  Decide whether account and admin pages should explicitly request
-  [`noindex`](https://nextjs.org/docs/app/api-reference/functions/generate-metadata#robots). Keep
-  authorization independent of indexing. Public metadata belongs with the
-  [to-do example](#to-do-example).
-- **Loading the account page.** The [page](../src/app/[locale]/account/page.tsx) finishes the
-  provider lookup before rendering [other sessions](../src/app/[locale]/account/other-sessions.tsx).
-  Measure both reads on a fresh session. If the wait matters, try
-  [parallel fetching](https://nextjs.org/docs/app/getting-started/fetching-data) after
-  authentication. Preserve the stale-session guard, redirect status and independent failures.
+Keep the [account reads](01-architecture.md#loading-the-account-page) independent after
+authentication. Preserve the freshness check on other sessions and test each lookup failure
+independently. Follow the
+[caching and streaming rules](02-technology-stack.md#server-reads-and-writes) to preserve redirects,
+HTTP 404s and per-request data. Verify `noindex` in the authenticated account HTML before hydration.
+Check [localized titles][intl-metadata] and `noindex` on private pages during navigation. Recheck
+titles and errors in both languages during [English and Hebrew](#english-and-hebrew). Public
+template metadata belongs with the [to-do example](#to-do-example).
+
+#### 3B. Streaming and loading feedback
+
+Compare slow account and task pages using the
+[account experiment](learning/tasks.md#when-can-i-edit-my-profile). Start with independent
+`Suspense` boundaries around sign-in methods and other sessions after access checks. Keep the
+profile usable while either read is pending. Compare framework support for complete initial HTML and
+progressive client navigation with the experimental request header approach. Discuss the trade-offs
+before choosing an implementation. Revisit
+[Cache Components and CSP](learning/tasks.md#partial-prefetching-and-script-nonces) separately from
+ordinary streaming. Verify script protection before changing either setting.
+
+- Preserve HTTP 307 and 404 responses, per-request script nonces and working native forms. Check
+  direct visits, reloads and in-app navigation with slow reads in both orders.
+- Use localized, accessible loading feedback. Reserve space and verify reflow, focus and unsaved
+  input as each section appears in English and Hebrew. Check slow, failed and successful reads
+  separately.
+- Repeat the [browser checks](learning/tasks.md#how-do-i-check-the-loading-experience) and record
+  the decision, limitations and regression coverage. Keep artificial delays in disposable builds.
 
 ### Step 4. React state, hooks and effects
 
@@ -109,13 +129,15 @@ recovery without a monitoring service. Add reporting in the
 ### Step 8. Accessibility
 
 Review focus, announcements and new React DOM APIs. Check keyboard navigation and feedback during
-validation and recovery using the [accessibility checks](05-delivery.md#accessibility).
+loading, validation and recovery using the [accessibility checks](05-delivery.md#accessibility).
 
 ### Step 9. Bundle analysis and runtime performance
 
-Check whether the [English bundle baseline](skills.md#performance-review) still represents the
-reviewed code and tool versions. Refresh it if needed. Measure the browser's page data separately.
-Record the routes and conditions so the comparison can be repeated after Hebrew.
+Repeat the [bundle and page data measurements](skills.md#performance-review) in both languages for
+account and task routes. Record the routes, tool versions and conditions. Compare matching routes
+with the baseline captured during localization. Repeat the account measurements with concurrent
+requests against the four-connection pool. Compare time to usable controls with total response time
+and throughput.
 
 If builds or development are slow, measure the bottleneck before trying
 [lazy compilation or worker threads](https://nextjs.org/blog/next-16-4). Compare timings under the
@@ -185,8 +207,10 @@ each language without repeating the entire suite.
 - **Authentication** — Complete a Hebrew sign-in with an English browser preference. Check the
   destination and the subject and body of the captured email. Verify that the sign-in and expiry
   times read correctly in RTL on both account and admin pages and retain their ISO values.
-- **Performance** — Repeat the Step 9 measurements on the same routes in English and Hebrew. Check
-  which messages each page sends to the browser and explain any increase.
+- **Performance** — Before adding Hebrew, check the [English baseline](skills.md#performance-review)
+  and refresh it if the code or tools have changed. Compare the same routes in both languages after
+  localization. Measure page data separately from bundles and explain which messages reach the
+  browser. Keep the results for Step 9.
 
 **What should visitors see if a translation fails?** In a test fixture, remove a Hebrew button
 label, then separately omit a required formatting value. Distinguish `IntlErrorCode.MISSING_MESSAGE`
@@ -307,7 +331,7 @@ implementation has passed independent security review.
 
 ## Observability and error recovery
 
-Revisit after [account security](#account-security). Keep recovery available in every variant
+Revisit during [Step 7](#step-7-failures-and-recovery). Keep recovery available in every variant
 without a monitoring account. Review the installed Next.js APIs before implementation.
 
 1. **Choose how to collect errors.** Start with structured server logs. Evaluate
@@ -373,9 +397,13 @@ Avoid restoring stale account data, admin controls or forms after a rendering fa
 
 ## To-do example
 
-Build a small private task list in [independently reviewable steps](learning/tasks.md). Start with
-[forms and state](learning/forms.md), then cover ownership, editing, completion, filtering, dates,
-concurrent changes, drafts and recovery. Use a task detail page to explore
+Build a small private task list in [independently reviewable steps](learning/tasks.md). The first
+milestone is complete when someone can create, view, edit, complete, delete and filter their own
+tasks and set due dates. Verify ownership across accounts and what happens to tasks on account
+deletion. Then resume [Step 3B](#3b-streaming-and-loading-feedback).
+
+Use the working list to study [forms and state](learning/forms.md), concurrent changes, drafts and
+recovery during the review. Use a task detail page to explore
 [breadcrumbs and navigation feedback](learning/tasks.md#breadcrumbs-and-navigation-feedback). Keep
 English, Hebrew, keyboard access and meaningful failure tests part of each step. Try experimental
 APIs in isolation before considering adoption.
@@ -383,7 +411,10 @@ APIs in isolation before considering adoption.
 Practice
 [repeated edits while a save is pending](learning/forms.md#what-if-someone-changes-a-task-twice) and
 [loading and reconnecting](learning/tasks.md#responsive-task-pages) with the task list. Compare the
-reference apps one behavior at a time. Keep durable offline editing optional.
+reference apps one behavior at a time. Compare
+[nested boundaries and skeletons](learning/tasks.md#what-should-appear-first) on task details. Try
+`loading.tsx` on a route where an early HTTP 200 is appropriate. Keep durable offline editing
+optional.
 
 If adding public templates, use the
 [sitemap exercise](learning/tasks.md#which-pages-belong-in-a-sitemap) to check canonical URLs,
@@ -411,9 +442,9 @@ active locale. Removing a UI library should leave application localization intac
 
 [astryx-i18n]: https://astryx.atmeta.com/docs/internationalization
 
-### Early Astryx comparison
+### Optional Astryx comparison
 
-After the unstyled English and Hebrew flows work, consider one disposable comparison before
+After the two unstyled variants have equivalent behavior, consider one disposable comparison before
 committing to a styled variant. Get approval before installing anything. Follow the
 [published package setup](https://astryx.atmeta.com/docs/getting-started) and
 [Next.js example](https://github.com/meta/astryx/tree/main/apps/example-nextjs). Keep the

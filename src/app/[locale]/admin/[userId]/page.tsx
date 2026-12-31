@@ -17,7 +17,7 @@ export async function generateMetadata({
     params.then(({ userId }) => getAdminUser(userId)),
   ]);
 
-  return { title: t("details") };
+  return { robots: { index: false }, title: t("details") };
 }
 
 export default async function AdminUserPage({

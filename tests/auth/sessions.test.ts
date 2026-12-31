@@ -6,7 +6,13 @@ import messages from "../../messages/en.json" with { type: "json" };
 import { checkAccessibility } from "../accessibility.ts";
 import { browserURL } from "../env.ts";
 import { startPostgres } from "../postgres.ts";
-import { application, expectSessionTimes, mockGitHubApproval, signInDirectly } from "./setup.ts";
+import {
+  application,
+  expectPrivateMetadata,
+  expectSessionTimes,
+  mockGitHubApproval,
+  signInDirectly,
+} from "./setup.ts";
 
 const baseURL = browserURL(false);
 const labels = messages.Account;
@@ -58,9 +64,16 @@ test("personal session management", async (t) => {
       });
       const profile = await context.newPage();
       await signInDirectly(profile, "alex");
+      await expectPrivateMetadata(profile, labels.title);
       const response = await profile.request.get("/en/account");
       equal(response.status(), 200);
       const html = await response.text();
+      const robots = await profile.evaluate((source) => {
+        const parsed = new DOMParser().parseFromString(source, "text/html");
+
+        return parsed.querySelector<HTMLMetaElement>('meta[name="robots"]')?.content ?? "";
+      }, html);
+      ok(/\bnoindex\b/.test(robots), "Account HTML must include a robots noindex directive");
       const secrets = query("SELECT token FROM session UNION SELECT ip_address FROM session");
       ok(!html.includes("Synthetic session browser"));
       ok(!secrets.split(/\s+/).some((value) => html.includes(value)), "Private session metadata");
@@ -104,6 +117,7 @@ test("personal session management", async (t) => {
       }
       equal(query("SELECT count(*) FROM session"), "2");
       await profile.getByRole("link", { name: activity.title }).click();
+      await expectPrivateMetadata(profile, activity.title);
       const events = profile.getByRole("listitem");
       await expect(events).toHaveCount(5);
       await checkAccessibility(profile, "security activity");

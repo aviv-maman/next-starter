@@ -5,9 +5,10 @@ failed? Who decides whether the name is valid? Each question can have a differen
 
 ## Learning sequence
 
-Use the existing forms for the [framework review](../09-roadmap.md#framework-review). Later, repeat
-the exercises with the task editor. For each step, predict the behavior, try it and record which
-choice you would reuse in a different project.
+Apply each exercise as you build a form. During the
+[framework review](../09-roadmap.md#framework-review), compare the account forms with the working
+task editor. Predict the behavior, try it and record which choice you would reuse in a different
+project.
 
 1. **HTML and submission.** Inspect
    [`FormData`](https://developer.mozilla.org/en-US/docs/Web/API/FormData) from named fields.
@@ -35,10 +36,10 @@ choice you would reuse in a different project.
 
 ## Review the existing starter
 
-Start with the current screens before building the task editor. At `876924d`, the application has
-six JSX form definitions. The directory uses a GET form. Provider authentication and email codes use
-client actions. Display names, session revocation and moderation use Server Actions. The last two
-render a form per operation and share action state within each group.
+Use the original forms as a baseline. At `876924d`, the application had six JSX form definitions.
+The directory uses a GET form. Provider authentication and email codes use client actions. Display
+names, session revocation and moderation use Server Actions. The last two render a form per
+operation and share action state within each group.
 
 These are source counts in `src`. A definition can render many times. Recount after changes and use
 the numbers to find the code to inspect. There is no target hook count.
@@ -253,10 +254,10 @@ Check whether saving one task unnecessarily delays an unrelated task. A server s
 ## When would a library help?
 
 Start with native controls and React Actions. A component library can change who owns a field. In
-the [optional Astryx comparison](../09-roadmap.md#early-astryx-comparison), try its controlled text
-input on the display-name form. Preserve the Server Action, validation rules, localized feedback and
-recovery behavior. Compare the amount of state required and what works before hydration. Let each
-implementation use its natural field API.
+the [optional Astryx comparison](../09-roadmap.md#optional-astryx-comparison), try its controlled
+text input on the display-name form. Preserve the Server Action, validation rules, localized
+feedback and recovery behavior. Compare the amount of state required and what works before
+hydration. Let each implementation use its natural field API.
 
 Evaluate [React Hook Form](https://react-hook-form.com/get-started) separately if a realistic form
 needs repeated groups, dependent fields or tracking which fields were edited or visited. Compare the

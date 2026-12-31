@@ -8,7 +8,7 @@ import { A11Y_COOKIE } from "../../src/features/accessibility/preferences.ts";
 import { checkAccessibility } from "../accessibility.ts";
 import { browserURL } from "../env.ts";
 import { startPostgres } from "../postgres.ts";
-import { application, expectSessionTimes, signInDirectly } from "./setup.ts";
+import { application, expectPrivateMetadata, expectSessionTimes, signInDirectly } from "./setup.ts";
 
 const baseURL = browserURL(false);
 const labels = messages.Admin;
@@ -115,7 +115,7 @@ test("operator-assigned administration", async (t) => {
     await t.test("directory pagination, search, status and protected administrators", async () => {
       await directory.click();
       await expect(admin.getByRole("listitem")).toHaveCount(20);
-      await expect(admin).toHaveTitle(`${labels.title} · ${shared.Common.appName}`);
+      await expectPrivateMetadata(admin, labels.title);
       await checkAccessibility(admin, "admin directory");
       await noOverflow();
       await admin.getByRole("link", { name: labels.next }).click();
@@ -126,7 +126,7 @@ test("operator-assigned administration", async (t) => {
       await expect(admin.getByRole("listitem")).toHaveCount(1);
       await admin.getByRole("link", { name: /sam@example.com/ }).click();
       await expect(admin).toHaveURL(details);
-      await expect(admin).toHaveTitle(`${labels.details} · ${shared.Common.appName}`);
+      await expectPrivateMetadata(admin, labels.details);
       for (const id of [alex, "peer"]) {
         await admin.goto(`/en/admin/${id}`);
         await expect(admin.getByText(labels.protected)).toBeVisible();
