@@ -166,7 +166,17 @@ test("Google and GitHub share an account only after an explicit connection", asy
       await using server = new AsyncDisposableStack();
       await start(server, "closed", { adminIds: [user] });
       await page.goto("/");
-      await button(githubSignIn).click();
+      // Let the account page read the original sign-in time before aging the session.
+      // A late check would refresh the page and remove the open connection form.
+      const [sessionCheck] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            response.url() === `${origin}/api/auth/get-session` &&
+            response.request().headers().referer === `${origin}/account`,
+        ),
+        button(githubSignIn).click(),
+      ]);
+      equal(sessionCheck.status(), 200);
       await expect(account).toHaveText(user);
       const previousForm = {
         data: { callbackURL: "/account", errorCallbackURL: "/account", provider: "google" },
