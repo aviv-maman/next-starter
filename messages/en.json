@@ -1,4 +1,19 @@
 {
+  "Accessibility": {
+    "defaults": "Using default accessibility settings.",
+    "grayscale": "Grayscale",
+    "highContrast": "High contrast",
+    "highlightLinks": "Highlight links",
+    "javascript": "Enable JavaScript to change your accessibility settings.",
+    "largeCursor": "Large cursor",
+    "readableFont": "Use a sans-serif font",
+    "reducedMotion": "Reduce motion on this site",
+    "reset": "Reset accessibility settings",
+    "skip": "Skip to main content",
+    "textSize": "Text size",
+    "textSpacing": "Increase text spacing",
+    "title": "Accessibility"
+  },
   "Account": {
     "confirmAll": "Keep only my current session.",
     "confirmSession": "End this session.",
@@ -51,7 +66,7 @@
     "apply": "Search",
     "ban": "Ban user",
     "banned": "Banned",
-    "choose": "Choose a session",
+    "choose": "Choose",
     "clear": "Clear filters",
     "confirmAll": "Sign this user out everywhere.",
     "confirmBan": "Block sign-in and end all sessions for this user.",
@@ -69,7 +84,7 @@
     "expires": "Expires",
     "failed": "Could not confirm the change. Check the account status before trying again.",
     "invalid": "Check the details and confirm the action.",
-    "keepExpiry": "Keep the current end date",
+    "keepExpiry": "No change",
     "newDuration": "New ban duration (starts when saved)",
     "next": "Next",
     "noSessions": "No active sessions.",

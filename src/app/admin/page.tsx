@@ -20,7 +20,7 @@ export default async function AdminPage({
   const { page, search, status } = filter;
 
   return (
-    <main style={{ overflowWrap: "anywhere" }}>
+    <main id="main" style={{ overflowWrap: "anywhere" }} tabIndex={-1}>
       <h1>{t("Admin.title")}</h1>
       <Link href="/account">{t("Account.title")}</Link>
       <h2>{t("Admin.users")}</h2>

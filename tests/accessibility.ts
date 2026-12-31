@@ -1,5 +1,13 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
+import messages from "../messages/en.json" with { type: "json" };
+
+export async function skipToMain(page: Page): Promise<void> {
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: messages.Accessibility.skip })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("main")).toBeFocused();
+}
 
 export async function checkAccessibility(page: Page, state: string): Promise<void> {
   if (page.context().browser()?.browserType().name() !== "chromium") return;

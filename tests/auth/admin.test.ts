@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { chromium, expect } from "@playwright/test";
 import { connect } from "drizzle-orm/postgres";
 import messages from "../../messages/en.json" with { type: "json" };
+import { A11Y_COOKIE } from "../../src/features/accessibility/preferences.ts";
 import { checkAccessibility } from "../accessibility.ts";
 import { browserURL } from "../env.ts";
 import { startPostgres } from "../postgres.ts";
@@ -581,6 +582,38 @@ test("operator-assigned administration", async (t) => {
     // Keep the open forms and each allowed operation independent of the earlier ban edits.
     query(`UPDATE "user" SET banned = true, ban_reason = 'Existing ban', ban_revision = 1
       WHERE id IN ('test-6', 'test-7', 'test-8')`);
+    await t.test("the longest admin choices fit at 320px with enlarged, spaced text", async () => {
+      query(`INSERT INTO session (id, token, user_id, expires_at, updated_at)
+        VALUES ('preview', 'synthetic-preview', 'test-9', now() + interval '1 day', now())`);
+      await using preview = await browser.newPage({
+        baseURL,
+        storageState: await context.storageState(),
+        viewport: admin.viewportSize(),
+      });
+      await preview
+        .context()
+        .addCookies([{ name: A11Y_COOKIE, url: baseURL, value: "200.readableFont.textSpacing" }]);
+      for (const [path, label] of [
+        ["/admin/test-6", labels.newDuration],
+        ["/admin/test-9", labels.session],
+      ] as const) {
+        await preview.goto(path);
+        const select = preview.getByLabel(label);
+        await expect(select).toBeVisible();
+        await expect(select).toHaveCSS("font-size", "32px");
+        await expect(select).not.toHaveCSS("letter-spacing", "normal");
+        ok(await preview.evaluate(() => document.documentElement.scrollWidth <= 320));
+        // A native select's intrinsic width accommodates its widest option, including the arrow.
+        const fits = await select.evaluate((element: HTMLSelectElement) => {
+          const width = element.offsetWidth;
+          element.style.maxInlineSize = "none";
+
+          return element.offsetWidth <= width;
+        });
+        ok(fits, `${label} must show the full selection`);
+      }
+    });
+
     await admin.goto("/admin/test-6");
     await name.fill("Unapproved");
     await confirmName.check();

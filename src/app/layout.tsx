@@ -1,8 +1,17 @@
 import type { ReactElement, ReactNode } from "react";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
+import { AccessibilityMenu } from "@/features/accessibility/accessibility-menu";
+import {
+  A11Y_COOKIE,
+  getA11yAttributes,
+  parseA11yPreferences,
+} from "@/features/accessibility/preferences";
+import { SkipLink } from "@/features/accessibility/skip-link";
 import { Providers } from "./providers";
+import "@/features/accessibility/preferences.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Common");
@@ -14,13 +23,24 @@ export async function generateMetadata(): Promise<Metadata> {
 type RootLayoutProps = Readonly<{ children: ReactNode }>;
 
 export default async function RootLayout({ children }: RootLayoutProps): Promise<ReactElement> {
-  const [locale, { Errors }] = await Promise.all([getLocale(), getMessages()]);
+  const [locale, { Accessibility, Errors }, cookieStore] = await Promise.all([
+    getLocale(),
+    getMessages(),
+    cookies(),
+  ]);
+  const a11yPreferences = parseA11yPreferences(cookieStore.get(A11Y_COOKIE)?.value);
 
   return (
-    <html lang={locale}>
+    <html lang={locale} {...getA11yAttributes(a11yPreferences)}>
       <body>
-        <NextIntlClientProvider locale={locale} messages={{ Errors }}>
-          <Providers>{children}</Providers>
+        <NextIntlClientProvider locale={locale} messages={{ Accessibility, Errors }}>
+          <Providers initialA11yPreferences={a11yPreferences}>
+            <header className="accessibility">
+              <SkipLink />
+              <AccessibilityMenu />
+            </header>
+            {children}
+          </Providers>
         </NextIntlClientProvider>
       </body>
     </html>

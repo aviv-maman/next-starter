@@ -14,6 +14,7 @@ import {
 } from "@playwright/test";
 import messages from "../../messages/en.json" with { type: "json" };
 import shared from "../../messages/en-shared.json" with { type: "json" };
+import { skipToMain } from "../accessibility.ts";
 import { browserURL } from "../env.ts";
 import { startPostgres } from "../postgres.ts";
 import { application, signInDirectly } from "./setup.ts";
@@ -325,6 +326,7 @@ test("GitHub OAuth, session lifecycle and registration policy", async (t) => {
     });
     equal(crossOrigin.status(), 403);
     await page.goto("/");
+    await skipToMain(page);
     await page.keyboard.press("Tab");
     await expect(page.getByRole("link", { name: messages.Account.title })).toBeFocused();
     await page.keyboard.press("Enter");

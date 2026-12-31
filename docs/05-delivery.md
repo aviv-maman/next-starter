@@ -164,11 +164,23 @@ reauthentication, account and session controls, security activity, the admin dir
 moderation forms. When adding a flow, wait for the relevant controls or feedback to appear before
 scanning. Keep keyboard, focus, accessible description and ARIA snapshot checks alongside scans.
 
-Before release, check the same flows manually with synthetic accounts.
+The [menu tests](../tests/e2e/accessibility.spec.ts) check keyboard edits, text sizes at 320 CSS
+pixels, combined settings, system changes, blocked or malformed cookies, delayed refreshes,
+navigation, reload, cross-tab changes and reset. The administration suite checks that the longest
+duration and session choices fit at 320 CSS pixels with enlarged, spaced text. Only the disposable
+browser build includes the [test page](../tests/e2e/accessibility-page.tsx) that reads the live
+values from `useAccessibility()`. The [home page tests](../tests/e2e/home.spec.ts) check first
+render and invalid preferences with JavaScript disabled.
+
+Before release, check the same flows manually with synthetic accounts, both with default settings
+and with [accessibility preferences](01-architecture.md#accessibility-preferences) enabled.
 
 - Use only the keyboard to move forward and backward, submit forms and recover from errors. Check
   that focus stays visible and moves to a useful place when a control disappears. Choosing another
   email address should return focus to the email field and preserve the address.
+- Follow the [ARIA keyboard guidance](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/)
+  when checking the skip link and menu. Open, change, reset and close the controls without losing
+  focus. Check the enlarged cursor on a device with a mouse.
 - With a screen reader, check labels, instructions, errors, pending states and confirmations. Verify
   that navigation and error recovery announce the destination once.
 - Paste the entire email
@@ -177,8 +189,9 @@ Before release, check the same flows manually with synthetic accounts.
 - Check [reflow at 320 CSS pixels](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) with
   browser zoom at 400% from a 1280-pixel viewport. Try
   [200% text](https://www.w3.org/WAI/WCAG22/Understanding/resize-text.html) and
-  [custom text spacing](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html). Check long
-  addresses, messages and controls for clipping, overlap and horizontal scrolling.
+  [custom text spacing](https://www.w3.org/WAI/WCAG22/Understanding/text-spacing.html). Repeat with
+  a larger default browser font. Check long addresses, messages and controls for clipping, overlap
+  and horizontal scrolling. Reset should restore the visitor's original size.
 - Enable forced colors and reduced motion. Check that focus, links, errors and control states remain
   distinguishable and that nonessential motion stops.
 

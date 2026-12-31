@@ -120,7 +120,7 @@ export default async function AdminUserPage({
   }
 
   return (
-    <main style={{ overflowWrap: "anywhere" }}>
+    <main id="main" style={{ overflowWrap: "anywhere" }} tabIndex={-1}>
       <h1>{t("Admin.details")}</h1>
       <Link href="/account">{t("Account.title")}</Link>{" "}
       {permissions.listUsers && <Link href="/admin">{t("Admin.title")}</Link>}

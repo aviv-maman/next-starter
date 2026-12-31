@@ -15,8 +15,9 @@ function routeAnnouncement(): string {
 }
 
 function focusAfterRetry(attempt: Attempt): void {
-  if (document.hidden || location.href !== attempt.url || document.activeElement !== document.body)
-    return;
+  // A retry can drop the skip link's fragment while keeping the same page.
+  const samePage = location.href === attempt.url || `${location.href}#main` === attempt.url;
+  if (document.hidden || !samePage || document.activeElement !== document.body) return;
   const announcement = routeAnnouncement();
   if (announcement && announcement !== attempt.announcement) return;
 
@@ -44,7 +45,7 @@ export const RetryPanel: FC<RetryPanelProps> = ({ heading, label, onRetry }) => 
   };
 
   return (
-    <main data-retry-panel="">
+    <main data-retry-panel="" id="main" tabIndex={-1}>
       <h1>{heading}</h1>
       <button onClick={handleRetry} type="button">
         {label}
