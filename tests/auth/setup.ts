@@ -2,6 +2,7 @@ import { ok } from "node:assert/strict";
 import { after, before } from "node:test";
 import { expect, type Locator, type Page } from "@playwright/test";
 import messages from "../../messages/en.json" with { type: "json" };
+import shared from "../../messages/en-shared.json" with { type: "json" };
 import { type Application, buildApplication } from "../browser-setup.ts";
 import { browserURL } from "../env.ts";
 
@@ -16,6 +17,11 @@ after(() => resources.disposeAsync());
 
 export function application(): Application {
   return app;
+}
+
+export async function expectPrivateMetadata(page: Page, title: string): Promise<void> {
+  await expect(page).toHaveTitle(`${title} · ${shared.Common.appName}`);
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /\bnoindex\b/);
 }
 
 export async function expectSessionTimes(container: Locator, timestamps: string): Promise<void> {

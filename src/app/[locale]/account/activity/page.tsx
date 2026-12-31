@@ -9,7 +9,7 @@ import { Link, redirect, redirectWithHash } from "@/i18n/navigation";
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("SecurityActivity");
 
-  return { title: t("title") };
+  return { robots: { index: false }, title: t("title") };
 }
 
 export default async function SecurityActivityPage(): Promise<ReactElement> {

@@ -164,9 +164,9 @@ a helper starts using `redirect()`, `permanentRedirect()`, `notFound()` or reque
 - Verify both outcomes. Next.js should handle the signal without a failure log, and an ordinary
   failure should still trigger the intended recovery. The
   [display-name action](../src/app/[locale]/account/actions.ts) and
-  [linked provider lookup](../src/app/[locale]/account/page.tsx) both catch failures from helpers
-  that read `headers()` internally. Verify that a failed save preserves the draft and a failed
-  provider lookup leaves the rest of the account page usable.
+  [linked provider lookup](../src/app/[locale]/account/sign-in-methods.tsx) both catch failures from
+  helpers that read `headers()` internally. Verify that a failed save preserves the draft and a
+  failed provider lookup leaves the rest of the account page usable.
 
 ## Dependencies
 

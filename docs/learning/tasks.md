@@ -194,6 +194,70 @@ tests. Reproduce one interaction with the existing tools before deciding whether
 
 [apps]: https://nextjs.org/blog/building-app-like-experiences-with-nextjs-16-3
 
+### When can I edit my profile?
+
+Compare the [account page](../01-architecture.md#loading-the-account-page) with the task editor.
+**Parallel fetching** lets two reads overlap. **Streaming** lets the browser show useful parts of
+the page while a read is pending. On a slow server, can someone edit their name while the server
+looks up other sessions?
+
+In a disposable production build with Next.js 16.5.3 and React 19.3.1, sign in with a simulated
+provider and keep a second session open. In PostgreSQL 19, delay authentication by 200 ms, linked
+providers by 400 ms and other sessions by 1,200 ms. Measure when each section first appears. These
+example Chromium timings are milliseconds from a direct visit. Compare reveal order rather than
+setting fixed test deadlines.
+
+| Rendering strategy                      | Profile | Sign-in methods | Other sessions |
+| --------------------------------------- | ------: | --------------: | -------------: |
+| Parallel reads without a fallback       |   1,471 |           1,471 |          1,471 |
+| Separate boundaries after access checks |     230 |             638 |          1,440 |
+| One boundary around both sections       |     229 |           1,438 |          1,438 |
+| Route-level `loading.tsx`               |   1,434 |           1,434 |          1,434 |
+
+Reverse the two section delays. Separate
+[Suspense boundaries](https://react.dev/reference/react/Suspense) let the faster section appear
+first in either order. A shared boundary waits for both. The
+[route fallback](https://nextjs.org/docs/app/api-reference/file-conventions/loading) appeared after
+18 ms, but the profile still waited for the slowest read.
+
+Two checks changed the design.
+
+- **HTTP status.** With a route fallback above the access checks, a signed-out account visit and an
+  admin visit without permission both returned 200. The original routes returned 307 and 404. Once
+  [streaming starts](https://nextjs.org/docs/app/api-reference/file-conventions/loading#status-codes),
+  a later redirect or missing-page message cannot change the status already sent.
+- **Native forms.** With JavaScript disabled, Chromium kept showing the loading messages after the
+  response finished. Both section strategies hid the session controls. The route fallback also hid
+  the profile. Check visible controls and submit the forms. Searching the response for form markup
+  alone would miss this regression.
+
+### How do I check the loading experience?
+
+One prototype returned complete HTML for document requests and allowed separate boundaries on in-app
+navigation. It used
+[`Sec-Fetch-Dest`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Fetch-Dest)
+equal to `empty` as a hint. Many kinds of fetches share that value. It cannot establish that a
+request is a Next.js navigation, that JavaScript works or that a visitor has access. This remains an
+experiment. Direct visits still wait for all reads. Compare framework options in
+[Step 3B](../09-roadmap.md#3b-streaming-and-loading-feedback) before adopting any request branching.
+
+1. **Compare entry points.** Open the URL, reload and follow a link from home. With the prototype,
+   Chromium and WebKit revealed the profile early during navigation. Firefox sometimes revealed
+   everything together, even with compression off. Recheck
+   [streaming](https://nextjs.org/docs/app/guides/streaming) behind the deployment proxy. Record
+   first useful content separately from response completion.
+2. **Exercise the controls.** Type in the profile while waiting. The draft and focus survived in all
+   three engines. With JavaScript disabled, all three showed the controls. Chromium also saved the
+   name and signed out other sessions with a native POST followed by a 303 redirect. Repeat the
+   [session tests](../../tests/auth/sessions.test.ts) with slow reads and delayed scripts.
+3. **Check movement.** A short placeholder let the current-session heading move 147 pixels in
+   Chromium. Reserving space reduced the movement to 18 pixels at 1,280 pixels wide and 54 at 320.
+   Repeat with long translations, enlarged text and different session counts. A heading's movement
+   in pixels and the page's [CLS](#what-if-following-a-link-feels-slow) measure different things.
+4. **Check feedback.** Run axe while loading and after completion. Both states passed in Chromium.
+   Manually check that keyboard users can keep working and a screen reader announces meaningful
+   changes without repeating them. Distinguish a slow read from an empty list and a failed read.
+
 ### What should appear first?
 
 Apply the [Instant Navigations](https://nextjs.org/blog/next-16-3-instant-navigations) questions to
@@ -210,6 +274,13 @@ reused.
   [React `cache`](https://react.dev/reference/react/cache). For a public template, discuss how long
   a result could safely be shared across requests and how publishing a change would invalidate it.
   Follow the [server read rules](../02-technology-stack.md#server-reads-and-writes).
+
+Compare a short localized loading message with a skeleton that reserves room for the task title and
+history. Keep decorative shapes hidden from assistive technology and respect reduced motion. Try
+[`loading.tsx`](https://nextjs.org/docs/app/api-reference/file-conventions/loading) where the route
+can safely start with HTTP 200. Compare what appears while
+[following a link](#what-if-following-a-link-feels-slow), waiting for a section and
+[saving a form](forms.md). Each wait ends at a different point.
 
 ### Partial Prefetching and script nonces
 
@@ -374,9 +445,9 @@ Keep the catch around the operation you can recover from. For example,
 session lookup. Framework signals from that call already reach Next.js.
 
 The [display-name action](../../src/app/[locale]/account/actions.ts) and
-[linked provider lookup](../../src/app/[locale]/account/page.tsx) catch failures from helpers that
-call `headers()` internally. In some rendering modes Next.js uses thrown signals to control
-prerendering. Both handlers call
+[linked provider lookup](../../src/app/[locale]/account/sign-in-methods.tsx) catch failures from
+helpers that call `headers()` internally. In some rendering modes Next.js uses thrown signals to
+control prerendering. Both handlers call
 [`unstable_rethrow(error)`](https://nextjs.org/docs/app/api-reference/functions/unstable_rethrow)
 first, before logging or returning a fallback. It passes recognized signals back to Next.js. For
 ordinary errors the handler continues, preserving the draft or showing unavailable sign-in methods.
