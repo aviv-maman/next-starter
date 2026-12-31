@@ -8,8 +8,13 @@ import { SessionStatus } from "@/features/auth/session-status";
 import { Link } from "@/i18n/navigation";
 import { canModerate, permissions } from "@/lib/permissions";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("Admin");
+export async function generateMetadata({
+  params,
+}: PageProps<"/[locale]/admin/[userId]">): Promise<Metadata> {
+  const [t] = await Promise.all([
+    getTranslations("Admin"),
+    params.then(({ userId }) => getAdminUser(userId)),
+  ]);
 
   return { title: t("details") };
 }

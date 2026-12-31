@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { headers } from "next/headers";
 
 export type Session = Readonly<{
@@ -24,7 +25,10 @@ export async function getAccountSession(): Promise<Session | null | undefined> {
   });
 }
 
-async function readSession(requestHeaders: Headers): Promise<Session | null> {
+// Both helpers pass the same headers() object during a server render.
+const readSession = cache(async function readSession(
+  requestHeaders: Headers,
+): Promise<Session | null> {
   // Load the configured instance at request time so builds need no credentials.
   const { auth, emailSignInEnabled, isAdmin, isFreshSession } = await import("@/lib/auth");
   const result = await auth.api.getSession({ headers: requestHeaders });
@@ -39,7 +43,7 @@ async function readSession(requestHeaders: Headers): Promise<Session | null> {
     isFresh: isFreshSession(createdAt),
     user: { email, emailOtpEnabled: emailSignInEnabled && emailOtpEnabled, id, name },
   };
-}
+});
 
 export type SignInProvider = Readonly<{ id: string; name: string }>;
 

@@ -6,8 +6,10 @@ import { SessionStatus } from "@/features/auth/session-status";
 import { getPathname, Link } from "@/i18n/navigation";
 import { permissions } from "@/lib/permissions";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("Admin");
+export async function generateMetadata({
+  searchParams,
+}: PageProps<"/[locale]/admin">): Promise<Metadata> {
+  const [t] = await Promise.all([getTranslations("Admin"), searchParams.then(getDirectory)]);
 
   return { title: t("title") };
 }

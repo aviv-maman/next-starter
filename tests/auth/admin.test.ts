@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { chromium, expect } from "@playwright/test";
 import { connect } from "drizzle-orm/postgres";
 import messages from "../../messages/en.json" with { type: "json" };
+import shared from "../../messages/en-shared.json" with { type: "json" };
 import { A11Y_COOKIE } from "../../src/features/accessibility/preferences.ts";
 import { checkAccessibility } from "../accessibility.ts";
 import { browserURL } from "../env.ts";
@@ -72,11 +73,21 @@ test("operator-assigned administration", async (t) => {
     await using server = new AsyncDisposableStack();
     await start(server, "closed", { adminIds: [alex, "peer"] });
 
-    await t.test("stored roles grant no access and raw admin routes stay closed", async () => {
-      for (const path of ["/en/admin", details]) {
-        await member.goto(path);
-        await expect(member.getByRole("heading", { name: missing })).toBeVisible();
+    await t.test("stored roles, invalid filters and missing users get the same 404", async () => {
+      await using preview = await context.newPage();
+      for (const [page, path] of [
+        [member, "/en/admin"],
+        [member, details],
+        [preview, "/en/admin?status=invalid"],
+        [preview, "/en/admin/missing"],
+      ] as const) {
+        equal((await page.goto(path))?.status(), 404);
+        await expect(page.getByRole("heading", { name: missing })).toBeVisible();
+        await expect(page).toHaveTitle(`${missing} · ${shared.Common.appName}`);
       }
+    });
+
+    await t.test("raw admin routes stay closed", async () => {
       await admin.reload();
       await expect(directory).toBeVisible();
       for (const path of ["get-user", "list-users"]) {
@@ -104,6 +115,7 @@ test("operator-assigned administration", async (t) => {
     await t.test("directory pagination, search, status and protected administrators", async () => {
       await directory.click();
       await expect(admin.getByRole("listitem")).toHaveCount(20);
+      await expect(admin).toHaveTitle(`${labels.title} · ${shared.Common.appName}`);
       await checkAccessibility(admin, "admin directory");
       await noOverflow();
       await admin.getByRole("link", { name: labels.next }).click();
@@ -114,6 +126,7 @@ test("operator-assigned administration", async (t) => {
       await expect(admin.getByRole("listitem")).toHaveCount(1);
       await admin.getByRole("link", { name: /sam@example.com/ }).click();
       await expect(admin).toHaveURL(details);
+      await expect(admin).toHaveTitle(`${labels.details} · ${shared.Common.appName}`);
       for (const id of [alex, "peer"]) {
         await admin.goto(`/en/admin/${id}`);
         await expect(admin.getByText(labels.protected)).toBeVisible();
@@ -446,6 +459,7 @@ test("operator-assigned administration", async (t) => {
       await start(server, "closed");
       await submitAfterRestart();
       await expect(admin.getByRole("heading", { name: missing })).toBeVisible();
+      await expect(admin).toHaveTitle(`${missing} · ${shared.Common.appName}`);
       equal(query(`SELECT banned ${samRow}`), "t");
       await admin.goto("/en/admin");
       await expect(admin.getByRole("heading", { name: missing })).toBeVisible();

@@ -63,6 +63,27 @@ missing files and with JavaScript disabled. The [page error](../src/app/[locale]
 layout's translations. Keep diagnostics out of both
 [error boundaries](https://nextjs.org/docs/app/api-reference/file-conventions/error).
 
+For the admin directory and user details, the page and
+[`generateMetadata`](https://nextjs.org/docs/app/api-reference/functions/generate-metadata) call the
+same [admin lookup](../src/features/admin/users.ts). Both call paths can reach `notFound()`, which
+keeps the localized 404 title after JavaScript loads.
+
+[React `cache`](https://react.dev/reference/react/cache) shares the result during a render when the
+arguments match. User details use a string ID. The directory uses the `searchParams` object, which
+React compares by identity. On Next.js 16.5.3, the production build shared the directory lookup. In
+development, Next.js can supply two distinct objects for the same query and run the lookup twice.
+
+After upgrading Next.js, check both 404 behaviors independently.
+
+- **Without JavaScript**, sign in as an administrator, disable JavaScript and open a nonexistent
+  user such as `/en/admin/missing`. Check for HTTP 404, the localized title, heading and home link.
+  On Next.js 16.5.3 this screen stays blank, while `/en/missing` works. See
+  [Next.js issue #99287](https://github.com/vercel/next.js/issues/99287).
+- **With JavaScript**, try removing the admin lookups from both `generateMetadata` functions in a
+  local copy. Run the [admin tests](../tests/auth/admin.test.ts). If the correct titles survive
+  hydration and navigation and only the pages need the lookups, remove the two `cache()` wrappers
+  too. Keep the page access checks and regression tests.
+
 The [global error page](../src/app/global-error.tsx) replaces the root layout. It reads the URL
 prefix with Next.js's `usePathname` and falls back to the default locale if the prefix is missing or
 unsupported. Register each locale's small shared message file in `ERROR_MESSAGES` with a static
