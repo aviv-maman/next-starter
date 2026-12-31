@@ -1,48 +1,56 @@
 import { type FC, useActionState, useEffect, useId, useRef } from "react";
-import { type Messages, useLocale } from "next-intl";
+import { useLocale } from "next-intl";
 import { getPathname, useRouter } from "@/i18n/navigation";
 import { emailOtp, signIn } from "@/lib/auth-client";
+import type { EmailOtpLabels } from "./email-otp-labels";
+
+export type SignInEmailOptions = Readonly<{
+  address?: never;
+  different: string;
+  email: string;
+  invitation: string;
+  labels: EmailOtpLabels;
+}>;
+
+export type AccountEmailOptions = Readonly<{
+  address: string;
+  labels: EmailOtpLabels;
+  stale: string;
+}>;
 
 type EmailOtpFormProps = Readonly<{
-  address: string | undefined;
-  banned: string | undefined;
   formId: string;
   headers: Readonly<Record<string, string>>;
-  labels: Messages["EmailOtp"];
   onInvalidInvitation: (message: string) => void;
   operation: "sign-in" | "link" | "reauthenticate";
+  options: SignInEmailOptions | AccountEmailOptions;
   rateLimited: string;
 }>;
 
 type State = Readonly<{ email: string; focusEmail?: boolean; message: string; sent: boolean }>;
 
 export const EmailOtpForm: FC<EmailOtpFormProps> = ({
-  address,
-  banned,
   formId,
   headers,
-  labels,
   onInvalidInvitation,
   operation,
+  options,
   rateLimited,
 }) => {
   const feedbackId = useId();
   const input = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const locale = useLocale();
+  const { labels } = options;
   const connecting = operation === "link";
-  const request = connecting
-    ? labels.connect
-    : operation === "reauthenticate"
-      ? labels.reauthenticate
-      : labels.request;
 
   async function submit(previous: State, form: FormData): Promise<State> {
     const intent = form.get("operation");
     if (intent === "change") {
       return { email: previous.email, focusEmail: true, message: "", sent: false };
     }
-    const email = address ?? (previous.sent ? previous.email : String(form.get("email")).trim());
+    const email =
+      options.address ?? (previous.sent ? previous.email : String(form.get("email")).trim());
     const verifying = previous.sent && intent !== "resend";
     const failure = verifying ? labels.failed : labels.sendFailed;
     try {
@@ -56,21 +64,21 @@ export const EmailOtpForm: FC<EmailOtpFormProps> = ({
           ? await emailOtp.verifyEmail({ email, otp }, { headers })
           : await signIn.emailOtp({ email, otp }, { headers });
       if (error) {
-        if (error.code === "INVITATION_REQUIRED") {
+        if (error.code === "INVITATION_REQUIRED" && options.address === undefined) {
           // Better Auth consumed the code before the registration transaction started.
-          onInvalidInvitation(labels.invitation);
+          onInvalidInvitation(options.invitation);
 
           return { email, message: "", sent: false };
         }
         if (
-          operation !== "sign-in" &&
+          options.address !== undefined &&
           (error.code === "SESSION_NOT_FRESH" || error.status === 401)
         ) {
           router.refresh();
 
-          return { email, message: labels.stale, sent: false };
+          return { email, message: options.stale, sent: false };
         }
-        if (error.code === "BANNED_USER" && banned) return { email, message: banned, sent: false };
+        if (error.code === "BANNED_USER") return { email, message: labels.banned, sent: false };
 
         return { ...previous, email, message: error.status === 429 ? rateLimited : failure };
       }
@@ -84,7 +92,7 @@ export const EmailOtpForm: FC<EmailOtpFormProps> = ({
   }
 
   const [state, action, pending] = useActionState(submit, {
-    email: address ?? "",
+    email: options.address ?? "",
     message: "",
     sent: false,
   });
@@ -99,13 +107,13 @@ export const EmailOtpForm: FC<EmailOtpFormProps> = ({
       id={formId}
       onSubmit={pending ? (event) => event.preventDefault() : undefined}
     >
-      {address || state.sent ? (
+      {options.address !== undefined || state.sent ? (
         <p style={{ overflowWrap: "anywhere" }}>
           <bdi>{state.email}</bdi>
         </p>
       ) : (
         <label>
-          {labels.email}{" "}
+          {options.email}{" "}
           <input
             ref={input}
             aria-describedby={feedbackId}
@@ -135,7 +143,7 @@ export const EmailOtpForm: FC<EmailOtpFormProps> = ({
             />
           </label>{" "}
           <button aria-disabled={pending} type="submit">
-            {connecting ? labels.verify : labels.confirm}
+            {labels.confirm}
           </button>{" "}
           <button
             aria-disabled={pending}
@@ -146,7 +154,7 @@ export const EmailOtpForm: FC<EmailOtpFormProps> = ({
           >
             {labels.resend}
           </button>
-          {!address && (
+          {options.address === undefined && (
             <button
               aria-disabled={pending}
               formNoValidate
@@ -154,13 +162,13 @@ export const EmailOtpForm: FC<EmailOtpFormProps> = ({
               type="submit"
               value="change"
             >
-              {labels.different}
+              {options.different}
             </button>
           )}
         </>
       ) : (
         <button aria-disabled={pending} type="submit">
-          {request}
+          {labels.request}
         </button>
       )}
       <p id={feedbackId} role="status">

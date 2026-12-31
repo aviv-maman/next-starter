@@ -1,7 +1,8 @@
-import type { FC, ReactElement } from "react";
-import { getFormatter, getTranslations } from "next-intl/server";
+import type { FC } from "react";
+import { getTranslations } from "next-intl/server";
 import { listActiveSessions } from "@/db/sessions";
 import type { Session } from "@/features/auth/session";
+import { SessionTimes } from "@/features/auth/session-times";
 import { type SessionControl, SessionForms } from "./session-forms";
 
 type OtherSessionsProps = Readonly<{
@@ -16,9 +17,8 @@ export const OtherSessions: FC<OtherSessionsProps> = async ({ notice, session })
     return <a href="#sign-in-methods">{t("recentSignIn")}</a>;
   }
 
-  const [t, format, sessions] = await Promise.all([
-    getTranslations(),
-    getFormatter(),
+  const [t, sessions] = await Promise.all([
+    getTranslations("Account"),
     listActiveSessions(session.user.id).catch(() => {
       process.stderr.write("Could not load account sessions.\n");
 
@@ -26,33 +26,25 @@ export const OtherSessions: FC<OtherSessionsProps> = async ({ notice, session })
     }),
   ]);
   if (!sessions?.some((item) => item.id === session.id)) {
-    return <p>{t("Account.sessionsUnavailable")}</p>;
+    return <p>{t("sessionsUnavailable")}</p>;
   }
 
-  const time = (date: Date): ReactElement => (
-    <time dateTime={date.toISOString()}>{format.dateTime(date, "utcTimestamp")}</time>
-  );
   const controls: SessionControl[] = [];
   for (const item of sessions) {
     if (item.id === session.id) continue;
     controls.push({
-      confirm: t("Account.confirmSession"),
-      label: t("Account.signOutSession"),
-      legend: (
-        <>
-          {t("Account.signedIn")} {time(item.createdAt)}. {t("Account.expires")}{" "}
-          {time(item.expiresAt)}.
-        </>
-      ),
+      confirm: t("confirmSession"),
+      label: t("signOutSession"),
+      legend: <SessionTimes createdAt={item.createdAt} expiresAt={item.expiresAt} />,
       scope: "one",
       sessionId: item.id,
     });
   }
   if (controls.length > 0) {
     controls.push({
-      confirm: t("Account.confirmAll"),
-      label: t("Account.signOutAll"),
-      legend: t("Account.signOutAll"),
+      confirm: t("confirmAll"),
+      label: t("signOutAll"),
+      legend: t("signOutAll"),
       scope: "all",
     });
   }
@@ -60,21 +52,21 @@ export const OtherSessions: FC<OtherSessionsProps> = async ({ notice, session })
   // A bookmarked or reloaded URL cannot confirm that any particular session ended.
   let message = "";
   if (notice === "updated") {
-    message = controls.length === 0 ? t("Account.revokedAll") : t("Account.sessionsUpdated");
-  } else if (notice === "failed") message = t("Account.revokeFailed");
-  else if (notice === "unchanged") message = t("Account.sessionGone");
-  else if (notice === "invalid") message = t("Account.invalidSession");
+    message = controls.length === 0 ? t("revokedAll") : t("sessionsUpdated");
+  } else if (notice === "failed") message = t("revokeFailed");
+  else if (notice === "unchanged") message = t("sessionGone");
+  else if (notice === "invalid") message = t("invalidSession");
 
   return (
     <>
-      {controls.length > 0 && <p>{t("Account.nativeWarning")}</p>}
+      {controls.length > 0 && <p>{t("nativeWarning")}</p>}
       <SessionForms
         key={session.id}
         controls={controls}
         currentId={session.id}
-        empty={t("Account.noOtherSessions")}
+        empty={t("noOtherSessions")}
         initialMessage={message}
-        pendingLabel={t("Account.signingOut")}
+        pendingLabel={t("signingOut")}
       />
     </>
   );

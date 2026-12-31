@@ -6,7 +6,7 @@ import messages from "../../messages/en.json" with { type: "json" };
 import { checkAccessibility } from "../accessibility.ts";
 import { browserURL } from "../env.ts";
 import { startPostgres } from "../postgres.ts";
-import { application, mockGitHubApproval, signInDirectly } from "./setup.ts";
+import { application, expectSessionTimes, mockGitHubApproval, signInDirectly } from "./setup.ts";
 
 const baseURL = browserURL(false);
 const labels = messages.Account;
@@ -48,6 +48,9 @@ test("personal session management", async (t) => {
       await signInDirectly(first, "alex");
       query("UPDATE session SET created_at = created_at - interval '1 hour'");
       await signInDirectly(second, "alex");
+      const secondTimes = query(
+        "SELECT created_at, expires_at FROM session ORDER BY created_at DESC LIMIT 1",
+      );
       await signInDirectly(sam, "sam");
       const context = await browser.newContext({
         ...options(),
@@ -66,8 +69,9 @@ test("personal session management", async (t) => {
       const list = others(profile);
       const feedback = list.getByRole("status");
       const draft = profile.getByRole("textbox", { name: labels.name });
-      const rows = list.getByRole("group").filter({ hasText: labels.signedIn });
+      const rows = list.getByRole("group").filter({ has: button(profile, labels.signOutSession) });
       await expect(rows).toHaveCount(2);
+      await expectSessionTimes(rows.first().locator("legend"), secondTimes);
       await checkAccessibility(profile, "account with other sessions");
       await draft.fill("Still editing");
       const latest = rows.first();

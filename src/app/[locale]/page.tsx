@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
-import { getMessages, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import { AuthForm } from "@/features/auth/auth-form";
+import { getEmailOtpLabels } from "@/features/auth/email-otp-labels";
 import { getSession, getSignInMethods } from "@/features/auth/session";
 import { SessionStatus } from "@/features/auth/session-status";
 import { Link } from "@/i18n/navigation";
@@ -40,7 +41,12 @@ export default async function HomePage({
         <AuthForm
           email={
             methods.email
-              ? { banned: t("Home.banned"), labels: (await getMessages()).EmailOtp }
+              ? {
+                  different: t("EmailOtp.different"),
+                  email: t("EmailOtp.email"),
+                  invitation: t("EmailOtp.invitation"),
+                  labels: getEmailOtpLabels(t, "sign-in"),
+                }
               : undefined
           }
           failure={t("Home.failed")}
