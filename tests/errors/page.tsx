@@ -17,7 +17,7 @@ export default async function FixturePage(): Promise<ReactElement> {
   const heading = jar.has("inheritTitle") ? messages.Common.appName : "Recovered";
 
   return (
-    <main>
+    <main id="main" tabIndex={-1}>
       <h1>{heading}</h1>
       <details>
         <summary>Details</summary>

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import messages from "../../messages/en.json" with { type: "json" };
-import { checkAccessibility } from "../accessibility.ts";
+import { checkAccessibility, skipToMain } from "../accessibility.ts";
 
 test("sign-in disables submission while pending and lets the user retry after a limit", async ({
   page,
@@ -16,6 +16,7 @@ test("sign-in disables submission while pending and lets the user retry after a 
   await expect(page).toHaveURL("/");
   const button = page.getByRole("button", { name: /GitHub/ });
   const status = page.getByRole("status");
+  await skipToMain(page);
   await page.keyboard.press("Tab");
   await expect(button).toBeFocused();
   await checkAccessibility(page, "signed-out home");

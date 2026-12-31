@@ -3,11 +3,11 @@
 Use this roadmap to decide what to build next. The [starter guide](README.md) describes what works
 today.
 
-1. **Finish the unstyled Better Auth starter.** Add the [accessibility](#accessibility) preferences
-   menu and complete [account security](#account-security). This version defines the behavior all
-   variants must preserve.
-2. **Build the [custom authentication variant](#custom-authentication)** only after both areas are
-   complete. Keep the Better Auth version available.
+1. **Finish the unstyled Better Auth starter.** Follow the accessibility menu with
+   [English and Hebrew](#english-and-hebrew), then complete [account security](#account-security).
+   This version defines the behavior all variants must preserve.
+2. **Build the [custom authentication variant](#custom-authentication)** after localization and
+   account security are complete. Keep the Better Auth version available.
 3. **Decide on [Astryx](#astryx)** only after the two unstyled variants have equivalent behavior.
 
 Keep every variant passwordless. Permanently exclude passwords, password resets and administrator
@@ -15,58 +15,40 @@ password management. [Passkeys](#later) remain deferred in every variant.
 
 ## Accessibility
 
-Every variant includes a localized accessibility menu, available before sign-in. Target
-[WCAG 2.2 Level AA](https://www.w3.org/TR/WCAG22/) both with and without custom preferences.
-Visitors should never need to open the menu to use the application.
+Keep the [accessibility menu](01-architecture.md#accessibility-preferences) available before sign-in
+in every variant. Target [WCAG 2.2 Level AA](https://www.w3.org/TR/WCAG22/) with and without
+preferences. Apply the [automated and manual checks](05-delivery.md#accessibility) to new flows.
+Verify that each sign-in and recovery method works with the keyboard and assistive technology.
 
-Apply the [automated and manual accessibility checks](05-delivery.md#accessibility) to the menu and
-every new account flow.
+When styling any variant, check these behaviors as the device settings change with the page open.
 
-### Add visitor preferences
+- When adding a theme, offer Light, Dark and System. Follow `prefers-color-scheme` in System mode
+  and preserve the selected theme when accessibility preferences reset.
+- When adding translucent backgrounds, keep them opaque by default. Enable translucency only for
+  `prefers-reduced-transparency: no-preference` so unsupported browsers keep the opaque fallback.
 
-Make settings easy to find on desktop and mobile. Start with a native
-[`<details>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/details) element,
-a translated `<summary>`, labeled controls and a reset button. Keep focus visible and predictable
-when opening, closing and resetting. Avoid covering page controls. Add a skip link to the main
-landmark when repeated navigation precedes it. Follow the
-[existing UI conventions](01-architecture.md#application-boundary).
+## English and Hebrew
 
-| Preference      | Expected behavior                                                           |
-| --------------- | --------------------------------------------------------------------------- |
-| Text size       | Offer four sizes up to 200%. Keep zoom available. Check forms at each size. |
-| High contrast   | Include links, controls and focus indicators. Respect forced colors.        |
-| Grayscale       | Keep controls usable. Convey status and errors with text as well as color.  |
-| Highlight links | Emphasize links that visitors can already recognize by default.             |
-| Readable font   | Offer a system sans-serif font that supports the active language.           |
-| Text spacing    | Increase spacing without clipping or overlapping text.                      |
-| Reduced motion  | Honor system settings and let visitors turn off nonessential motion.        |
-| Large cursor    | Enlarge the pointer where supported and keep a native fallback.             |
+Make this the next PR after the accessibility menu. Use the installed
+[next-intl](https://next-intl.dev/docs/getting-started/app-router) to demonstrate left-to-right
+English (`en`) and right-to-left Hebrew (`he`) in every variant. Keep both languages working as
+account features are added.
 
-#### Preference storage and rendering
-
-- Keep settings, controls and preference CSS together in `src/features/accessibility/`. Use the
-  existing [provider entry point](../src/app/providers.tsx) for shared React state. Keep messages in
-  next-intl. Allow applications to change the menu's appearance and placement independently.
-- Save only preferences in one browser cookie, independent of authentication, accounts and the
-  database. Validate known values and ignore malformed or unknown entries. Reset clears the cookie
-  and restores defaults, including system preferences.
-- Read the [cookie in the root layout](https://nextjs.org/docs/app/api-reference/functions/cookies)
-  and render the corresponding `data-a11y-*` attributes on `<html>` with matching initial React
-  state. The existing [nonce policy](07-security.md#script-restrictions) already requires dynamic
-  rendering. Avoid a separate inline initialization script or a flash of default settings.
-- Apply changes immediately. Sync open tabs with
-  [`BroadcastChannel`](https://developer.mozilla.org/en-US/docs/Web/API/Broadcast_Channel_API) where
-  supported. Keep the default UI unstyled and limit CSS to accessibility behavior. Avoid third-party
-  overlays.
-- Test first render, reload, navigation, changes in another tab and reset. Check combinations such
-  as enlarged text with spacing and high contrast with grayscale, including the menu itself.
-
-Use
-[W3C personalization guidance](https://www.w3.org/WAI/WCAG2/supplemental/patterns/o8p04-interface/)
-and [Fluid UI Options](https://docs.fluidproject.org/infusion/development/UserInterfaceOptionsAPI)
-as design references. Check keyboard behavior against the
-[ARIA Authoring Practices](https://www.w3.org/WAI/ARIA/apg/) and verify
-[Next.js route announcements](https://nextjs.org/docs/architecture/accessibility).
+- Decide whether the language belongs in the URL or in a browser preference before implementation.
+  Agree on the first visit, explicit switching, unsupported languages and shared links. Preserve the
+  current destination through sign-in, account linking and reauthentication.
+- Offer a keyboard-accessible language switch before and after sign-in. Set `lang` and
+  [`dir` on the server-rendered document](https://www.w3.org/International/questions/qa-html-dir).
+  Use logical CSS properties. Isolate mixed-direction names, email addresses, codes and identifiers.
+- Translate page titles, forms, validation and status messages, accessibility controls, account and
+  admin screens, and transactional email. Use locale-aware dates, numbers and plurals.
+- Keep the [global error page](../src/app/global-error.tsx) usable when the root layout and
+  translation provider fail. Recover the language and direction independently, with a safe fallback.
+  Include a localized title, heading and retry action. Check page errors and missing pages too.
+- Use the existing tests to check matching message keys and placeholders, first render without
+  JavaScript, language switching and persistence, mixed-direction content, keyboard focus and reflow
+  at enlarged text sizes. Cover a Hebrew sign-in and a layout failure with a successful retry. Run
+  axe on representative screens in both directions and check the Hebrew manually.
 
 ## Account security
 

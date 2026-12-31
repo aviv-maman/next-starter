@@ -16,7 +16,7 @@ export default async function NotFoundPage(): Promise<ReactElement> {
   const t = await getTranslations("NotFound");
 
   return (
-    <main>
+    <main id="main" tabIndex={-1}>
       <h1>{t("missing")}</h1>
       <p>{t("missingDetail")}</p>
       {/* WebKit skips this link with Tab unless it explicitly participates in tab order. */}

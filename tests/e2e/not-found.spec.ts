@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import messages from "../../messages/en-shared.json" with { type: "json" };
-import { checkAccessibility } from "../accessibility.ts";
+import { checkAccessibility, skipToMain } from "../accessibility.ts";
 
 const { appName } = messages.Common;
 
@@ -17,6 +17,7 @@ test("a missing page offers a keyboard route home", async ({ page }) => {
 
   await checkAccessibility(page, "missing page");
   const link = page.getByRole("link", { name: "Go to the home page" });
+  await skipToMain(page);
   await page.keyboard.press("Tab");
   await expect(link).toBeFocused();
   let loaded = false;

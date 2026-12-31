@@ -1,6 +1,6 @@
 import { expect } from "@playwright/test";
 import messages from "../../messages/en-shared.json" with { type: "json" };
-import { checkAccessibility } from "../accessibility.ts";
+import { checkAccessibility, skipToMain } from "../accessibility.ts";
 import { test } from "./fixture.ts";
 
 const { appName } = messages.Common;
@@ -35,6 +35,7 @@ for (const target of ["page", "layout", "same title"]) {
     if (sameTitle) await expect(page).toHaveTitle(appName);
     if (!sameTitle) await checkAccessibility(page, `${target} error boundary`);
     await page.context().clearCookies({ name: "failure" });
+    if (target !== "layout") await skipToMain(page);
     await page.keyboard.press("Tab");
     await expect(page.getByRole("button", { name: "Try again" })).toBeFocused();
     const headingFocus = await page.evaluateHandle(() => {
@@ -63,6 +64,11 @@ for (const target of ["page", "layout", "same title"]) {
     await headingFocus.dispose();
 
     await page.keyboard.press("Tab");
+    // After an announcement WebKit can restart tab order at the skip link.
+    if (await page.locator('a[href="#main"]:focus').count()) {
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Tab");
+    }
     await expect(main.getByText("Details", { exact: true })).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(main.getByText("The request succeeded.")).toBeVisible();
@@ -78,7 +84,7 @@ test("retry preserves focus already placed on a recovered control", async ({ bas
   // Move focus as soon as the new control appears, before any deferred fallback runs.
   await page.evaluate(() => {
     const observer = new MutationObserver(() => {
-      const control = document.querySelector("summary");
+      const control = document.querySelector<HTMLElement>("main summary");
       if (!control) return;
       observer.disconnect();
       control.focus();

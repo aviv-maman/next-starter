@@ -27,7 +27,7 @@ export default async function AccountPage({
   ]);
   if (session === undefined) {
     return (
-      <main>
+      <main id="main" tabIndex={-1}>
         <h1>{t("Account.title")}</h1>
         <p>{t("Account.unavailable")}</p>
         {/* A fresh GET avoids resubmitting a failed native POST. */}
@@ -61,7 +61,7 @@ export default async function AccountPage({
   else if (error !== undefined) message = failure;
 
   return (
-    <main>
+    <main id="main" tabIndex={-1}>
       <h1>{t("Account.title")}</h1>
       {session.isAdmin && permissions.listUsers && (
         <Link href="/admin" prefetch={false}>

@@ -6,7 +6,9 @@
 - [Architecture](01-architecture.md) and
   [coding conventions](02-technology-stack.md#coding-conventions)
 - [Testing and delivery](05-delivery.md) and [security](07-security.md)
-- [Roadmap](09-roadmap.md) for accessibility, account security and starter variants
+- [Accessibility preferences](01-architecture.md#accessibility-preferences) and
+  [manual checks](05-delivery.md#accessibility)
+- [Roadmap](09-roadmap.md) for English and Hebrew, account security and starter variants
 - [Optional Caddy deployment](08-deployment.md) for a self-hosted server
 - [Optional agent skills](skills.md)
 

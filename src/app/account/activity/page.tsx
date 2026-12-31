@@ -29,7 +29,7 @@ export default async function SecurityActivityPage(): Promise<ReactElement> {
   ]);
 
   return (
-    <main>
+    <main id="main" tabIndex={-1}>
       <h1>{t("SecurityActivity.title")}</h1>
       <Link href="/account">{t("Account.title")}</Link>
       {!events && <p>{t("SecurityActivity.unavailable")}</p>}

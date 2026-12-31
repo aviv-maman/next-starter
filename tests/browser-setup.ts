@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
-import { appendFileSync, mkdtempDisposableSync, rmSync, writeSync } from "node:fs";
+import { appendFileSync, cpSync, mkdtempDisposableSync, rmSync, writeSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { permissions } from "../src/lib/permissions.ts";
@@ -39,6 +39,13 @@ export async function buildApplication(
   const errors = fixture === "errors";
   const app = resources.use(mkdtempDisposableSync(resolve(projectRoot, ".browser-")));
   const buildEnv = prepareBrowserBuild(app.path, errors, process.env);
+  // Exercise the public React hook without adding a test route to the starter.
+  if (fixture === "app") {
+    cpSync(
+      resolve(projectRoot, "tests/e2e/accessibility-page.tsx"),
+      resolve(app.path, "src/app/test-accessibility/page.tsx"),
+    );
+  }
   // Only the disposable auth copy can switch policies between servers sharing one build.
   if (fixture === "auth") {
     appendFileSync(
