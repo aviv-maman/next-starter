@@ -86,6 +86,70 @@ If an API disappears, revisit the original need before replacing it. Update this
   Keep related comments with the statement.
 - Use two spaces, double quotes, semicolons, 100-character lines and LF line endings.
 
+### Server reads and writes
+
+- **Repeated reads in one render.** When a page, layout or [`generateMetadata`][metadata] needs the
+  same data, first check whether Next.js already deduplicates the identical GET `fetch`. For
+  database or library reads, share one module-level [React `cache()`][cache] wrapper. Pass
+  primitives or the same object reference. Two freshly created objects with equal fields miss the
+  cache. See the [admin lookups](../src/features/admin/users.ts) and
+  [session read](../src/features/auth/session.ts).
+- **Check the lifetime.** React shares the result or thrown error for matching calls during a Server
+  Component render. Skip the wrapper for a single read, a write or a read that needs fresh data
+  after a write. Recheck the need when removing a caller.
+- **Caching across requests.** Next.js [`use cache`][persistent] requires `cacheComponents`, which
+  this starter leaves disabled because scripts in a prerendered shell cannot receive the
+  [per-request CSP nonce](07-security.md#script-restrictions). Define what can be shared, for how
+  long and how it expires. Keep sessions, permission decisions and private account data out of
+  caches shared across requests.
+- **Independent reads.** Check access before loading protected data. Use `Promise.all` when the
+  reads are independent and the page needs every result. Handle an optional lookup failure in its
+  own section so the rest of the page stays usable.
+- **Streaming.** Before adding `loading.tsx` or `Suspense`, identify checks that must set the
+  [HTTP status][streaming]. Run them before a fallback can start the response. For example, verify a
+  missing admin user returns HTTP 404 as well as the localized missing-page title.
+- **Mutations.** [Authorize each action][security] using the current session and validate its
+  inputs. After a successful write, identify affected pages. Use [`revalidatePath`][revalidate] with
+  a concrete localized URL for one page or a route pattern and `"page"` for all matches.
+  [`router.refresh()`][refresh] requests a new render of the current route but leaves server caches
+  intact. Verify the next request sees the change and a second account sees only its data.
+- **Deferred work.** Use [`after()`][after] for best-effort work such as
+  [notification delivery](04-authentication.md#security-notifications). It can run even after a
+  failed response. Schedule success notifications only after the write succeeds. Keep required audit
+  writes in the transaction.
+
+[metadata]: https://nextjs.org/docs/app/api-reference/functions/generate-metadata
+[cache]: https://react.dev/reference/react/cache
+[persistent]: https://nextjs.org/docs/app/api-reference/directives/use-cache
+[streaming]: https://nextjs.org/docs/app/api-reference/file-conventions/loading#status-codes
+[security]: https://nextjs.org/docs/app/guides/data-security
+[revalidate]: https://nextjs.org/docs/app/api-reference/functions/revalidatePath
+[refresh]: https://nextjs.org/docs/app/api-reference/functions/use-router
+[after]: https://nextjs.org/docs/app/api-reference/functions/after
+
+### Client state and forms
+
+- **Who owns the value?** Load initial page data in Server Components. Pass only the data needed for
+  interaction to Client Components. Derive values during render where possible. Keep editable state
+  with its nearest owner. Start with props and consider context when distant components share the
+  same state. See the [state examples](learning/react-state-and-sessions.md#a-quick-way-to-choose).
+- **Can it change independently of React?** Prefer CSS for visual media queries. For JavaScript,
+  reuse the library's subscription hook or use [`useSyncExternalStore`][store] for a subscribable
+  source. Match the server snapshot during hydration. Saving a choice in a cookie alone requires no
+  subscription.
+- **What triggers the work?** Handle user actions in event handlers. Use [effects][effects] to
+  synchronize with external systems, including focus and subscriptions, and clean up listeners. With
+  the [React Compiler][compiler] enabled, add manual memoization only for a demonstrated performance
+  or identity requirement.
+- **Does the UI need the current input on every edit?** Use a controlled field when it does.
+  Otherwise start with a named native field and `FormData`. For pending and error feedback, reuse
+  the form action's state. Check focus and draft preservation after a rejected submission. See the
+  [display-name form](../src/app/[locale]/account/display-name-form.tsx).
+
+[store]: https://react.dev/reference/react/useSyncExternalStore
+[effects]: https://react.dev/learn/you-might-not-need-an-effect
+[compiler]: https://react.dev/learn/react-compiler/introduction
+
 ### Server-side error handling
 
 When adding or reviewing `try/catch` or `.catch()`, trace the calls inside it. Recheck callers when

@@ -2,6 +2,10 @@
 
 - Keep it simple. Use existing tools and add tests only for meaningful risks or regressions.
 - Follow [project conventions](docs/02-technology-stack.md#coding-conventions) and keep the UI unstyled.
+- When changing server reads, metadata, loading UI or mutations, check
+  [React `cache()`, streaming and data freshness](docs/02-technology-stack.md#server-reads-and-writes).
+- When adding state, effects or form controls, check
+  [React state ownership](docs/02-technology-stack.md#client-state-and-forms).
 - When writing or reviewing server-side catches or the helpers they call, check
   [when to use `unstable_rethrow`](docs/02-technology-stack.md#server-side-error-handling).
 - Protect secrets. Use synthetic credentials and disposable test data.
