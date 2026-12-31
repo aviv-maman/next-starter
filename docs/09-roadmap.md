@@ -1,21 +1,81 @@
 # Roadmap
 
 Use this roadmap to decide what to build next. The [starter guide](README.md) describes what works
-today.
+today. Start with the [framework review](#framework-review) before changing application code.
 
 1. **Finish the unstyled Better Auth starter.** Follow the accessibility menu with
    [English and Hebrew](#english-and-hebrew), then complete [account security](#account-security).
-   This version defines the behavior all variants must preserve.
-2. **Build the [custom authentication variant](#custom-authentication)** after localization and
-   account security are complete. Keep the Better Auth version available.
-3. **Decide on [Astryx](#astryx)** only after the two unstyled variants have equivalent behavior.
+   This version defines the behavior all variants must preserve. After Hebrew, consider an
+   [optional Astryx comparison](#early-astryx-comparison) without delaying account security.
+2. **Improve [observability and error recovery](#observability-and-error-recovery)** after account
+   security. Keep recovery usable without a monitoring service.
+3. **Investigate
+   [Cache Components and CSP](learning/tasks.md#partial-prefetching-and-script-nonces).** Decide
+   which rendering approach preserves script protection before building the example.
+4. **Build a [removable to-do example](#to-do-example)** with the unstyled Better Auth starter. Use
+   it to learn how a feature works from the browser through PostgreSQL and back.
+5. **Build the [custom authentication variant](#custom-authentication)** and verify equivalent
+   behavior with the same account and task scenarios. Keep the Better Auth version available.
+6. **Decide on [Astryx](#astryx)** only after the two unstyled variants have equivalent behavior.
+7. **Evaluate [optional examples](learning/tasks.md#optional-examples)** individually as useful
+   learning projects.
 
 Keep every variant passwordless. Permanently exclude passwords, password resets and administrator
 password management. [Passkeys](#later) remain deferred in every variant.
 
 At each dependency upgrade,
 [revisit experimental features](02-technology-stack.md#review-experimental-features-on-upgrades) and
-migrate adopted features to stable APIs as they become available.
+migrate adopted features to stable APIs as they become available. Before the next Next.js major
+upgrade, recheck
+[Partial Prefetching and script nonces](learning/tasks.md#partial-prefetching-and-script-nonces).
+Verify that the initial HTML and its security policy still agree on every request.
+
+## Framework review
+
+Compare the installed Next.js 16 and React 19 releases with current stable APIs. Review routing and
+metadata, rendering and data fetching, Server Actions and forms, client boundaries, effects and
+accessibility. Identify the behavior each proposed change improves and how to verify it. Keep any
+resulting refactors separate from Hebrew.
+
+Work through these topics in order. Use the installed documentation and official references. For
+each finding, explain what to keep, simplify or change and why. Review one change at a time.
+
+1. Next.js configuration, routing, Proxy and framework conventions.
+2. Server and Client Components, composition and data passed to the browser.
+3. Data fetching, metadata, caching, streaming and loading states.
+4. [State ownership, hook usage](learning/forms.md#review-the-existing-starter), effects and the
+   React Compiler. Review [React's `use` API][react-use] in the accessibility context and compare it
+   with `useContext`, server `await` and subscriptions. Check for duplicated or derived state and
+   unnecessary synchronization.
+5. [Forms and validation timing](learning/forms.md#choose-field-ownership-and-validation-together).
+   Review each field's controlled or uncontrolled behavior alongside live, blur and submit
+   validation. Trace Server Actions, pending feedback, errors, messages, resets and retries.
+6. Authentication, session changes and open forms across tabs.
+7. Expected failures, error boundaries and recovery. Keep monitoring implementation in the
+   [observability phase](#observability-and-error-recovery).
+8. Accessibility, focus, announcements and new React DOM APIs.
+9. Bundle analysis and runtime performance.
+
+### Initial review questions
+
+- **Loading the account page.** The [page](../src/app/[locale]/account/page.tsx) finishes the
+  provider lookup before rendering [other sessions](../src/app/[locale]/account/other-sessions.tsx).
+  Measure both reads on a fresh session. If the wait matters, try
+  [parallel fetching](https://nextjs.org/docs/app/getting-started/fetching-data) after
+  authentication. Preserve the stale-session guard, redirect status and independent failures.
+- **Browser payload.** Compare [bundle snapshots](skills.md#performance-review) before and after
+  Hebrew. Check the browser's page data separately. Keep the
+  [global error page](../src/app/global-error.tsx) usable when its normal providers fail.
+- **React state.** Compare [browser-only rendering, effects and subscriptions][browser-state] before
+  changing the preference provider or focus handling.
+- **Framework defaults.** [Next.js 16.5](https://nextjs.org/blog/next-16-5) already enables
+  Turbopack cache cleanup. Measure a specific build or development bottleneck before trying
+  [lazy compilation or worker threads](https://nextjs.org/blog/next-16-4). Keep upgrades reviewable
+  and the current TypeScript handlers. Revisit image optimization safe mode if the starter begins
+  optimizing user uploads.
+
+[browser-state]: learning/forms.md#when-does-a-component-need-the-browser
+[react-use]: learning/react-state-and-sessions.md#when-should-i-call-reacts-use-api
 
 ## Accessibility
 
@@ -54,6 +114,26 @@ both languages working in every variant as account features are added.
   JavaScript, language switching and persistence, mixed-direction content, keyboard focus and reflow
   at enlarged text sizes. Cover a Hebrew sign-in and a layout failure with a successful retry. Run
   axe on representative screens in both directions and check the Hebrew manually.
+
+**What should visitors see if a translation fails?** In a test fixture, remove a Hebrew button
+label, then separately omit a required formatting value. Distinguish `IntlErrorCode.MISSING_MESSAGE`
+from formatting errors. By default, next-intl logs the failure and displays the message key. Try
+[`getMessageFallback`][intl-errors] and check that the button keeps a meaningful visible and
+accessible name. Keep diagnostics out of the UI.
+
+Decide during Hebrew implementation whether to supply English for missing messages when loading the
+catalog. Compare this with localized fallback text for unexpected failures. Check the original
+catalogs before merging any defaults so missing keys and mismatched placeholders still fail tests.
+
+In a separate Hebrew fixture, remove `EmailOtp.email`. The
+[email code form](../src/features/auth/email-otp-form.tsx) reads `labels.email` directly, so
+`getMessageFallback` never runs for that lookup. Verify that catalog validation catches the missing
+key. Render the sign-in form with the chosen fallback and check the email input's visible label and
+accessible name. If a label gains a plural or variable, format it with
+[next-intl](https://next-intl.dev/docs/usage/translations) and verify the rendered Hebrew. Keep
+[production reporting](#observability-and-error-recovery) separate.
+
+[intl-errors]: https://next-intl.dev/docs/usage/configuration#error-handling
 
 ## Account security
 
@@ -144,9 +224,99 @@ provider integration and transactions.
   notifications, cleanup jobs and retention rules. Verify delivery and logging failures separately.
 - **User experience** — Preserve localized messages, accessibility preferences, keyboard behavior
   and the same browser checks for signed-out users, members and administrators.
+- **Task ownership** — Run the same task and draft tests across both variants. Check account
+  switches, expired sessions and deletion of an account that owns data.
 
 The custom variant is ready when both implementations pass the same behavioral checks and the custom
 implementation has passed independent security review.
+
+## Observability and error recovery
+
+Revisit after [account security](#account-security). Keep recovery available in every variant
+without a monitoring account. Review the installed Next.js APIs before implementation.
+
+1. **Choose how to collect errors.** Start with structured server logs. Evaluate
+   [Sentry](https://docs.sentry.io/platforms/javascript/guides/nextjs/manual-setup/) for optional
+   centralized reporting. Consider a browser reporting endpoint only if self-hosting requires one.
+   Keep operational errors separate from personal activity and moderation audits. Avoid building an
+   error tracking service in PostgreSQL.
+2. **Report server failures.** Use
+   [`onRequestError`](https://nextjs.org/docs/app/api-reference/file-conventions/instrumentation) in
+   `src/instrumentation.ts` for unexpected failures in rendering, Route Handlers, Server Actions and
+   Proxy. When the app catches a failure, such as a security email that failed to send, report it
+   there. Keep expected validation failures and ordinary 404s out of alerts.
+3. **Report browser failures.** Use
+   [`src/instrumentation-client.ts`](https://nextjs.org/docs/app/api-reference/file-conventions/instrumentation-client)
+   for uncaught errors and unhandled promise rejections. Use the `error` prop in
+   [page](../src/app/[locale]/error.tsx) and [global](../src/app/global-error.tsx) error boundaries
+   for caught rendering failures. Narrow the thrown value from `unknown`. Use `error.digest` when
+   available to match server logs and avoid counting the same failure twice.
+4. **Keep working sections usable.** Try
+   [`catchError()`](https://nextjs.org/docs/app/api-reference/functions/catchError) around the
+   accessibility menu so a rendering failure leaves the skip link and page available. Evaluate
+   separate boundaries for other sessions and sign-in methods. Handle expected failures and event
+   handler errors locally. Prefer `retry()` to fetch fresh data. Use `reset()` only when rendering
+   again without fetching is sufficient. Test localized controls, keyboard focus and preservation of
+   edits outside the failed section.
+5. **Verify production monitoring.** Group recurring errors, identify the affected release and alert
+   on spikes. Evaluate private source maps for debugging. Check uptime externally and alert
+   separately on failed or missed [cleanup jobs](08-deployment.md#schedule-database-cleanup). Try
+   [`useReportWebVitals()`][vitals] locally for
+   [loading, responsiveness and layout stability](https://web.dev/articles/vitals). Use a small
+   Client Component with a stable callback to avoid duplicate reports. Evaluate which metrics to
+   collect before sending anything. Exclude raw performance entries and page URLs. Consider
+   [OpenTelemetry](https://nextjs.org/docs/app/guides/open-telemetry) for slow requests.
+
+[vitals]: https://nextjs.org/docs/app/api-reference/functions/use-report-web-vitals
+
+**How do we notice translation failures?** Use [next-intl's `onError`][intl-errors] to report
+missing messages separately from formatting failures. Client Components inherit neither `onError`
+nor `getMessageFallback` from the [server request configuration](../src/i18n/request.ts). Define the
+callbacks in a Client Component wrapping `NextIntlClientProvider` for client messages. Repeat the
+[translation checks](#english-and-hebrew) on a server-rendered page and in the accessibility menu.
+Verify consistent feedback and deduplicate reports. Record only the locale, error code and known
+message identifier. Exclude raw errors, message text and interpolation values.
+
+**Does a failure cluster in one browser?** When investigating a compatibility issue, try
+[`userAgent()`](https://nextjs.org/docs/app/api-reference/functions/userAgent) on a synthetic
+request. For `onRequestError`, check the installed `next/server` export `userAgentFromString`
+because the hook supplies a header record. Evaluate an allowlist of browser families with an unknown
+fallback for operational errors only. Never log the full result, which includes the raw header. Keep
+personal activity and admin audits unchanged. Treat
+[browser detection](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Browser_detection_using_the_user_agent)
+as a hint and never use it to grant access.
+
+Apply the [privacy rules](07-security.md#secrets-and-access) to logs, reports and traces. Prefer
+route patterns over raw URLs. Exclude credentials, codes, cookies, request headers and form data.
+Keep diagnostics out of the UI. Use synthetic failures to verify redaction, duplicate suppression
+and alert delivery. Verify that a monitoring outage leaves sign-in and recovery working.
+
+Consider
+[preserving the last rendered HTML](https://nextjs.org/docs/app/api-reference/file-conventions/error#graceful-error-recovery-with-a-custom-error-boundary)
+with a visible warning only for read-only public content that remains useful without JavaScript.
+Avoid restoring stale account data, admin controls or forms after a rendering failure.
+
+## To-do example
+
+Build a small private task list in [independently reviewable steps](learning/tasks.md). Start with
+[forms and state](learning/forms.md), then cover ownership, editing, completion, filtering, dates,
+concurrent changes, drafts and recovery. Use a task detail page to explore
+[breadcrumbs and navigation feedback](learning/tasks.md#breadcrumbs-and-navigation-feedback). Keep
+English, Hebrew, keyboard access and meaningful failure tests part of each step. Try experimental
+APIs in isolation before considering adoption.
+
+Practice
+[repeated edits while a save is pending](learning/forms.md#what-if-someone-changes-a-task-twice) and
+[loading and reconnecting](learning/tasks.md#responsive-task-pages) with the task list. Compare the
+reference apps one behavior at a time. Keep durable offline editing optional.
+
+For each feature, record the question it answers, the alternatives, the decision and its limits.
+Link the official references, implementation and regression tests. Revisit earlier starter features
+when they already illustrate a choice. Keep the guide useful even after removing the example.
+
+Keep task-specific code together. Document how to omit the routes, navigation, translations,
+database objects and tests from a new app. Verify that accounts and administration still work
+without tasks. Document migration of an existing database separately from starting a new one.
 
 ## Astryx
 
@@ -155,10 +325,46 @@ Decide later whether to add
 version, the custom version, both or neither. Keep the unstyled variants available. Styling and
 authentication are independent choices.
 
+Keep next-intl in every variant. It owns locale routing, application copy, formatting, Server Action
+feedback and email. Astryx can [translate its own component strings][astryx-i18n] using the same
+active locale. Removing a UI library should leave application localization intact.
+
+[astryx-i18n]: https://astryx.atmeta.com/docs/internationalization
+
+### Early Astryx comparison
+
+After the unstyled English and Hebrew flows work, consider one disposable comparison before
+committing to a styled variant. Get approval before installing anything. Follow the
+[published package setup](https://astryx.atmeta.com/docs/getting-started) and
+[Next.js example](https://github.com/meta/astryx/tree/main/apps/example-nextjs). Keep the
+experiment's dependencies, generated instructions and CSS outside the unstyled starter.
+
+- Reuse the [display-name form](../src/app/[locale]/account/display-name-form.tsx) and its Server
+  Action. Compare the native uncontrolled field with Astryx's [controlled TextInput][astryx-input].
+  Verify the installed props, submitted name and value, native constraints, Enter, pending feedback,
+  rejected drafts, focus and submission before hydration. Decide
+  [when to validate](learning/forms.md#choose-field-ownership-and-validation-together) independently
+  of which component owns the value.
+- Keep the URL as the language source. Supply the same language to next-intl and the
+  [Astryx provider](https://astryx.atmeta.com/docs/internationalization). Check how the
+  [Hebrew catalog][astryx-he] maps to `he`. Verify built-in labels, accessible names, keyboard
+  direction and overlay placement against the server-rendered `lang` and `dir`.
+- Try [Light, Dark and System][astryx-theme]. Check the first paint, focus indicators, text at 200%,
+  forced colors and reduced motion with the reset and theme CSS loaded. Compare the
+  [bundle and page payload](skills.md#performance-review) with the same unstyled page. Record what
+  would have to change before deciding whether to expand the experiment.
+
+[astryx-input]: https://github.com/meta/astryx/blob/main/packages/core/src/TextInput/TextInput.tsx
+[astryx-he]: https://github.com/meta/astryx/blob/main/packages/core/locales/he-IL.json
+[astryx-theme]: learning/react-state-and-sessions.md#how-do-light-dark-and-system-work-with-astryx
+
+### Styled variants
+
 If adopted, review the current component, theme, localization and Next.js integration guidance.
 Reuse the preference logic and test the rendered components for keyboard access, translated labels,
 text resizing, contrast, motion and layout in each supported language. Keep Astryx dependencies out
-of unstyled projects.
+of unstyled projects. Try [view transitions](learning/tasks.md#motion-and-navigation) with both
+reading directions and the existing reduced-motion preferences.
 
 ## Later
 

@@ -44,10 +44,63 @@ value. That value can even be a store. For example, the
 [Redux store](https://redux.js.org/api/store) to the component tree. A hook can also get a store
 directly from an imported module. That is how the starter reaches Better Auth.
 
-In React 19, [`use(Context)`](https://react.dev/reference/react/use) and
-[`useContext(Context)`](https://react.dev/reference/react/useContext) both read the nearest
-provider. React allows `use` inside a condition. A custom hook such as `useAccessibility()` still
-follows the [Rules of Hooks](https://react.dev/reference/rules/rules-of-hooks).
+### When should I call React's use API?
+
+Call [`use(resource)`](https://react.dev/reference/react/use) during render in a component or custom
+Hook. Start by identifying what the component needs to read.
+
+| What does the component need?                  | Start with                                                                                 |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| The nearest provider's current value           | `use(SomeContext)` in a Client Component or its Hook                                       |
+| Data only a Server Component needs             | `await` in that Server Component                                                           |
+| Data already loading for an interactive child  | Pass a stable Promise and read it with `use(promise)` under Suspense                       |
+| A browser API with no meaningful server result | [`use(browser())` with a server fallback](forms.md#when-does-a-component-need-the-browser) |
+| A value that changes outside React             | [Subscribe to it](#why-use-context-with-an-external-store)                                 |
+
+**Trace the accessibility menu.** The
+[provider](../../src/features/accessibility/accessibility-provider.tsx) owns the visitor's choices,
+combines them with device settings and supplies a value through
+`<AccessibilityContext value={...}>`. The
+[custom Hook](../../src/features/accessibility/accessibility-context.ts) reads it during the
+[menu's render](../../src/features/accessibility/accessibility-menu.tsx).
+
+```ts
+const context = use(AccessibilityContext);
+```
+
+When the visitor changes text size, the provider updates its state. React renders consumers with the
+new context value. The read itself creates no state and starts no request. Without a provider above
+the menu, React returns the context's default `null`. The Hook throws a descriptive error so
+consumers always receive a usable value.
+
+Keep this usage. [`useContext`](https://react.dev/reference/react/useContext) also works here
+because the read is unconditional. Switching between them would give the same subscription. Neither
+selects individual properties. If device changes cause costly renders in consumers that only need
+the saved choices, measure that before splitting the context.
+
+**Which calls can be conditional?** React permits a direct `use` call in a condition or loop,
+including after an early return. For example, a preview that sometimes receives an explicit theme
+can read `use(ThemeContext)` only when it needs the default. Regular Hooks, including `useContext`
+and our own `useAccessibility()`, still belong at the top level before early returns. See the
+[Rules of Hooks](https://react.dev/reference/eslint-plugin-react-hooks/lints/rules-of-hooks). Keep
+`use` out of event handlers and `try/catch`. Server Components cannot read client context.
+
+**Try a Promise with the task editor.** After checking access on the server, start loading label
+choices. If only the server renders the labels, await them there. If an interactive picker needs
+them, try
+[streaming the Promise](https://nextjs.org/docs/app/getting-started/fetching-data#streaming-data-with-the-use-api)
+to that Client Component. Inside the picker, `const labels = use(labelsPromise)` reads the resolved
+value. Keep the editor outside the picker's Suspense and error boundaries.
+
+Delay the read, type a draft and let the read fail. A rejected Promise stays rejected. Put the
+server read inside the picker's error boundary so
+[`retry()`](https://nextjs.org/docs/app/api-reference/file-conventions/error#retry) can start a
+fresh read and supply a new Promise. Let the second read succeed. Verify that the labels appear and
+the editor still contains the draft.
+
+Reuse the same Promise across client renders within each attempt. Starting a fetch on every render
+can suspend the component repeatedly. Pass only serializable results the visitor may see. For a user
+clicking Save, use the [form action's pending state](forms.md#which-state-does-a-task-editor-need).
 
 ### Why use context with an external store?
 
