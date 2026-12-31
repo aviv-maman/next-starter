@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import type { Locale } from "next-intl";
 import { getLocale } from "next-intl/server";
@@ -25,7 +26,8 @@ export async function requireAdmin(locale?: Locale): Promise<Session> {
   return admin;
 }
 
-export async function getDirectory(
+// Share the result of each lookup, including notFound(), with generateMetadata.
+export const getDirectory = cache(async function getDirectory(
   query: Record<string, string | string[] | undefined>,
 ): Promise<Directory & { admin: Session; filter: z.infer<typeof filters> }> {
   const admin = await requireAdmin();
@@ -34,9 +36,9 @@ export async function getDirectory(
   const directory = await listUsers(parsed.data);
 
   return { ...directory, admin, filter: parsed.data };
-}
+});
 
-export async function getAdminUser(id: string): Promise<{
+export const getAdminUser = cache(async function getAdminUser(id: string): Promise<{
   admin: Session;
   protectedAccount: boolean;
   profile: UserProfile;
@@ -52,4 +54,4 @@ export async function getAdminUser(id: string): Promise<{
   if (!profile) notFound();
 
   return { admin, profile, protectedAccount: isAdmin(id), sessions };
-}
+});
