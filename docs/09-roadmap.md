@@ -13,6 +13,10 @@ today.
 Keep every variant passwordless. Permanently exclude passwords, password resets and administrator
 password management. [Passkeys](#later) remain deferred in every variant.
 
+At each dependency upgrade,
+[revisit experimental features](02-technology-stack.md#review-experimental-features-on-upgrades) and
+migrate adopted features to stable APIs as they become available.
+
 ## Accessibility
 
 Keep the [accessibility menu](01-architecture.md#accessibility-preferences) available before sign-in

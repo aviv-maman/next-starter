@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import type { Metadata } from "next";
+import { unstable_rethrow } from "next/navigation";
 import { getFormatter, getLocale, getMessages, getTranslations } from "next-intl/server";
 import { AuthForm } from "@/features/auth/auth-form";
 import { getAccountSession, getLinkedProviders, getSignInMethods } from "@/features/auth/session";
@@ -41,7 +42,8 @@ export default async function AccountPage({
   const linked =
     providers.length === 0
       ? new Set<string>()
-      : await getLinkedProviders().catch(() => {
+      : await getLinkedProviders().catch((error: unknown) => {
+          unstable_rethrow(error);
           process.stderr.write("Could not load sign-in methods.\n");
 
           return undefined;
