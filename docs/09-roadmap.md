@@ -32,49 +32,105 @@ Verify that the initial HTML and its security policy still agree on every reques
 
 ## Framework review
 
-Compare the installed Next.js 16 and React 19 releases with current stable APIs. Review routing and
-metadata, rendering and data fetching, Server Actions and forms, client boundaries, effects and
-accessibility. Identify the behavior each proposed change improves and how to verify it. Keep any
-resulting refactors separate from Hebrew.
+Finish one step before starting the next. Compare the installed Next.js 16 and React 19
+documentation with current official guidance and relevant
+[project skills](skills.md#choosing-skills). Explain what to keep or change and why. Implement,
+document and verify agreed changes in focused PRs. Resolve independent review findings and merge
+with approval. If the current behavior already meets the goal, record why and move on.
 
-Work through these topics in order. Use the installed documentation and official references. For
-each finding, explain what to keep, simplify or change and why. Review one change at a time.
+Defer a finding only when it belongs to a later step or needs a feature that does not exist yet.
+Record it **under the receiving step or feature** with the reason, when to revisit it and how to
+verify the result. Check those items again before closing that step.
 
-1. Next.js configuration, routing, Proxy and framework conventions.
-2. Server and Client Components, composition and data passed to the browser.
-3. Data fetching, metadata, caching, streaming and loading states.
-4. [State ownership, hook usage](learning/forms.md#review-the-existing-starter), effects and the
-   React Compiler. Review [React's `use` API][react-use] in the accessibility context and compare it
-   with `useContext`, server `await` and subscriptions. Check for duplicated or derived state and
-   unnecessary synchronization.
-5. [Forms and validation timing](learning/forms.md#choose-field-ownership-and-validation-together).
-   Review each field's controlled or uncontrolled behavior alongside live, blur and submit
-   validation. Trace Server Actions, pending feedback, errors, messages, resets and retries.
-6. Authentication, session changes and open forms across tabs.
-7. Expected failures, error boundaries and recovery. Keep monitoring implementation in the
-   [observability phase](#observability-and-error-recovery).
-8. Accessibility, focus, announcements and new React DOM APIs.
-9. Bundle analysis and runtime performance.
+### Step 1. Configuration, routing and Proxy
 
-### Initial review questions
+Keep [locale-prefixed URLs](01-architecture.md#language-and-navigation), shared route names,
+automatic alternate links and no language cookie. Keep the current Proxy handling for API paths,
+static files and unmatched documents so HTML 404s retain script nonces. Verify alternate links with
+two locales during [English and Hebrew](#english-and-hebrew).
 
+[Next.js 16.5](https://nextjs.org/blog/next-16-5) already enables Turbopack cache cleanup. Keep the
+current TypeScript handlers and build defaults.
+
+### Step 2. Server and Client Components
+
+Review composition, client boundaries and data passed to the browser.
+
+- **Translations.** Compare the raw `EmailOtp` messages passed by the
+  [home](../src/app/[locale]/page.tsx) and [account](../src/app/[locale]/account/page.tsx) pages
+  with [labels translated on the server][intl-components]. Check formatting, missing labels and what
+  reaches the browser. Keep the provider scoped to `Accessibility` and `Errors`. Use synchronous
+  components for presentation where practical and keep asynchronous reads on the server.
+- **Sentence structure.** Review the
+  [session legends](../src/app/[locale]/account/other-sessions.tsx) and similar fragments against
+  [next-intl's design principles](https://next-intl.dev/docs/design-principles). Try a complete
+  message with [`t.rich()`](https://next-intl.dev/docs/usage/translations#rich-text) so translators
+  can reorder the dates and punctuation while preserving both `<time>` elements.
+
+### Step 3. Data fetching, metadata and rendering
+
+Review caching, streaming and loading states alongside these checks.
+
+- **Metadata.** Check [localized titles][intl-metadata] on direct loads, navigation and errors.
+  Decide whether account and admin pages should explicitly request
+  [`noindex`](https://nextjs.org/docs/app/api-reference/functions/generate-metadata#robots). Keep
+  authorization independent of indexing. Public metadata belongs with the
+  [to-do example](#to-do-example).
 - **Loading the account page.** The [page](../src/app/[locale]/account/page.tsx) finishes the
   provider lookup before rendering [other sessions](../src/app/[locale]/account/other-sessions.tsx).
   Measure both reads on a fresh session. If the wait matters, try
   [parallel fetching](https://nextjs.org/docs/app/getting-started/fetching-data) after
   authentication. Preserve the stale-session guard, redirect status and independent failures.
-- **Browser payload.** Compare [bundle snapshots](skills.md#performance-review) before and after
-  Hebrew. Check the browser's page data separately. Keep the
-  [global error page](../src/app/global-error.tsx) usable when its normal providers fail.
-- **React state.** Compare [browser-only rendering, effects and subscriptions][browser-state] before
-  changing the preference provider or focus handling.
-- **Framework defaults.** [Next.js 16.5](https://nextjs.org/blog/next-16-5) already enables
-  Turbopack cache cleanup. Measure a specific build or development bottleneck before trying
-  [lazy compilation or worker threads](https://nextjs.org/blog/next-16-4). Keep upgrades reviewable
-  and the current TypeScript handlers. Revisit image optimization safe mode if the starter begins
-  optimizing user uploads.
+
+### Step 4. React state, hooks and effects
+
+Review [state ownership](learning/forms.md#review-the-existing-starter) and the React Compiler.
+Compare [React's `use` API][react-use] in the accessibility context with `useContext`, server
+`await` and subscriptions. Check for duplicated or derived state and unnecessary synchronization.
+Compare [browser-only rendering, effects and subscriptions][browser-state] before changing the
+preference provider or focus handling.
+
+### Step 5. Forms and validation
+
+Review each field's
+[controlled or uncontrolled behavior](learning/forms.md#choose-field-ownership-and-validation-together)
+alongside live, blur and submit validation. Trace Server Actions, pending feedback, errors,
+messages, resets and retries. For field-specific Zod messages, consider a
+[per-parse error map][intl-actions] using the validated request locale. Check that invalid
+submissions preserve the intended draft.
+
+### Step 6. Authentication and sessions
+
+Review session changes across tabs. Check open account and admin forms after sign-out,
+reauthentication and account switching. Verify stale submissions cannot modify another session's
+data.
+
+### Step 7. Failures and recovery
+
+Review expected failures, error boundaries and retries. Keep the
+[global error page](../src/app/global-error.tsx) usable when its normal providers fail. Verify
+recovery without a monitoring service. Add reporting in the
+[observability phase](#observability-and-error-recovery).
+
+### Step 8. Accessibility
+
+Review focus, announcements and new React DOM APIs. Check keyboard navigation and feedback during
+validation and recovery using the [accessibility checks](05-delivery.md#accessibility).
+
+### Step 9. Bundle analysis and runtime performance
+
+Check whether the [English bundle baseline](skills.md#performance-review) still represents the
+reviewed code and tool versions. Refresh it if needed. Measure the browser's page data separately.
+Record the routes and conditions so the comparison can be repeated after Hebrew.
+
+If builds or development are slow, measure the bottleneck before trying
+[lazy compilation or worker threads](https://nextjs.org/blog/next-16-4). Compare timings under the
+same conditions.
 
 [browser-state]: learning/forms.md#when-does-a-component-need-the-browser
+[intl-components]: https://next-intl.dev/docs/environments/server-client-components
+[intl-metadata]:
+  https://next-intl.dev/docs/environments/actions-metadata-route-handlers#metadata-api
 [react-use]: learning/react-state-and-sessions.md#when-should-i-call-reacts-use-api
 
 ## Accessibility
@@ -109,11 +165,31 @@ both languages working in every variant as account features are added.
   run outside the page route. Use locale-aware dates, numbers and plurals.
 - Keep the [global error page](../src/app/global-error.tsx) usable when the root layout and
   translation provider fail. Recover the language and direction independently, with a safe fallback.
-  Include a localized title, heading and retry action. Check page errors and missing pages too.
-- Use the existing tests to check matching message keys and placeholders, first render without
-  JavaScript, language switching and persistence, mixed-direction content, keyboard focus and reflow
-  at enlarged text sizes. Cover a Hebrew sign-in and a layout failure with a successful retry. Run
-  axe on representative screens in both directions and check the Hebrew manually.
+  Include a localized title, heading and retry action. Check
+  [page errors and missing pages](https://next-intl.dev/docs/environments/error-files) too.
+
+Use the existing [test suites](05-delivery.md#development-commands) with real
+[next-intl messages](https://next-intl.dev/docs/environments/testing). Cover representative flows in
+each language without repeating the entire suite.
+
+- **Node.js** — Compare catalog keys and ICU arguments. Format representative dates, numbers and
+  plurals in both languages and check for formatting errors.
+- **HTTP** — With Hebrew preferred in
+  [`Accept-Language`](https://next-intl.dev/docs/routing/middleware#locale-detection), check that
+  `/` redirects to `/he` and `/en` stays in English. With only an unsupported language such as `fr`,
+  check that `/` redirects to `/en`. Check the `Link` header on both localized pages for `hreflang`
+  values `en`, `he` and `x-default` pointing to `/en`, `/he` and `/` respectively. Verify that
+  neither the redirect nor the pages set a language cookie.
+- **Browser** — Check localized titles, initial rendering without JavaScript, switching and
+  reloading, mixed-direction content, keyboard focus and reflow at enlarged text sizes. As an
+  administrator, switch from `/en/admin?status=active#search` to Hebrew. Verify the URL is
+  `/he/admin?status=active#search` and the active filter still applies. Switch languages with a
+  [Server Action error][intl-actions] visible and check for stale feedback. Cover a layout failure
+  and retry. Run axe in both directions and check the Hebrew manually.
+- **Authentication** — Complete a Hebrew sign-in with an English browser preference. Check the
+  destination and the subject and body of the captured email.
+- **Performance** — Repeat the Step 9 measurements on the same routes in English and Hebrew. Check
+  which messages each page sends to the browser and explain any increase.
 
 **What should visitors see if a translation fails?** In a test fixture, remove a Hebrew button
 label, then separately omit a required formatting value. Distinguish `IntlErrorCode.MISSING_MESSAGE`
@@ -125,14 +201,16 @@ Decide during Hebrew implementation whether to supply English for missing messag
 catalog. Compare this with localized fallback text for unexpected failures. Check the original
 catalogs before merging any defaults so missing keys and mismatched placeholders still fail tests.
 
-In a separate Hebrew fixture, remove `EmailOtp.email`. The
-[email code form](../src/features/auth/email-otp-form.tsx) reads `labels.email` directly, so
-`getMessageFallback` never runs for that lookup. Verify that catalog validation catches the missing
-key. Render the sign-in form with the chosen fallback and check the email input's visible label and
-accessible name. If a label gains a plural or variable, format it with
+In a separate Hebrew fixture, remove `EmailOtp.email`. Check how Step 2 supplies labels to the
+[email code form](../src/features/auth/email-otp-form.tsx). A raw catalog lookup bypasses
+`getMessageFallback`. Verify that catalog validation catches the missing key. Render the sign-in
+form with the chosen fallback and check the email input's visible label and accessible name. If a
+label gains a plural or variable, format it with
 [next-intl](https://next-intl.dev/docs/usage/translations) and verify the rendered Hebrew. Keep
 [production reporting](#observability-and-error-recovery) separate.
 
+[intl-actions]:
+  https://next-intl.dev/docs/environments/actions-metadata-route-handlers#server-actions
 [intl-errors]: https://next-intl.dev/docs/usage/configuration#error-handling
 
 ## Account security
@@ -310,6 +388,11 @@ Practice
 [loading and reconnecting](learning/tasks.md#responsive-task-pages) with the task list. Compare the
 reference apps one behavior at a time. Keep durable offline editing optional.
 
+If adding public templates, use the
+[sitemap exercise](learning/tasks.md#which-pages-belong-in-a-sitemap) to check canonical URLs,
+social previews and language links as translations are published or withdrawn. Keep private tasks
+out of the sitemap.
+
 For each feature, record the question it answers, the alternatives, the decision and its limits.
 Link the official references, implementation and regression tests. Revisit earlier starter features
 when they already illustrate a choice. Keep the guide useful even after removing the example.
@@ -368,6 +451,8 @@ reading directions and the existing reduced-motion preferences.
 
 ## Later
 
+- **Image optimization** — If the starter begins optimizing user uploads, revisit image optimization
+  safe mode and check how it handles supported and invalid images.
 - **Manual PostgreSQL backup and restore guide** — Document how to back up PostgreSQL 19, restore
   into a separate database and verify the restored data. Cover both native PostgreSQL and Docker
   Compose. Keep backups manual.

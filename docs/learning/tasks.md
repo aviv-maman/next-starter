@@ -417,12 +417,28 @@ Check both browsers before and after publishing. Private task autosave works ind
 
 ### Which pages belong in a sitemap?
 
-For a public template catalog, start with one
-[`sitemap.ts`](https://nextjs.org/docs/app/api-reference/file-conventions/metadata/sitemap). List
-canonical public URLs and link available translations with `alternates.languages`. Use
-[localized paths](https://next-intl.dev/docs/routing/navigation) and the public origin. Publish and
-withdraw a template, then check the XML. Exclude previews, personal tasks, account and admin routes.
-Enforce access independently of what appears in the sitemap.
+For a public template catalog, review
+[page metadata](https://nextjs.org/docs/app/api-reference/functions/generate-metadata). Give each
+published translation its own canonical URL and localized description. Try Open Graph and Twitter
+cards. Use `metadataBase` to resolve relative metadata URLs against the public origin.
+
+Start with one
+[`src/app/sitemap.ts`](https://nextjs.org/docs/app/api-reference/file-conventions/metadata/sitemap)
+returning `MetadataRoute.Sitemap`. Build canonical public URLs with the public origin,
+[configured locales](../../src/i18n/locales.ts) and [`getPathname`](../../src/i18n/navigation.ts).
+Exclude previews, personal tasks, account and admin routes. Enforce access independently of what
+appears in the sitemap.
+
+The [automatic language links](../01-architecture.md#language-and-navigation) already describe
+equivalent pages. Try publishing a template in only one language. If the routing table can no longer
+predict which translations exist, disable automatic links and use
+[`alternates.languages` in the sitemap](https://next-intl.dev/docs/environments/actions-metadata-route-handlers#sitemap)
+for the published versions. Check that every version lists itself and all available translations.
+
+Next.js caches the sitemap by default. Choose how to invalidate it when translations change. In a
+production build, fetch the XML once to populate the cache, then publish and withdraw a second
+translation. After each change, verify that the URL entries and reciprocal language links update
+within the chosen freshness window without rebuilding.
 
 Try [`generateSitemaps()`](https://nextjs.org/docs/app/api-reference/functions/generate-sitemaps)
 with a small sample split into two files. It supplies file IDs. The sitemap function receives each

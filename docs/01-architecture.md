@@ -29,6 +29,14 @@ use the [typed navigation helpers](../src/i18n/navigation.ts) for links and brow
 route names the same across languages. Use `getPathname` for native form destinations and OAuth
 return pages. Keep API paths, provider callbacks and public files outside language routing.
 
+Keep [`alternateLinks: true`](https://next-intl.dev/docs/routing/configuration#alternate-links)
+while each page has an equivalent in every supported language. With multiple locales, next-intl
+advertises those URLs to search engines through the HTTP `Link` header using `hreflang`. This is
+independent of language selection. Proxy builds these links before the page checks access or returns
+a 404, so their presence says nothing about whether a URL is public or indexable. Revisit this
+setting if translations are published separately or a CMS assigns different slugs. See the
+[sitemap exercise](learning/tasks.md#which-pages-belong-in-a-sitemap).
+
 Register each locale in `MESSAGE_LOADERS` in the [request configuration](../src/i18n/request.ts).
 Use literal import paths so the build includes only the intended message files. Each loader reads
 `messages/{locale}-shared.json` and `messages/{locale}.json` in parallel after locale validation.
