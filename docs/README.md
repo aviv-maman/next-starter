@@ -8,6 +8,7 @@
 - [Testing and delivery](05-delivery.md) and [security](07-security.md)
 - [Accessibility preferences](01-architecture.md#accessibility-preferences) and
   [manual checks](05-delivery.md#accessibility)
+- [Learn how React state, sessions and visitor preferences work](learning/react-state-and-sessions.md)
 - [Roadmap](09-roadmap.md) for English and Hebrew, account security and starter variants
 - [Optional Caddy deployment](08-deployment.md) for a self-hosted server
 - [Optional agent skills](skills.md)
