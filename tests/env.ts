@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { cpSync } from "node:fs";
+import { appendFileSync, cpSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { LOCALES } from "../src/i18n/locales.ts";
 
@@ -90,7 +90,11 @@ export function prepareBrowserBuild(
   if (errors) {
     const fixtures = join(projectRoot, "tests/errors");
     cpSync(join(fixtures, "page.tsx"), join(directory, "src/app/[locale]/page.tsx"));
-    cpSync(join(fixtures, "providers.tsx"), join(directory, "src/app/providers.tsx"));
+    cpSync(join(fixtures, "messages.ts"), join(directory, "src/i18n/test-messages.ts"));
+    appendFileSync(
+      join(directory, "src/i18n/request.ts"),
+      '\nimport { injectFailures } from "./test-messages";\ninjectFailures(MESSAGE_LOADERS);\n',
+    );
   }
 
   return {

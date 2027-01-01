@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import messages from "../../messages/en-shared.json" with { type: "json" };
+import hebrew from "../../messages/he.json" with { type: "json" };
 import { checkAccessibility, skipToMain } from "../accessibility.ts";
 import { test } from "./fixture.ts";
 
@@ -9,7 +10,7 @@ test.beforeEach(async ({ page }) => {
   await page.clock.install();
 });
 
-test("a missing Hebrew action and recovery label still give the button a name", async ({
+test("server and client controls stay named when the Hebrew recovery label is missing", async ({
   baseURL,
   page,
 }) => {
@@ -17,7 +18,19 @@ test("a missing Hebrew action and recovery label still give the button a name", 
     .context()
     .addCookies([{ name: "failure", url: new URL("/", baseURL).href, value: "translation" }]);
   await page.goto("/he");
-  await expect(page.getByRole("button", { name: messages.Errors.failed })).toBeVisible();
+  const header = page.getByRole("banner");
+  const skip = header.locator('a[href="#main"]');
+  const size = header.locator('select[name="textSize"]');
+  await expect(skip).toHaveAccessibleName(messages.Errors.failed);
+  await header.locator("summary").click();
+  await expect(size).toBeEnabled();
+  await expect(size).toHaveAccessibleName(messages.Errors.failed);
+
+  await page.context().clearCookies({ name: "failure" });
+  await page.reload();
+  await expect(skip).toHaveAccessibleName(hebrew.Accessibility.skip);
+  await header.locator("summary").click();
+  await expect(size).toHaveAccessibleName(hebrew.Accessibility.textSize);
 });
 
 for (const target of ["page", "layout"]) {
