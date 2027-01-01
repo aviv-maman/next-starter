@@ -77,6 +77,76 @@ operation, visible and announced feedback, mixed-direction text, reflow and repr
 [axe checks](https://playwright.dev/docs/accessibility-testing). Repeat ownership and session
 scenarios with both authentication variants.
 
+## Practice preferences with tasks
+
+Once the private list works, use these exercises during the
+[framework review](../09-roadmap.md#framework-review). For each one, decide
+[where to save the choice](preferences.md), test a reload and switch accounts. Keep task-specific
+columns and settings removable with the example.
+
+### What currency is this estimate in?
+
+Give a task such as “Buy paint” an optional estimated cost. Start with USD, ILS and EUR. Store the
+[exact amount](https://www.postgresql.org/docs/19/datatype-numeric.html) and its currency code
+together on the task. Accept both or neither. Validate the supported code, range and fractional
+digits on the server. Check zero, missing currency, excessive precision and a rejected edit.
+
+1. Choose a default currency for new estimates in account preferences. If a signed-out example needs
+   a default, use a browser cookie. Keep the private task list behind sign-in.
+2. Enter USD 25.50 on a Hebrew page. Switch to English. Use
+   [next-intl number formatting](https://next-intl.dev/docs/usage/numbers) with the task's currency.
+   Check decimal separators, symbol placement, direction and the accessible label. The language
+   changes the presentation. It cannot convert the amount.
+3. Change the account default to ILS. Verify the existing USD estimate stays intact, a new task
+   suggests ILS and an explicit choice of EUR survives a reload. Show totals grouped by currency.
+   Combining currencies would require an explicit exchange rate and conversion policy.
+
+### When would exchange rates need a subscription?
+
+During Step 4 of the framework review, compare three ways to show an estimate in another currency.
+Keep the user's preferred currency, the task's original amount and the exchange rate separate. Use
+synthetic rates with a timestamp. For USD 10, change a sample USD-to-ILS rate from 3.50 to 3.60. The
+preview changes from ILS 35 to ILS 36. The saved estimate remains USD 10.
+
+| Who owns the current rate?   | How should the UI read it?                                                |
+| ---------------------------- | ------------------------------------------------------------------------- |
+| Server at render time        | Pass a dated quote as a prop. Refresh to get a new one.                   |
+| A Client Component           | Store the latest result in React state. Pass it to the preview and total. |
+| A shared store outside React | Use its React hook or [`useSyncExternalStore`][rates-store] to subscribe. |
+
+An API request, polling timer or live connection can feed either React state or a store. The choice
+depends on who holds the latest value. For a store, follow the
+[media query hook](../../src/hooks/use-media-query.ts). Read a stable snapshot synchronously,
+subscribe to changes and unsubscribe on cleanup. Keep network requests outside `getSnapshot`. For
+server rendering, use the same initial snapshot on the server and during hydration. Two readers can
+import the same store. [Context](react-state-and-sessions.md#why-use-context-with-an-external-store)
+helps if two independent previews need different store instances.
+
+Check that the preview and total agree after a rate change, switching currency ignores late results
+for the old pair and leaving the page releases subscriptions. Show when a quote was last updated. If
+it becomes unavailable, keep the original amount visible.
+
+[rates-store]: https://react.dev/reference/react/useSyncExternalStore
+
+### Which other choices should follow me?
+
+- **Calendar.** Suggest the
+  [browser time zone](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat/resolvedOptions)
+  and save an explicit IANA zone such as `Asia/Jerusalem` for reminders. Simulate travel and a
+  daylight saving change. Keep date-only deadlines on their chosen calendar day. Compare locale
+  defaults with saved date format and first-day-of-week overrides. Keep security timestamps in UTC.
+- **Units.** Show an errand's distance in kilometres or miles. Store the original quantity and unit.
+  Convert for display and check that changing units repeatedly avoids rounding drift.
+- **Notifications.** Save task reminder choices on the account. Check the recipient's language, time
+  zone and latest opt-out at delivery, even with the browser closed. Keep mandatory security
+  messages separate from optional task reminders.
+- **Layout.** Try a collapsible sidebar and selectable table columns. Compare local storage with a
+  cookie on first paint, then try an account-saved view in another browser. Verify reset,
+  unavailable storage, keyboard focus and narrow layouts.
+- **Navigation and editing.** Share a filtered, paginated URL and a link to a task tab. Compare a
+  temporary tab and a confirmation dialog held in React state. Restore a draft after reload and
+  verify that a second account cannot see it or reuse a pending confirmation.
+
 ## Breadcrumbs and navigation feedback
 
 Start with a real hierarchy. Compare the existing `/en/account/activity` with a possible task detail

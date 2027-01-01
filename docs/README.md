@@ -9,6 +9,7 @@
 - [Accessibility preferences](01-architecture.md#accessibility-preferences) and
   [manual checks](05-delivery.md#accessibility)
 - [Learn how React state, sessions and visitor preferences work](learning/react-state-and-sessions.md)
+- [Choose where to save preferences](learning/preferences.md) for a page, browser or account
 - [When to use React’s `use` API](learning/react-state-and-sessions.md#when-should-i-call-reacts-use-api)
   in the accessibility menu and with Promises
 - [Compare forms, validation and state](learning/forms.md) using the existing account and sign-in UI
