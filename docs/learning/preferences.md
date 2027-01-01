@@ -108,47 +108,61 @@ should leave existing tasks untouched.
 
 ## How should the account page load preferences?
 
-Plan this after the language switcher merges, before the third Hebrew PR. The working proposal is a
-typed `UserPreferences` record, an authenticated server read and a small prop for the form. Compare
-the following decisions separately. A single database table does not require a single way to load or
-share its contents.
+The proposal for the third Hebrew PR is an authenticated server read and a small prop for the form.
+Agree on the design before writing the migration. Storage, loading and sharing are separate choices.
 
 ### Where does the value live?
 
-Compare the proposed table with [Better Auth user fields][fields]. A field on the user can travel
-with an existing user lookup. A separate table can evolve independently of authentication and serve
-a notification worker with no browser session. Test both with a missing preference. An account
-setting should survive sign-out and session replacement across devices.
+An [additional Better Auth user field][fields] can travel with an existing user lookup. A separate
+table keeps application settings independent of the authentication schema and can serve both
+authentication variants. Either design lets a notification read the recipient's preference without a
+browser session.
 
 ### Which requests need it?
 
-- **Include it in the session response.** Better Auth's [`customSession`][custom] can attach
-  selected preferences when reading a session without copying them into each session row. The
-  callback runs on each session fetch. Measure the extra work if it reads another table.
-- **Load it on demand.** Compare a join on the account page with a separate
-  `getUserPreferences(session.user.id)` read after authentication. If several Server Components
-  request the same data during one render, use one module-level [React `cache()`][cache] wrapper
-  with the same user ID. A single read needs no wrapper. A later request reads again.
-- **Combine on the server.** If many pages need both, consider a server-only `getCurrentUser()` that
-  returns the user and preferences together. The [server session helper][server-session] and
-  [browser status response][browser-session] already serve different purposes.
+Disposable production builds based on `9f279ac` counted Drizzle queries per request with PostgreSQL
+19, Better Auth 1.7.32, GitHub enabled and a fresh synthetic session. The page columns cover the
+document GET only. The last column covers a separate Chromium session check triggered by a
+`visibilitychange` event. These counts describe this setup and say nothing about query latency.
 
-Count queries on the account page, a page that needs only identity and a browser focus check.
-Inspect which fields reach the browser. Preserve the [session response checks][session-tests] unless
-a real client requirement justifies changing that contract. A failed preference read should leave
-authentication working.
+| Design                                           | Account | Signed-in home | Browser session check |
+| ------------------------------------------------ | ------: | -------------: | --------------------: |
+| Existing behavior                                |       4 |              1 |                     1 |
+| Additional user field                            |       4 |              1 |                     1 |
+| Separate table read by [`customSession`][custom] |       5 |              2 |                     2 |
+| Separate table read by the account page          |       5 |              1 |                     1 |
+
+The user field kept the account page at four queries. Both separate-table prototypes added a fifth.
+The user field also appeared in identity-only database reads. `customSession` fetched the preference
+even when the [browser response][browser-session] discarded it. All three prototypes returned
+English when unset and Hebrew after a database update. The browser session response still contained
+only the user ID, session timestamps and refresh flag. Keep the [response checks][session-tests] in
+place.
+
+Prefer one lookup after [session verification][server-session] on the account page. With read access
+to the preferences table revoked, the prototype showed an unavailable setting while the account,
+home and session requests still succeeded. A missing row means the default language. A failed read
+should leave the editor unavailable so it cannot present a false saved value.
+
+Joining the preference to the active session list would tie it to a read that stale sessions skip.
+Use [React `cache()`][cache] if several Server Components need the same read during a render.
+Consider a combined server helper only if several pages need identity and preferences together.
 
 ### How do components share the result?
 
-A Server Component can pass the value to a server-rendered summary and an interactive editor. For
-example, after verifying the session, the page could render both with one read.
+After session verification, a Server Component for the email language section can serve both the
+summary and the editor with one read. In this example, `getUserPreferences` returns
+`{ communicationLocale: null }` for a missing row or a reset preference. It handles a failed
+database read by returning `undefined`. Only this section shows the localized unavailable message.
 
 ```tsx
-const { communicationLocale } = await getUserPreferences(session.user.id);
+const preferences = await getUserPreferences(session.user.id);
+if (preferences === undefined) return <p>{unavailableMessage}</p>;
 
+const { communicationLocale } = preferences;
 return (
   <>
-    <EmailLanguageSummary locale={communicationLocale} />
+    <EmailLanguageSummary locale={communicationLocale ?? DEFAULT_LOCALE} />
     <EmailLanguageForm initialLocale={communicationLocale} />
   </>
 );
@@ -164,15 +178,25 @@ React state or select an [external store][store]. It does not save anything by i
 
 ### What happens after Save?
 
-Compare a [Server Action][actions] with pending feedback and a confirmed result against an
-[optimistic preview][optimistic]. Delay and reject a save. Preserve the draft, distinguish it from
-the saved value and verify which language the next notification uses. Check a second tab, another
-device and an account switch. Decide when each screen must refresh. A database write alone does not
-notify open tabs. Check whether any session response containing preferences becomes stale and how it
-would be refreshed.
+Start with a [Server Action][actions] and show success only after the write commits. Revalidate the
+account page. Test a delayed or rejected save and preserve the attempted choice for a retry. A
+second device should see the saved choice on its next account read. A database write alone does not
+refresh open tabs. Test an account switch before submission. Revisit an
+[optimistic preview][optimistic] if a later feature needs one.
 
-Record the chosen design, query counts, refresh behavior and rejected alternatives before coding.
-Revisit sharing when
+Before choosing a conflict policy, try saving English on one device and Hebrew on another for the
+same account. Try letting the last committed write win. Test both commit orders. After both writes
+commit, reload both editors and trigger a new security notification. Check that both editors show
+the last committed choice and that the subject and body use that language, even if the save
+responses arrived in the opposite order.
+
+For a [security notification](../04-authentication.md#security-notifications), pass the verified
+owner ID alongside the existing recipient address. Read the language in the scheduled delivery
+callback so a disabled mail transport adds no query. Test a Hebrew preference with an English page
+and no language cookie. If the lookup fails, report a sanitized diagnostic and try sending in
+English. Keep sign-in codes tied to the initiating page in the following language PR.
+
+Confirm the storage, fallback and refresh decisions before coding. Revisit sharing when
 [task estimates and rates](tasks.md#when-would-exchange-rates-need-a-subscription) give several
 components a reason to update together.
 
