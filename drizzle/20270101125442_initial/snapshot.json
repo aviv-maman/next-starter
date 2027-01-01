@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "beea5bb9-d3e5-47f8-aee4-27974004ce34",
+  "id": "c5986fb2-475b-4c6b-b9f7-a4420af54363",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -36,6 +36,23 @@
         "n|enum|public.security_action",
         "e|enum|public.security_action",
         "n|type|public.security_action"
+      ],
+      "reads": [
+        "n|sch|public"
+      ]
+    },
+    {
+      "statementType": "create_enum",
+      "statementTarget": [
+        "enum",
+        "public",
+        "communication_locale"
+      ],
+      "writes": [
+        "s|enum|public.communication_locale",
+        "n|enum|public.communication_locale",
+        "e|enum|public.communication_locale",
+        "n|type|public.communication_locale"
       ],
       "reads": [
         "n|sch|public"
@@ -178,6 +195,26 @@
       "reads": [
         "n|sch|public",
         "n|enum|public.security_action"
+      ]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": [
+        "table",
+        "public",
+        "user_preferences"
+      ],
+      "writes": [
+        "s|tbl|public.user_preferences",
+        "n|tbl|public.user_preferences",
+        "e|tbl|public.user_preferences",
+        "n|rel|public.user_preferences",
+        "n|type|public.user_preferences",
+        "n|rel|public.user_preferences_pkey"
+      ],
+      "reads": [
+        "n|sch|public",
+        "n|enum|public.communication_locale"
       ]
     },
     {
@@ -330,6 +367,29 @@
         "n|col|public.user.id",
         "e|uniqueness|public.user.id"
       ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": [
+        "table",
+        "public",
+        "user_preferences"
+      ],
+      "writes": [
+        "s|fk|public.user_preferences.user_preferences_user_id_user_id_fkey",
+        "n|fk|public.user_preferences.user_preferences_user_id_user_id_fkey",
+        "e|fk|public.user_preferences.user_preferences_user_id_user_id_fkey",
+        "n|con|public.user_preferences.user_preferences_user_id_user_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.user_preferences",
+        "n|sch|public",
+        "n|tbl|public.user",
+        "n|sch|public",
+        "n|col|public.user_preferences.user_id",
+        "n|col|public.user.id",
+        "e|uniqueness|public.user.id"
+      ]
     }
   ],
   "ddl": [
@@ -377,6 +437,12 @@
     },
     {
       "schema": "public",
+      "name": "user_preferences",
+      "isRlsEnabled": false,
+      "entityType": "tables"
+    },
+    {
+      "schema": "public",
       "name": "audit_action",
       "values": [
         "ban",
@@ -397,6 +463,15 @@
         "signOut",
         "revokeSession",
         "revokeAll"
+      ],
+      "entityType": "enums"
+    },
+    {
+      "schema": "public",
+      "name": "communication_locale",
+      "values": [
+        "en",
+        "he"
       ],
       "entityType": "enums"
     },
@@ -1135,6 +1210,32 @@
     },
     {
       "schema": "public",
+      "table": "user_preferences",
+      "name": "communication_locale",
+      "type": "communication_locale",
+      "typeSchema": "public",
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "user_preferences",
+      "name": "user_id",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": true,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
       "table": "account",
       "name": "account_userId_idx",
       "nameExplicit": true,
@@ -1280,6 +1381,23 @@
     },
     {
       "schema": "public",
+      "table": "user_preferences",
+      "name": "user_preferences_user_id_user_id_fkey",
+      "nameExplicit": false,
+      "columns": [
+        "user_id"
+      ],
+      "schemaTo": "public",
+      "tableTo": "user",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "entityType": "fks"
+    },
+    {
+      "schema": "public",
       "table": "audit_event",
       "name": "audit_event_pkey",
       "columns": [
@@ -1344,6 +1462,16 @@
       "name": "security_event_pkey",
       "columns": [
         "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "schema": "public",
+      "table": "user_preferences",
+      "name": "user_preferences_pkey",
+      "columns": [
+        "user_id"
       ],
       "nameExplicit": false,
       "entityType": "pks"

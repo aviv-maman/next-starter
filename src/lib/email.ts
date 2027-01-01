@@ -1,18 +1,26 @@
 import "server-only";
 import { createTransport, type Transporter } from "nodemailer";
+import { getUserPreferences } from "../db/user-preferences.ts";
 import { getEmailConfig } from "../env.ts";
 import { DEFAULT_LOCALE } from "../i18n/locales.ts";
 
 let transport: Transporter | undefined;
 
-export async function notifySignInMethodAdded(to: string, provider?: string): Promise<void> {
+export async function notifySignInMethodAdded(
+  { id, email }: Readonly<{ id: string; email: string }>,
+  provider?: string,
+): Promise<void> {
   const addedAt = new Date();
   const deliver = async (): Promise<void> => {
     try {
-      const { getFormatter, getTranslations } = await import("next-intl/server");
+      const [preferences, { getFormatter, getTranslations }] = await Promise.all([
+        getUserPreferences(id),
+        import("next-intl/server"),
+      ]);
+      const locale = preferences?.communicationLocale ?? DEFAULT_LOCALE;
       const [t, format] = await Promise.all([
-        getTranslations({ locale: DEFAULT_LOCALE }),
-        getFormatter({ locale: DEFAULT_LOCALE }),
+        getTranslations({ locale }),
+        getFormatter({ locale }),
       ]);
       await sendEmail({
         subject: t("Email.methodAddedSubject", { app: t("Common.appName") }),
@@ -20,7 +28,7 @@ export async function notifySignInMethodAdded(to: string, provider?: string): Pr
           method: provider ?? t("EmailOtp.method"),
           time: format.dateTime(addedAt, "utcTimestamp"),
         }),
-        to,
+        to: email,
       });
     } catch {
       process.stderr.write("Could not send a sign-in method notification.\n");

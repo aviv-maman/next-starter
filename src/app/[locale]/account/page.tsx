@@ -7,6 +7,7 @@ import { SessionStatus } from "@/features/auth/session-status";
 import { getPathname, Link, redirect } from "@/i18n/navigation";
 import { permissions } from "@/lib/permissions";
 import { DisplayNameForm } from "./display-name-form";
+import { EmailLanguage } from "./email-language";
 import { OtherSessions } from "./other-sessions";
 import { SignInMethods } from "./sign-in-methods";
 
@@ -66,6 +67,7 @@ export default async function AccountPage({
           <code dir="ltr">{user.id}</code>
         </dd>
       </dl>
+      <EmailLanguage userId={user.id} />
       <SignInMethods error={error} session={session} />
       <section aria-labelledby="current-session">
         <h2 id="current-session">{t("Account.session")}</h2>

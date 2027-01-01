@@ -123,6 +123,14 @@ account's saved, verified address when someone connects GitHub, Google or email 
 names the new method, gives the time in UTC and explains what to do if the change was unexpected.
 Registration, sign-in, failed attempts and repeat confirmations send no alert.
 
+In **My account**, choose **Language for security emails** and save it to apply the choice across
+devices. Choose **Default (English)** to remove the override. Switching the page language or opening
+a shared link leaves this setting alone. Sign-in codes use a separate delivery path.
+
+Delivery reads the [recipient's preference](03-database.md#account-preferences) after the response.
+If the preference is missing or unavailable, the alert goes out in English. A failed lookup on the
+account page shows an unavailable message in place of the editor. Other account controls still work.
+
 If you receive an unexpected alert, contact the site administrator immediately. Open the site
 directly and check [recent security activity](#personal-security-activity) in **My account**. Sign
 out of all other sessions. This ends those sessions but leaves the new method connected.

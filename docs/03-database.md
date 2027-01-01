@@ -55,6 +55,25 @@ Run [cleanup-invitations.sql](../scripts/cleanup-invitations.sql) as `starter_ap
 cannot be redeemed at or after its expiry. The job removes the leftover hash and keeps valid
 invitations. Both expiry jobs use the database clock.
 
+## Account preferences
+
+The [preferences table](../src/db/schema/user-preferences.ts) has one row per user who has saved a
+setting. Its primary key references the user and cascades on deletion. A missing row or a null
+`communication_locale` means the default language for
+[security notifications](04-authentication.md#security-notifications). When adding a supported
+language, include the PostgreSQL enum change in the migration.
+
+Before retiring a language, stop accepting new saves for it on every running version. Set matching
+`communication_locale` values to `NULL` and verify that none remain before removing the
+translations. This lets notifications fall back to the default language. Removing the label from the
+[PostgreSQL enum](https://www.postgresql.org/docs/19/datatype-enum.html) requires recreating the
+type.
+
+The [account action](../src/app/[locale]/account/actions.ts) checks the submitted user ID against
+the verified session and uses the session owner for the [write](../src/db/user-preferences.ts).
+Concurrent saves update only the language column. The last committed choice wins. Other devices see
+the change the next time they load the account page. Session checks skip the preference lookup.
+
 ## Personal security activity
 
 The [personal history](04-authentication.md#personal-security-activity) uses a separate
@@ -102,6 +121,7 @@ session and its user in one SQL statement.
 
 Keep [Better Auth's four core tables](../src/db/schema/auth.ts) separate from application tables.
 Drizzle Kit manages [invitations](../src/db/schema/invitations.ts),
+[account preferences](../src/db/schema/user-preferences.ts),
 [personal activity](../src/db/schema/security-events.ts) and
 [audit events](../src/db/schema/audit.ts) separately from the Better Auth CLI output.
 

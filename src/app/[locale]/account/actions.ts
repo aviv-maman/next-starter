@@ -2,12 +2,14 @@
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
-import type { Locale } from "next-intl";
+import { hasLocale, type Locale } from "next-intl";
 import { getTranslations } from "next-intl/server";
 import { z } from "zod";
 import { recordSecurityEvent } from "@/db/security-events";
 import { revokeOtherSessions } from "@/db/sessions";
+import { saveCommunicationLocale } from "@/db/user-preferences";
 import { getAccountSession, getSession } from "@/features/auth/session";
+import { LOCALES } from "@/i18n/locales";
 import { redirect, redirectWithHash } from "@/i18n/navigation";
 import { getFormLocale } from "@/i18n/request";
 import { displayName, sessionId } from "@/lib/account-validation";
@@ -60,6 +62,38 @@ export async function updateDisplayName(
   revalidatePath("/[locale]/account", "page");
 
   return { message: t("nameSaved") };
+}
+
+type EmailLanguageResult = Readonly<{ message: string; draft?: Locale | "" }>;
+
+export async function updateEmailLanguage(
+  _previous: EmailLanguageResult | null,
+  form: FormData,
+): Promise<EmailLanguageResult> {
+  const locale = getFormLocale(form);
+  if (!(form instanceof FormData)) return redirect({ href: "/", locale });
+  const [session, t] = await Promise.all([
+    getAccountSession(),
+    getTranslations({ locale, namespace: "Account" }),
+  ]);
+  const draft = form.get("communicationLocale");
+  if (draft !== "" && !hasLocale(LOCALES, draft)) return { message: t("emailLanguageInvalid") };
+  if (session === undefined) return { draft, message: t("emailLanguageFailed") };
+  if (!session || session.user.id !== form.get("expectedUserId")) {
+    return redirect({ href: "/", locale });
+  }
+
+  try {
+    await saveCommunicationLocale(session.user.id, draft === "" ? null : draft);
+  } catch {
+    process.stderr.write("Could not confirm the email language change.\n");
+
+    return { draft, message: t("emailLanguageFailed") };
+  }
+
+  revalidatePath("/[locale]/account", "page");
+
+  return { message: t("emailLanguageSaved") };
 }
 
 const target = z.discriminatedUnion("scope", [

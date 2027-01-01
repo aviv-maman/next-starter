@@ -267,7 +267,7 @@ const browserResponse = createAuthMiddleware(async (ctx) => {
     const result = await connectEmail(session.session.id, session.user.email);
     if (result === "invalid") throw new APIError("FORBIDDEN");
     if (result === "connected") {
-      await notifySignInMethodAdded(session.user.email);
+      await notifySignInMethodAdded(session.user);
       await recordSecurityEvent(session.user.id, "link");
     }
 
@@ -308,7 +308,7 @@ export const auth = betterAuth({
             // Use the account owner verified in validateUserInfo, never the provider profile.
             const owner = ctx?.context.session?.user;
             if (owner?.id === userId && owner.emailVerified) {
-              await notifySignInMethodAdded(owner.email, request.provider);
+              await notifySignInMethodAdded(owner, request.provider);
             }
             await recordSecurityEvent(userId, "link", request.provider);
           }
