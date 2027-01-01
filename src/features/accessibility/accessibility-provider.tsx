@@ -81,15 +81,22 @@ export const AccessibilityProvider: FC<AccessibilityProviderProps> = ({
   });
 
   useEffect(() => {
-    const sync = async (): Promise<void> => {
+    const sync = async (event?: MessageEvent<unknown>): Promise<void> => {
       // A newer read or local edit takes precedence while the cookie read is pending.
       const current = ++revision.current;
       try {
-        const next = decodePreferences(await readPreferenceCookie());
+        const announced = event?.data;
+        let saved = await readPreferenceCookie();
         if (current !== revision.current) return;
-        // An unchanged cookie must not undo a local edit that the browser refused to save.
+        // The broadcast can arrive before the cookie. A competing save may also have won.
+        if (typeof announced === "string" && saved !== announced) {
+          saved = await readPreferenceCookie();
+          if (current !== revision.current) return;
+        }
+        const next = decodePreferences(saved);
+        // Preserve an unsaved edit unless another tab confirmed this same value.
         const value = serializeA11yPreferences(next);
-        if (value === lastSaved.current) return;
+        if (value === lastSaved.current && announced !== value) return;
         lastSaved.current = value;
         applyPreferences(next);
       } catch {
@@ -132,7 +139,7 @@ export const AccessibilityProvider: FC<AccessibilityProviderProps> = ({
       // Browsers can silently ignore a write or deletion. Announce only confirmed changes.
       if (readDocumentCookie() !== value) return;
       lastSaved.current = value;
-      channel.current?.postMessage(null);
+      channel.current?.postMessage(value);
     } catch {
       // The current tab can still apply settings when storage is unavailable.
     }
