@@ -2,8 +2,8 @@
 
 Follow this order. The [starter guide](README.md) describes what works today.
 
-1. **Add [Hebrew and RTL](#english-and-hebrew).** Establish language switching, bilingual pages and
-   transactional email so new account flows work in both languages from the start.
+1. **Implemented.** [English and Hebrew](#english-and-hebrew) pages, language switching, RTL
+   rendering and localized transactional email. Keep both languages working in new flows.
 2. **Complete [account security](#account-security)** in the unstyled Better Auth starter. Begin
    with email address changes.
 3. **Build the [functional to-do list](#to-do-example).** Keep it private and removable. Use the
@@ -183,8 +183,7 @@ When styling any variant, check these behaviors as the device settings change wi
 ## English and Hebrew
 
 Keep [English and Hebrew routing](01-architecture.md#language-and-navigation) working in every
-variant as account features are added. Finish language switching and email before the next account
-security feature.
+variant as account features are added.
 
 ### Hebrew writing convention
 
@@ -220,7 +219,11 @@ Use five focused language PRs. Check each change as it ships.
 4. **Implemented.** Carry the initiating language through
    [email codes](04-authentication.md#email-codes),
    [OAuth returns and authentication errors](04-authentication.md#sign-in).
-5. Verify complete journeys in both languages, including accessibility and payload comparisons.
+5. **Implemented.** Verified bilingual journeys, keyboard navigation, reflow and axe checks.
+   [Account](../tests/auth/sessions.test.ts) and [admin](../tests/auth/admin.test.ts) tests compare
+   both localized timestamps and their ISO values with PostgreSQL. Keep the
+   [payload comparison](skills.md#performance-review) for Step 9. Manual screen-reader and browser
+   zoom checks remain open.
 
 ### Maintaining both languages
 

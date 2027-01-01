@@ -127,6 +127,24 @@ test("personal session management", async (t) => {
       equal(query("SELECT count(*) FROM user_preferences"), "0");
     });
 
+    await scenario("shows the other session's sign-in and expiry in Hebrew", async () => {
+      await signInDirectly(await browser.newPage(options()), "alex");
+      // The frozen clock would otherwise give both sessions the same dates.
+      query(`UPDATE session SET created_at = created_at - interval '1 hour',
+        expires_at = expires_at - interval '1 hour'`);
+      const times = query("SELECT created_at, expires_at FROM session");
+      const context = await browser.newContext(options());
+      const page = await context.newPage();
+      await signInDirectly(page, "alex");
+      await page.goto("/he/account");
+      const list = page.getByRole("region", { name: hebrew.Account.otherSessions });
+      const row = list
+        .getByRole("group")
+        .filter({ has: button(page, hebrew.Account.signOutSession) });
+      await expectSessionTimes(row.locator("legend"), times, "he");
+      await checkAccessibility(page, "Hebrew account with another session");
+    });
+
     await scenario("signs out one session and then all others", async () => {
       const first = await browser.newPage({ ...options(), userAgent: "Synthetic session browser" });
       const second = await browser.newPage(options());
@@ -164,7 +182,7 @@ test("personal session management", async (t) => {
       const draft = profile.getByRole("textbox", { name: labels.name });
       const rows = list.getByRole("group").filter({ has: button(profile, labels.signOutSession) });
       await expect(rows).toHaveCount(2);
-      await expectSessionTimes(rows.first().locator("legend"), secondTimes);
+      await expectSessionTimes(rows.first().locator("legend"), secondTimes, "en");
       await checkAccessibility(profile, "account with other sessions");
       await draft.fill("Still editing");
       const latest = rows.first();

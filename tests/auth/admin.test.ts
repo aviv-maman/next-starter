@@ -154,6 +154,15 @@ test("operator-assigned administration", async (t) => {
       },
     );
 
+    await t.test("shows the member's session times in Hebrew", async () => {
+      await using page = await context.newPage();
+      const times = query(`SELECT created_at, expires_at ${sessions}`);
+      await page.goto(`/he/admin/${sam}`);
+      const rows = page.locator("ol:has(time)").getByRole("listitem");
+      await expectSessionTimes(rows, times, "he");
+      await checkAccessibility(page, "Hebrew admin session controls");
+    });
+
     await t.test("moderation and session details require a recent sign-in", async () => {
       await Promise.all([
         admin.waitForResponse(`${baseURL}/api/auth/get-session`),
@@ -249,8 +258,9 @@ test("operator-assigned administration", async (t) => {
         for (const token of query("SELECT token FROM session").split(/\r?\n/)) {
           ok(!html.includes(token), "The admin page must not serialize tokens");
         }
-        await expect(admin.getByRole("listitem")).toHaveCount(2);
-        await expectSessionTimes(admin.getByRole("listitem").first(), otherTimes);
+        const rows = admin.locator("ol:has(time)").getByRole("listitem");
+        await expect(rows).toHaveCount(2);
+        await expectSessionTimes(rows.first(), otherTimes, "en");
         await noOverflow();
         const select = admin.getByLabel(labels.session);
         await select.selectOption({ label: "1" });
@@ -260,7 +270,7 @@ test("operator-assigned administration", async (t) => {
         await admin.keyboard.press("Tab");
         await expect(button(labels.revoke)).toBeFocused();
         await admin.keyboard.press("Enter");
-        await expect(admin.getByRole("listitem")).toHaveCount(1);
+        await expect(rows).toHaveCount(1);
         await expect(status(labels.success)).toBeFocused();
         await other.goto("/en/account");
         await expect(other).toHaveURL("/en");

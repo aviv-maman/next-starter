@@ -88,6 +88,32 @@ page data. Use the production auth fixture with open registration and GitHub. Vi
 then account and activity after one simulated sign-in. Restart with that user as administrator and
 visit the directory and their detail page. Values vary with content and build identifiers.
 
+For `bilingual-c72e033`, start with a fresh Chromium context and reuse its page and cache across the
+whole journey, including the server restart. Visit English first, then Hebrew on each route. After
+each `page.goto()` reaches `load`, check the document language and direction and read the response
+body. Collect resource timing entries before keyboard interactions or axe scans.
+
+The bundle column uses the same compressed attribution as above. The scripts column sums
+`decodedBodySize` for entries with `initiatorType === "script"`. Both languages gave the same total
+on each route. For the inline columns, count the UTF-8 bytes between the opening and closing tags of
+each script containing `self.__next_f.push`. This includes the JavaScript wrapper, excludes the tags
+and already counts toward HTML.
+
+| Route           |  Bundle | Scripts | English HTML | Hebrew HTML | English inline | Hebrew inline |
+| --------------- | ------: | ------: | -----------: | ----------: | -------------: | ------------: |
+| Home            | 270,853 | 580,293 |       13,245 |      13,814 |          8,336 |         8,683 |
+| Account         | 274,142 | 586,004 |       18,501 |      19,337 |         11,111 |        11,590 |
+| Activity        | 259,775 | 558,103 |       12,977 |      13,432 |          8,817 |         9,086 |
+| Admin directory | 259,775 | 558,103 |       14,484 |      14,945 |          9,726 |         9,998 |
+| Admin detail    | 261,620 | 561,655 |       15,345 |      16,034 |         10,472 |        10,858 |
+
+Chunk sharing explains part of the smaller bundle estimates. On the account route, the analyzer
+found Next.js Link in three chunks and the accessibility provider in two in the English baseline.
+Each appeared in one chunk at `c72e033`. The earlier snapshots give no measure of browser transfer
+savings. Both full catalogs remain on the server. The layout passes the active language's
+`Accessibility` and `Errors` messages to the client provider. Forms receive selected labels as
+props. The global error page imports both shared catalogs so it can recover without the layout.
+
 For a slow server response, try [Request Insights][insights] in a disposable development setup with
 synthetic data. Enable `experimental.requestInsights` for the investigation and restart `next dev`.
 Inspect compilation, metadata, fetching and rendering separately. Timelines can include URLs and the
