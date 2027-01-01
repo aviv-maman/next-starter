@@ -1,8 +1,10 @@
 import { ok } from "node:assert/strict";
 import { after, before } from "node:test";
 import { expect, type Locator, type Page } from "@playwright/test";
+import type { Locale } from "next-intl";
 import messages from "../../messages/en.json" with { type: "json" };
 import shared from "../../messages/en-shared.json" with { type: "json" };
+import hebrew from "../../messages/he.json" with { type: "json" };
 import { type Application, buildApplication } from "../browser-setup.ts";
 import { browserURL } from "../env.ts";
 
@@ -24,10 +26,14 @@ export async function expectPrivateMetadata(page: Page, title: string): Promise<
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /\bnoindex\b/);
 }
 
-export async function expectSessionTimes(container: Locator, timestamps: string): Promise<void> {
+export async function expectSessionTimes(
+  container: Locator,
+  timestamps: string,
+  locale: Locale,
+): Promise<void> {
   const [createdAt, expiresAt] = timestamps.split("|");
   ok(createdAt && expiresAt && createdAt !== expiresAt);
-  const format = new Intl.DateTimeFormat("en", {
+  const format = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "long",
     timeZone: "UTC",
@@ -42,7 +48,8 @@ export async function expectSessionTimes(container: Locator, timestamps: string)
   };
 
   await expect(container.locator("time")).toHaveCount(2);
-  const expected = messages.Account.sessionTimes
+  const catalog = { en: messages, he: hebrew }[locale];
+  const expected = catalog.Account.sessionTimes
     .replace("<signedIn></signedIn>", await checkTime(createdAt))
     .replace("<expires></expires>", await checkTime(expiresAt));
   await expect(container).toHaveText(expected);
