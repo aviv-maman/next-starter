@@ -2,21 +2,20 @@
 
 Follow this order. The [starter guide](README.md) describes what works today.
 
-1. **Finish [Step 3A](#3a-account-reads-and-private-metadata).** Close it when the account reads and
-   private metadata changes merge. Pause the remaining framework review.
-2. **Add [Hebrew and RTL](#english-and-hebrew).** Establish language switching, bilingual pages and
+1. **Add [Hebrew and RTL](#english-and-hebrew).** Establish language switching, bilingual pages and
    transactional email so new account flows work in both languages from the start.
-3. **Complete [account security](#account-security)** in the unstyled Better Auth starter. Begin
+2. **Complete [account security](#account-security)** in the unstyled Better Auth starter. Begin
    with email address changes.
-4. **Build the [functional to-do list](#to-do-example).** Keep it private and removable. Use the
+3. **Build the [functional to-do list](#to-do-example).** Keep it private and removable. Use the
    existing rendering and caching configuration.
-5. **Resume the [framework review](#framework-review)** at
+4. **Resume the [framework review](#framework-review)** at
    [Step 3B](#3b-streaming-and-loading-feedback), then complete Steps 4–9. Compare the account and
    task flows when deciding which patterns to reuse.
-6. **Build the [custom authentication variant](#custom-authentication)** and verify equivalent
+5. **Build the [custom authentication variant](#custom-authentication)** and verify equivalent
    behavior with the same account and task scenarios. Keep the Better Auth version available.
-7. **Decide on [Astryx](#astryx)** after the two unstyled variants have equivalent behavior.
+6. **Decide on [Astryx](#astryx)** after the two unstyled variants have equivalent behavior.
 
+Use the [preference plan](learning/preferences.md#which-setting-goes-where) as each feature ships.
 Keep [optional examples](learning/tasks.md#optional-examples) separate from these milestones.
 
 Keep every variant passwordless. Permanently exclude passwords, password resets and administrator
@@ -41,16 +40,16 @@ verify the result. Check those items again before closing that step.
 
 ## Framework review
 
-Steps 1 and 2 are complete. While the review is paused after 3A, apply the relevant guidance as each
+Steps 1, 2 and 3A are complete. While the review is paused, apply the relevant guidance as each
 feature ships. Save the cross-feature comparisons for the review. Resume with 3B once the
 [functional list](#to-do-example) works, then finish one review step at a time.
 
 ### Step 1. Configuration, routing and Proxy
 
-Keep [locale-prefixed URLs](01-architecture.md#language-and-navigation), shared route names,
-automatic alternate links and no language cookie. Keep the current Proxy handling for API paths,
-static files and unmatched documents so HTML 404s retain script nonces. Verify alternate links with
-two locales during [English and Hebrew](#english-and-hebrew).
+Keep [locale-prefixed URLs](01-architecture.md#language-and-navigation), shared route names and
+automatic alternate links. Keep the current Proxy handling for API paths, static files and unmatched
+documents so HTML 404s retain script nonces. Verify alternate links with two locales during
+[English and Hebrew](#english-and-hebrew).
 
 [Next.js 16.5](https://nextjs.org/blog/next-16-5) already enables Turbopack cache cleanup. Keep the
 current TypeScript handlers and build defaults.
@@ -158,8 +157,10 @@ Verify that each sign-in and recovery method works with the keyboard and assisti
 
 When styling any variant, check these behaviors as the device settings change with the page open.
 
-- When adding a theme, offer Light, Dark and System. Follow `prefers-color-scheme` in System mode
-  and preserve the selected theme when accessibility preferences reset.
+- When adding a theme, save Light, Dark or System in a
+  [browser cookie](learning/preferences.md#why-a-theme-cookie). Follow `prefers-color-scheme` in
+  System mode. Test first paint with scripts delayed and verify that resetting accessibility
+  preferences leaves the theme and language unchanged.
 - When adding translucent backgrounds, keep them opaque by default. Enable translucency only for
   `prefers-reduced-transparency: no-preference` so unsupported browsers keep the opaque fallback.
 
@@ -169,16 +170,34 @@ Add right-to-left Hebrew (`he`) to the existing left-to-right English (`en`)
 [routing](01-architecture.md#language-and-navigation) before the next account security feature. Keep
 both languages working in every variant as account features are added.
 
-- Use `/en/account` and `/he/account`. Keep route names shared and the language cookie disabled.
-  Respect the URL on shared links. For unprefixed pages, match the browser's languages and fall back
-  to English. Switching language should preserve the current page, filters and fragment. Preserve
-  the destination through sign-in, account linking and reauthentication.
+Use five focused PRs. Check each change as it ships.
+
+1. Capture the English baseline. Add Hebrew catalogs, RTL rendering and translation validation.
+2. Add the language switcher and persistent browser preference. Keep page language in the URL.
+3. **Plan account preferences before writing the migration.** After PR 2 merges, compare the
+   [storage, session and sharing options](learning/preferences.md#how-should-the-account-page-load-preferences)
+   using the email language setting. Discuss the evidence and agree on the design. Then implement
+   the account setting, persistence and its first use in security notifications.
+4. Carry the initiating language through sign-in codes, OAuth returns and authentication errors.
+5. Verify complete journeys in both languages, including accessibility and payload comparisons.
+
+- Use `/en/account` and `/he/account`. Keep route names shared. Enable a persistent next-intl locale
+  cookie with a one-year lifetime. Follow the
+  [language precedence](learning/preferences.md#which-language-wins) for unprefixed visits. An
+  explicit URL always wins. Preserve the page, filters and fragment when switching languages and the
+  destination through sign-in, linking and reauthentication.
 - Offer a keyboard-accessible language switch before and after sign-in. Set `lang` and
   [`dir` on the server-rendered document](https://www.w3.org/International/questions/qa-html-dir).
   Use logical CSS properties. Isolate mixed-direction names, email addresses, codes and identifiers.
 - Translate page titles, forms, validation and status messages, accessibility controls, account and
-  admin screens, and transactional email. Pass the initiating language to email and OAuth flows that
-  run outside the page route. Use locale-aware dates, numbers and plurals.
+  admin screens, and transactional email. Carry the validated initiating language through OAuth and
+  immediate email codes. Use locale-aware dates, numbers and plurals.
+- Add the [account preferences table](learning/preferences.md#when-do-we-add-a-table) with an
+  explicit email language setting. Use it first for
+  [security notifications](04-authentication.md#security-notifications) when someone connects a
+  sign-in method. Verify delivery in the recipient's saved language without browser cookies and
+  English fallback when unset. Opening a link or changing the page language must never update this
+  setting.
 - Keep the [global error page](../src/app/global-error.tsx) usable when the root layout and
   translation provider fail. Recover the language and direction independently, with a safe fallback.
   Include a localized title, heading and retry action. Check
@@ -192,18 +211,20 @@ each language without repeating the entire suite.
   plurals in both languages and check for formatting errors. In each `Account.sessionTimes`
   translation, require the `signedIn` and `expires` rich-text tags exactly once each, in either
   order. Check that missing and duplicate tags fail validation.
-- **HTTP** — With Hebrew preferred in
+- **HTTP** — With no saved preference and Hebrew preferred in
   [`Accept-Language`](https://next-intl.dev/docs/routing/middleware#locale-detection), check that
   `/` redirects to `/he` and `/en` stays in English. With only an unsupported language such as `fr`,
   check that `/` redirects to `/en`. Check the `Link` header on both localized pages for `hreflang`
-  values `en`, `he` and `x-default` pointing to `/en`, `/he` and `/` respectively. Verify that
-  neither the redirect nor the pages set a language cookie.
+  values `en`, `he` and `x-default` pointing to `/en`, `/he` and `/` respectively. Verify a
+  supported cookie wins over the browser on `/`, an explicit prefix wins over both and an
+  unsupported or expired cookie falls back to negotiation.
 - **Browser** — Check localized titles, initial rendering without JavaScript, switching and
   reloading, mixed-direction content, keyboard focus and reflow at enlarged text sizes. As an
   administrator, switch from `/en/admin?status=active#search` to Hebrew. Verify the URL is
   `/he/admin?status=active#search` and the active filter still applies. Switch languages with a
   [Server Action error][intl-actions] visible and check for stale feedback. Cover a layout failure
-  and retry. Run axe in both directions and check the Hebrew manually.
+  and retry. Test returning to `/` after switching, opening a shared link in another language and
+  blocking cookies. Run axe in both directions and check the Hebrew manually.
 - **Authentication** — Complete a Hebrew sign-in with an English browser preference. Check the
   destination and the subject and body of the captured email. Verify that the sign-in and expiry
   times read correctly in RTL on both account and admin pages and retain their ISO values.
@@ -401,6 +422,13 @@ Build a small private task list in [independently reviewable steps](learning/tas
 milestone is complete when someone can create, view, edit, complete, delete and filter their own
 tasks and set due dates. Verify ownership across accounts and what happens to tasks on account
 deletion. Then resume [Step 3B](#3b-streaming-and-loading-feedback).
+
+Use task filters and pagination to practice URL state. Add the
+[task preference exercises](learning/tasks.md#practice-preferences-with-tasks) in small follow-ups
+using the working list during the framework review. In Step 4, use
+[simulated exchange rates](learning/tasks.md#when-would-exchange-rates-need-a-subscription) to
+compare React state and external subscriptions. Include currency and estimated costs, dates and
+units, notifications, layout, tabs, dialogs and drafts. Keep these exercises removable.
 
 Use the working list to study [forms and state](learning/forms.md), concurrent changes, drafts and
 recovery during the review. Use a task detail page to explore
