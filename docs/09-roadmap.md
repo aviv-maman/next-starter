@@ -313,7 +313,9 @@ Complete these in order with Better Auth. Extend the [authentication guide](04-a
 1. **Email address changes** — Require
    [recent authentication](04-authentication.md#recent-authentication), verify the new address
    before switching and notify the previous address. Keep the account's existing provider identities
-   intact.
+   intact. Require access to both inboxes for a routine change. Review the
+   [server flow](04-authentication.md#email-address-changes) first, then add the English and Hebrew
+   account form with keyboard, RTL, reauthentication and error checks.
 2. **Account recovery** — Require a single-use recovery code and proof of a replacement sign-in
    method before restoring access. For a replacement email, verify the address first. Notify the
    owner after successful recovery. Keep linked Google and GitHub identities intact. A recovery code

@@ -2,13 +2,36 @@ import "server-only";
 import { createTransport, type Transporter } from "nodemailer";
 import { getUserPreferences } from "../db/user-preferences.ts";
 import { getEmailConfig } from "../env.ts";
-import { DEFAULT_LOCALE } from "../i18n/locales.ts";
+import { DEFAULT_LOCALE, type Locale } from "../i18n/locales.ts";
 
 let transport: Transporter | undefined;
 
-export async function notifySignInMethodAdded(
+export async function sendEmailCode(
+  to: string,
+  otp: string,
+  purpose: "signIn" | "connect" | "current" | "change",
+  locale: Locale,
+): Promise<void> {
+  // The CLI loads auth in Node. Defer Next.js imports and SMTP work to the app.
+  const { after } = await import("next/server");
+  after(async () => {
+    try {
+      const { getTranslations } = await import("next-intl/server");
+      const t = await getTranslations({ locale, namespace: "Email" });
+      await sendEmail({
+        subject: t(`${purpose}Subject`),
+        text: t(`${purpose}Body`, { otp }),
+        to,
+      });
+    } catch {
+      process.stderr.write("Could not send an email code.\n");
+    }
+  });
+}
+
+export async function notifyAccountChange(
   { id, email }: Readonly<{ id: string; email: string }>,
-  provider?: string,
+  change: { type: "link"; provider?: string } | { type: "changeEmail" },
 ): Promise<void> {
   const addedAt = new Date();
   const deliver = async (): Promise<void> => {
@@ -23,15 +46,20 @@ export async function notifySignInMethodAdded(
         getFormatter({ locale }),
       ]);
       await sendEmail({
-        subject: t("Email.methodAddedSubject", { app: t("Common.appName") }),
-        text: t("Email.methodAddedBody", {
-          method: provider ?? t("EmailOtp.method"),
-          time: format.dateTime(addedAt, "utcTimestamp"),
+        subject: t(change.type === "link" ? "Email.methodAddedSubject" : "Email.changedSubject", {
+          app: t("Common.appName"),
         }),
+        text:
+          change.type === "link"
+            ? t("Email.methodAddedBody", {
+                method: change.provider ?? t("EmailOtp.method"),
+                time: format.dateTime(addedAt, "utcTimestamp"),
+              })
+            : t("Email.changedBody", { time: format.dateTime(addedAt, "utcTimestamp") }),
         to: email,
       });
     } catch {
-      process.stderr.write("Could not send a sign-in method notification.\n");
+      process.stderr.write("Could not send an account security notification.\n");
     }
   };
 
@@ -40,7 +68,7 @@ export async function notifySignInMethodAdded(
     const { after } = await import("next/server");
     after(deliver);
   } catch {
-    process.stderr.write("Could not schedule a sign-in method notification.\n");
+    process.stderr.write("Could not schedule an account security notification.\n");
   }
 }
 

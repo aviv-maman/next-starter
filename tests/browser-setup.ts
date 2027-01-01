@@ -52,6 +52,23 @@ export async function buildApplication(
       resolve(app.path, "src/lib/permissions.ts"),
       '\nObject.assign(permissions, JSON.parse(process.env.TEST_ADMIN_PERMISSIONS ?? "{}"));\n',
     );
+    // Pause after Better Auth commits consumption, before it checks the guess or looks up the user.
+    appendFileSync(
+      resolve(app.path, "src/lib/auth.ts"),
+      `
+import { sql } from "drizzle-orm";
+void auth.$context.then(({ internalAdapter }) => {
+  const consume = internalAdapter.consumeVerificationValue;
+  internalAdapter.consumeVerificationValue = async (identifier) => {
+    const value = await consume(identifier);
+    if (value && signIn.getStore()?.headers.has("x-test-pause-otp")) {
+      await getDb().execute(sql\`select pg_advisory_xact_lock(1581)\`);
+    }
+    return value;
+  };
+});
+`,
+    );
   }
   const url = new URL(browserURL(errors));
   // Start Next directly so disconnect cleanup owns the build process too.
