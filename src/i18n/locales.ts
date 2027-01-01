@@ -4,6 +4,11 @@ export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE = "en" satisfies Locale;
 export const URL_LOCALE_HEADER = "x-url-locale";
 
+export const LANGUAGE_NAMES = {
+  en: "English",
+  he: "עברית",
+} as const satisfies Record<Locale, string>;
+
 export const LOCALE_DIRECTIONS = {
   en: "ltr",
   he: "rtl",

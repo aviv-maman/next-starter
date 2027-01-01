@@ -41,16 +41,33 @@ earlier and why native forms need a separate check with JavaScript disabled.
 ## Language and navigation
 
 Page URLs start with a language, such as `/en/account` or `/he/account`. The server sets the
-document direction to left-to-right for English and right-to-left for Hebrew. For an unprefixed
-page, [Proxy](../src/proxy.ts) uses the browser's language preferences and falls back to English. An
-explicit prefix takes precedence. A bookmark preserves the language. Opening `/` negotiates again.
-The starter sets no language cookie.
+document direction to left-to-right for English and right-to-left for Hebrew. The URL wins. On
+unprefixed visits, [Proxy](../src/proxy.ts) checks the one-year `NEXT_LOCALE` cookie, then the
+browser's preferred languages and finally English. A shared link can update this browser preference.
+See [which language wins](learning/preferences.md#which-language-wins).
 
-Define the supported languages, default language and text directions in
+Define the supported languages, their native names, default language and text directions in
 [locales.ts](../src/i18n/locales.ts). Register each page in [routing.ts](../src/i18n/routing.ts) and
 use the [typed navigation helpers](../src/i18n/navigation.ts) for links and browser navigation. Keep
 route names the same across languages. Use `getPathname` for native form destinations and OAuth
 return pages. Keep API paths, provider callbacks and public files outside language routing.
+
+The [language switcher](../src/i18n/language-switcher.tsx) uses `getPathname` for each language
+prefix and Next.js's `usePathname` for the concrete path. The next-intl hook returns a template such
+as `/admin/[userId]`. Keeping the actual path preserves IDs and works for localized 404s. Revisit
+this choice if route names are translated. The link preserves repeated query parameters and adds the
+[fragment](learning/react-state-and-sessions.md#does-saving-a-language-on-the-server-change-the-choice-of-hook)
+after hydration.
+
+Use a native link here so Proxy updates the preference on a document request. In next-intl 4.17.5, a
+locale-changing `Link` writes the cookie before calling `onClick`, even when the handler cancels
+navigation. [`useLinkStatus`](https://nextjs.org/docs/app/api-reference/functions/use-link-status)
+can report pending navigation inside our next-intl `Link` because it wraps Next.js `Link`. A native
+anchor leaves loading feedback to the browser.
+
+Switching languages starts fresh forms and clears codes, confirmations and unsaved edits. Errors in
+the URL appear in the new language. [Unsaved changes](learning/forms.md#protecting-unsaved-changes)
+are a separate follow-up.
 
 Keep [`alternateLinks: true`](https://next-intl.dev/docs/routing/configuration#alternate-links)
 while each page has an equivalent in every supported language. With multiple locales, next-intl

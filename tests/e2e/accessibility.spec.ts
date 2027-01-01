@@ -96,6 +96,8 @@ test("the keyboard menu and sign-in controls fit at every text size", async ({ p
   await expect(size).toBeHidden();
   await expect(summary).toBeFocused();
   await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "עברית" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(signIn).toBeFocused();
 });
 

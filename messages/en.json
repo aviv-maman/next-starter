@@ -157,6 +157,9 @@
     "switchFailed": "Sign-in did not complete. Your previous account is still signed in.",
     "unverified": "Verify your email address with your sign-in provider and try again."
   },
+  "Language": {
+    "label": "Language"
+  },
   "NotFound": {
     "back": "Go to the home page",
     "missing": "Page not found",

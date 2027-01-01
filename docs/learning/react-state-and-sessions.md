@@ -456,8 +456,27 @@ direction. The [root layout](../../src/app/[locale]/layout.tsx) already uses
 [`NextIntlClientProvider`](https://next-intl.dev/docs/usage/configuration) to share localization
 settings with Client Components. The starter uses
 [language-prefixed URLs](../01-architecture.md#language-and-navigation). Opening `/en/account`
-selects English, including after a reload or when opening a shared link. There is no separate React
-state or language cookie to keep in sync with the URL.
+selects English, including after a reload or when opening a shared link. The
+[language cookie](preferences.md#which-language-wins) helps choose a destination on an unprefixed
+visit. Changing it in another tab leaves this URL alone, so there is no need to subscribe to cookie
+changes or keep a second copy of the locale in React state.
+
+The [switcher](../../src/i18n/language-switcher.tsx) uses
+[`useUrlHash`](../../src/hooks/use-url-hash.ts) to subscribe to the URL fragment. Try opening
+`/en/admin?status=active#search`. The server never receives `#search`, so
+[`useSyncExternalStore`](https://react.dev/reference/react/useSyncExternalStore) returns an empty
+fragment on the server and during hydration. React then reads `window.location.hash`. The link must
+already include the fragment when someone copies it or opens it from the context menu. Changing it
+in a click handler can be too late.
+
+Try following the skip link, pressing Back and calling `history.replaceState` with a new fragment.
+[`hashchange`](https://developer.mozilla.org/en-US/docs/Web/API/Window/hashchange_event) covers
+ordinary fragment changes. History API writes skip that event. Where supported,
+[`currententrychange`](https://developer.mozilla.org/en-US/docs/Web/API/Navigation/currententrychange_event)
+covers those updates. Without the Navigation API, a fragment-only `history.pushState()` or
+`history.replaceState()` can leave the language link pointing to the previous fragment. Ordinary
+anchor links still work. The [browser test](../../tests/e2e/language-switcher.spec.ts) checks both
+sequences in supported browsers.
 
 A site that deliberately follows live browser language changes could observe
 [`languagechange`](https://developer.mozilla.org/en-US/docs/Web/API/Window/languagechange_event).

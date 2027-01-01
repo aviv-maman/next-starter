@@ -189,12 +189,16 @@ Hebrew agreement with the subject when describing a result.
 
 ### Implementation order
 
-Use five focused PRs. Check each change as it ships.
+Use five focused language PRs. Check each change as it ships.
 
 1. **Implemented.** [English baseline](skills.md#performance-review), Hebrew catalogs, RTL rendering
    and [translation validation](../tests/messages.test.ts).
-2. Add the language switcher and persistent browser preference. Keep page language in the URL.
-3. **Plan account preferences before writing the migration.** After PR 2 merges, compare the
+2. **Implemented.**
+   [Language switching and browser preference](01-architecture.md#language-and-navigation). The URL
+   determines the page language. Next, handle
+   [unsaved changes](learning/forms.md#protecting-unsaved-changes) in a separate PR before PR 3.
+   Cover profile and moderation edits, including failed saves, cancellation and session changes.
+3. **Plan account preferences before writing the migration.** After the navigation work, compare the
    [storage, session and sharing options](learning/preferences.md#how-should-the-account-page-load-preferences)
    using the email language setting. Discuss the evidence and agree on the design. Then implement
    the account setting, persistence and its first use in security notifications.

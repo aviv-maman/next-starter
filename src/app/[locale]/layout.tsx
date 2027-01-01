@@ -10,9 +10,11 @@ import {
   parseA11yPreferences,
 } from "@/features/accessibility/preferences";
 import { SkipLink } from "@/features/accessibility/skip-link";
+import { LanguageSwitcher } from "@/i18n/language-switcher";
 import { LOCALE_DIRECTIONS } from "@/i18n/locales";
 import { Providers } from "../providers";
 import "@/features/accessibility/preferences.css";
+import "./header.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("Common");
@@ -24,9 +26,10 @@ export async function generateMetadata(): Promise<Metadata> {
 type RootLayoutProps = Readonly<{ children: ReactNode }>;
 
 export default async function RootLayout({ children }: RootLayoutProps): Promise<ReactElement> {
-  const [locale, { Accessibility, Errors }, cookieStore] = await Promise.all([
+  const [locale, { Accessibility, Errors }, t, cookieStore] = await Promise.all([
     getLocale(),
     getMessages(),
+    getTranslations("Language"),
     cookies(),
   ]);
   const a11yPreferences = parseA11yPreferences(cookieStore.get(A11Y_COOKIE)?.value);
@@ -36,9 +39,10 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
       <body>
         <NextIntlClientProvider locale={locale} messages={{ Accessibility, Errors }}>
           <Providers initialA11yPreferences={a11yPreferences}>
-            <header className="accessibility">
+            <header className="site-header">
               <SkipLink />
               <AccessibilityMenu />
+              <LanguageSwitcher label={t("label")} />
             </header>
             {children}
           </Providers>

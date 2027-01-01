@@ -4,23 +4,28 @@ import { REPORT_ONLY_CSP } from "../../src/lib/security-headers.ts";
 test("language negotiation respects explicit URLs and advertises both languages", async ({
   request,
 }) => {
-  for (const [language, path] of [
-    ["he-IL", "/he"],
-    ["fr", "/en"],
+  for (const [language, cookie, path] of [
+    ["he-IL", "", "/he"],
+    ["fr", "", "/en"],
+    ["en", "NEXT_LOCALE=he", "/he"],
+    ["he", "NEXT_LOCALE=fr", "/he"],
   ] as const) {
     const response = await request.get("/", {
-      headers: { "accept-language": language },
+      headers: { "accept-language": language, cookie },
       maxRedirects: 0,
     });
     expect(response.status()).toBe(307);
     expect(new URL(response.headers().location ?? "", response.url()).pathname).toBe(path);
   }
   for (const path of ["/en", "/he"]) {
+    const other = path === "/en" ? "he" : "en";
     const response = await request.get(path, {
-      headers: { "accept-language": path === "/en" ? "he" : "en" },
+      headers: { "accept-language": other, cookie: `NEXT_LOCALE=${other}` },
       maxRedirects: 0,
     });
     expect(response.status()).toBe(200);
+    expect(response.headers()["set-cookie"]).toContain(`NEXT_LOCALE=${path.slice(1)}`);
+    expect(response.headers()["set-cookie"]).toContain("Max-Age=31536000");
     const links = response.headers().link;
     for (const [language, href] of Object.entries({ en: "/en", he: "/he", "x-default": "/" })) {
       expect(links).toContain(

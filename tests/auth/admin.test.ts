@@ -4,6 +4,7 @@ import { chromium, expect } from "@playwright/test";
 import { connect } from "drizzle-orm/postgres";
 import messages from "../../messages/en.json" with { type: "json" };
 import shared from "../../messages/en-shared.json" with { type: "json" };
+import hebrew from "../../messages/he.json" with { type: "json" };
 import { A11Y_COOKIE } from "../../src/features/accessibility/preferences.ts";
 import { checkAccessibility } from "../accessibility.ts";
 import { browserURL } from "../env.ts";
@@ -133,6 +134,25 @@ test("operator-assigned administration", async (t) => {
         await expect(admin.locator("form")).toHaveCount(0);
       }
     });
+
+    await t.test(
+      "switching languages keeps filters and user IDs but resets moderation",
+      async () => {
+        await using page = await context.newPage();
+        await page.goto("/en/admin?status=active#search");
+        await expect(page.getByLabel(labels.status)).toHaveValue("active");
+        const link = page.getByRole("link", { name: "עברית" });
+        await expect(link).toHaveAttribute("href", "/he/admin?status=active#search");
+        await link.click();
+        await expect(page).toHaveURL("/he/admin?status=active#search");
+        await expect(page.getByLabel(hebrew.Admin.status)).toHaveValue("active");
+        await page.goto("/he/admin/test-1");
+        await page.getByLabel(hebrew.Admin.confirmBan).check();
+        await page.getByRole("link", { name: "English" }).click();
+        await expect(page).toHaveURL("/en/admin/test-1");
+        await expect(page.getByLabel(labels.confirmBan)).not.toBeChecked();
+      },
+    );
 
     await t.test("moderation and session details require a recent sign-in", async () => {
       await Promise.all([

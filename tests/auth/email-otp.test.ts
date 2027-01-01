@@ -101,6 +101,27 @@ test("email codes and security notifications through a loopback SMTP receiver", 
   const start = application().createServer(runtime, []);
   const startWithGitHub = application().createServer(runtime);
 
+  await t.test(
+    "changing languages restarts code entry without carrying over an invitation",
+    async () => {
+      await using server = new AsyncDisposableStack();
+      await start(server, "invitation", emailOptions);
+      await using visitor = await browser.newPage({ baseURL: origin });
+      await visitor.route(`**${send}`, (route) => route.fulfill({ json: { success: true } }));
+      await visitor.goto("/en");
+      await visitor.getByLabel(Home.invitationCode).fill("a".repeat(43));
+      await visitor.getByLabel(EmailOtp.email).fill(email);
+      await visitor.getByRole("button", { name: EmailOtp.request }).click();
+      await visitor.getByLabel(EmailOtp.code).fill("012345");
+      await visitor.getByRole("link", { name: "עברית" }).click();
+      await expect(visitor).toHaveURL("/he");
+      await expect(visitor.locator('input[name="otp"]')).toHaveCount(0);
+      for (const name of ["invitationCode", "email"]) {
+        ok((await visitor.locator(`input[name="${name}"]`).inputValue()) === "");
+      }
+    },
+  );
+
   await t.test("only an eligible new user can redeem an invitation and sign in once", async () => {
     await using server = new AsyncDisposableStack();
     await start(server, "invitation", emailOptions);
