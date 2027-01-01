@@ -32,11 +32,51 @@
       "source": "vercel/next.js",
       "sourceType": "github"
     },
+    "next-cache-components-adoption": {
+      "commit": "975316f40fa35190800c810527eeeeba42f09310",
+      "computedHash": "337c8f8a3e1f10341978cab858008f707e3a77e313de7e85d4e94e915c354a6b",
+      "ref": "v16.5.3",
+      "skillPath": "skills/next-cache-components-adoption/SKILL.md",
+      "source": "vercel/next.js",
+      "sourceType": "github"
+    },
+    "next-cache-components-optimizer": {
+      "commit": "975316f40fa35190800c810527eeeeba42f09310",
+      "computedHash": "fb37bb1709345039ee9e172ad97df5e80d49c6066f57ba00fb80e660fac3a85f",
+      "ref": "v16.5.3",
+      "skillPath": "skills/next-cache-components-optimizer/SKILL.md",
+      "source": "vercel/next.js",
+      "sourceType": "github"
+    },
     "next-dev-loop": {
       "commit": "975316f40fa35190800c810527eeeeba42f09310",
       "computedHash": "b017504d5638aed70c9f9be8d2d5719de929144217beccef6a436a1a4df6f604",
       "ref": "v16.5.3",
       "skillPath": "skills/next-dev-loop/SKILL.md",
+      "source": "vercel/next.js",
+      "sourceType": "github"
+    },
+    "next-partial-prefetching-adoption": {
+      "commit": "975316f40fa35190800c810527eeeeba42f09310",
+      "computedHash": "83e1947ddb52fc9470e8e99b2907d9024c5c376090d524a1d30e29b08ff90c7c",
+      "ref": "v16.5.3",
+      "skillPath": "skills/next-partial-prefetching-adoption/SKILL.md",
+      "source": "vercel/next.js",
+      "sourceType": "github"
+    },
+    "next-partial-prefetching-optimizer": {
+      "commit": "975316f40fa35190800c810527eeeeba42f09310",
+      "computedHash": "c4d4d98b669a36694762293387d9a14a4242daa025453a21d766311e5eda759e",
+      "ref": "v16.5.3",
+      "skillPath": "skills/next-partial-prefetching-optimizer/SKILL.md",
+      "source": "vercel/next.js",
+      "sourceType": "github"
+    },
+    "next-performance": {
+      "commit": "975316f40fa35190800c810527eeeeba42f09310",
+      "computedHash": "2fb210201ecac38fa78da58ddeab7df296212f9522426ab4f69a010521c33123",
+      "ref": "v16.5.3",
+      "skillPath": "skills/next-performance/SKILL.md",
       "source": "vercel/next.js",
       "sourceType": "github"
     },
@@ -116,6 +156,14 @@
       "computedHash": "5b2570ca07db182833ba721f0f2c4482370a91a2d4b494050c3388fb8efe6a05",
       "ref": "18e8440f8e9eebe072fe1617bf19af957e942a97",
       "skillPath": "skills/react-best-practices/SKILL.md",
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
+    },
+    "vercel-react-view-transitions": {
+      "commit": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "computedHash": "9fd42b262389ec3bf42be149437823e98263c308323e44cebf33a2fe28c4eeb4",
+      "ref": "18e8440f8e9eebe072fe1617bf19af957e942a97",
+      "skillPath": "skills/react-view-transitions/SKILL.md",
       "source": "vercel-labs/agent-skills",
       "sourceType": "github"
     },
