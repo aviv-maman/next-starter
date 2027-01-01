@@ -25,7 +25,7 @@ test("a failed after() call does not interrupt sign-in method linking", async (t
   const { mock } = t.mock.method(process.stderr, "write", () => true);
 
   // Calling after() outside a request throws.
-  await notifySignInMethodAdded("reader@example.com", "GitHub");
+  await notifySignInMethodAdded({ email: "reader@example.com", id: "reader" }, "GitHub");
   deepStrictEqual(
     mock.calls.map((call) => call.arguments[0]),
     ["Could not schedule a sign-in method notification.\n"],

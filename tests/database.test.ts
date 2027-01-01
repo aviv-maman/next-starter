@@ -7,6 +7,7 @@ import { closeDb, getDb } from "../src/db/client.ts";
 import { connectEmail } from "../src/db/email-otp.ts";
 import { listSecurityEvents } from "../src/db/security-events.ts";
 import { revokeOtherSessions } from "../src/db/sessions.ts";
+import { getUserPreferences, saveCommunicationLocale } from "../src/db/user-preferences.ts";
 import { authEnvironment, projectRoot, testEnvironment } from "./env.ts";
 import { startPostgres } from "./postgres.ts";
 
@@ -57,6 +58,24 @@ test("migrations, runtime access and certificate checks on disposable PostgreSQL
   resources.defer(closeDb);
   const { auth } = await import("../src/lib/auth.ts");
   const { internalAdapter } = await auth.$context;
+
+  await t.test("concurrent first saves share one preference row owned by the user", async () => {
+    query(`INSERT INTO "user" (id, name, email) VALUES ('prefs', 'Pat', 'pat@example.com')`);
+    deepStrictEqual(await getUserPreferences("prefs"), { communicationLocale: null });
+    equal(query("SELECT count(*) FROM user_preferences"), "0");
+    await Promise.all([
+      saveCommunicationLocale("prefs", "he"),
+      saveCommunicationLocale("prefs", "en"),
+    ]);
+    equal(query("SELECT count(*) FROM user_preferences WHERE user_id = 'prefs'"), "1");
+    equal(
+      query(`SELECT has_column_privilege('starter_app', 'user_preferences', 'user_id', 'UPDATE')
+        OR has_table_privilege('starter_app', 'user_preferences', 'DELETE, TRUNCATE')`),
+      "f",
+    );
+    query(`DELETE FROM "user" WHERE id = 'prefs'`);
+    equal(query("SELECT count(*) FROM user_preferences"), "0");
+  });
 
   await t.test("findSession reads the session and user in one SELECT", async (t) => {
     const { mock } = t.mock.method(getDb().$client, "query");

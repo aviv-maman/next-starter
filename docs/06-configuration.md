@@ -203,6 +203,8 @@ For the current schema, the [disposable database](../tests/postgres.ts) uses the
 
 ```sql
 GRANT SELECT, INSERT, UPDATE ON "user", account TO starter_app;
+GRANT SELECT, INSERT (user_id, communication_locale), UPDATE (communication_locale)
+  ON user_preferences TO starter_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON session, verification TO starter_app;
 GRANT SELECT, DELETE ON invitation TO starter_app;
 GRANT SELECT, INSERT (action, provider, user_id) ON security_event TO starter_app;

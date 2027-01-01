@@ -4,10 +4,11 @@ import { once } from "node:events";
 import { createServer } from "node:net";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
-import { chromium, expect, type Locator } from "@playwright/test";
+import { chromium, expect, type Locator, type Page } from "@playwright/test";
 import { createTransport } from "nodemailer";
 import messages from "../../messages/en.json" with { type: "json" };
 import shared from "../../messages/en-shared.json" with { type: "json" };
+import hebrew from "../../messages/he.json" with { type: "json" };
 import { checkAccessibility } from "../accessibility.ts";
 import { browserURL } from "../env.ts";
 import { startPostgres } from "../postgres.ts";
@@ -74,6 +75,19 @@ test("email codes and security notifications through a loopback SMTP receiver", 
     const message = await readMail(email, subject);
     ok(message.includes(method) && message.includes("UTC"));
   };
+  const checkHebrewNotice = async (email: string, method: string): Promise<void> => {
+    const subject = hebrew.Email.methodAddedSubject.replace("{app}", shared.Common.appName);
+    const notice = await readMail(email, subject);
+    const body = Buffer.from(notice.split("\n\n")[1] ?? "", "base64").toString("utf8");
+    ok(body.includes(`נוסף אמצעי כניסה לחשבון שלך: ${method}.`));
+  };
+  const saveHebrewEmailLanguage = async (page: Page): Promise<void> => {
+    await expect(page).toHaveURL("/en/account");
+    await page.getByRole("combobox", { name: Account.emailLanguage }).selectOption("he");
+    await page.getByRole("button", { name: Account.emailLanguageSave }).click();
+    await expect(page.getByText(Account.emailLanguageSaved)).toBeVisible();
+    await page.context().clearCookies({ name: "NEXT_LOCALE" });
+  };
   const readCode = async (
     email: string,
     subject: string = messages.Email.signInSubject,
@@ -121,6 +135,23 @@ test("email codes and security notifications through a loopback SMTP receiver", 
       }
     },
   );
+
+  await t.test("linking email on an English page sends the saved Hebrew alert", async (subtest) => {
+    await using server = new AsyncDisposableStack();
+    await startWithGitHub(server, "open", emailOptions);
+    await using visitor = await browser.newPage({ baseURL: origin });
+    subtest.after(() => {
+      query(`DELETE FROM "user" WHERE email = '${alex}'`);
+    });
+    await signInDirectly(visitor, "alex");
+    await saveHebrewEmailLanguage(visitor);
+    await visitor.getByRole("button", { name: EmailOtp.connect }).click();
+    const otp = await readCode(alex, messages.Email.connectSubject);
+    await visitor.getByLabel(EmailOtp.code).fill(otp);
+    await visitor.getByRole("button", { name: EmailOtp.verify }).click();
+    await expect(visitor.getByText(EmailOtp.method, { exact: true })).toBeVisible();
+    await checkHebrewNotice(alex, hebrew.EmailOtp.method);
+  });
 
   await t.test("only an eligible new user can redeem an invitation and sign in once", async () => {
     await using server = new AsyncDisposableStack();
@@ -390,6 +421,7 @@ test("email codes and security notifications through a loopback SMTP receiver", 
     });
     await page.goto("/en/account");
     await expect(account).toHaveText(owner);
+    await saveHebrewEmailLanguage(page);
     const approve = await mockGitHubApproval(page, "sam");
     // The callback must finish while the mail server is still withholding its answer.
     const release = Promise.withResolvers<void>();
@@ -398,7 +430,7 @@ test("email codes and security notifications through a loopback SMTP receiver", 
       await button(Account.connect.replace("{provider}", "GitHub")).click();
       await approve.click();
       await expect(page.getByRole("listitem")).toHaveCount(2);
-      await checkNotice(email, "GitHub");
+      await checkHebrewNotice(email, "GitHub");
     } finally {
       rejectAfter = undefined;
       release.resolve();
@@ -447,15 +479,19 @@ test("email codes and security notifications through a loopback SMTP receiver", 
     equal(mail.length, 0);
   });
 
-  await t.test("SMTP alone sends a Google connection notice even if history fails", async () => {
+  await t.test("SMTP sends an English notice even if preferences and history fail", async () => {
     await signInDirectly(page, "alex");
     equal((await page.request.post(send)).status(), 404);
-    query("REVOKE INSERT (action) ON security_event FROM starter_app");
+    query(`REVOKE INSERT (action) ON security_event FROM starter_app;
+      REVOKE SELECT ON user_preferences FROM starter_app`);
     try {
       await linkGoogle("alex");
+      await expect(page.getByText(Account.emailLanguageUnavailable)).toBeVisible();
+      await expect(page.getByRole("combobox", { name: Account.emailLanguage })).toHaveCount(0);
       await checkNotice(alex, "Google");
     } finally {
-      query("GRANT INSERT (action) ON security_event TO starter_app");
+      query(`GRANT INSERT (action) ON security_event TO starter_app;
+        GRANT SELECT ON user_preferences TO starter_app`);
     }
   });
 });

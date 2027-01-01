@@ -34,7 +34,7 @@ test("personal session management", async (t) => {
   });
 
   t.beforeEach(() => {
-    query("DELETE FROM session; DELETE FROM security_event");
+    query("DELETE FROM session; DELETE FROM security_event; DELETE FROM user_preferences");
   });
 
   const engines = process.env.CI === "true" ? [chromium, webkit] : [chromium, webkit, firefox];
@@ -67,6 +67,65 @@ test("personal session management", async (t) => {
         await expect(page.getByText(labels.invalidName)).toHaveCount(0);
       },
     );
+
+    await scenario("email language survives a failed save and resets across devices", async () => {
+      const page = await browser.newPage(options());
+      // Wait for the client session check before tampering with the hydrated form.
+      await Promise.all([
+        page.waitForResponse(`${baseURL}/api/auth/get-session`),
+        signInDirectly(page, "alex"),
+      ]);
+      const language = page.getByRole("combobox", { name: labels.emailLanguage });
+      const save = button(page, labels.emailLanguageSave);
+      await expect(language).toHaveValue("");
+      await language.evaluate((select) => select.append(new Option("Invalid", "invalid")));
+      await language.selectOption("invalid");
+      await expect(language).toHaveValue("invalid");
+      await save.click();
+      await expect(language).toHaveAccessibleDescription(labels.emailLanguageInvalid);
+      equal(query("SELECT count(*) FROM user_preferences"), "0");
+
+      await language.selectOption("he");
+      query("REVOKE UPDATE (communication_locale) ON user_preferences FROM starter_app");
+      try {
+        await save.click();
+        await expect(language).toHaveAccessibleDescription(labels.emailLanguageFailed);
+        await expect(language).toHaveValue("he");
+        equal(query("SELECT count(*) FROM user_preferences"), "0");
+      } finally {
+        query("GRANT UPDATE (communication_locale) ON user_preferences TO starter_app");
+      }
+      await save.click();
+      await expect(language).toHaveAccessibleDescription(labels.emailLanguageSaved);
+      await expect(language).toHaveValue("he");
+      await expect(page).toHaveURL("/en/account");
+
+      const other = await browser.newPage({ ...options(), javaScriptEnabled: false });
+      await signInDirectly(other, "alex");
+      await expect(other.getByRole("combobox", { name: labels.emailLanguage })).toHaveValue("he");
+      await other.goto("/he/account");
+      const translated = other.getByRole("combobox", { name: hebrew.Account.emailLanguage });
+      await expect(translated).toHaveValue("he");
+      await translated.selectOption("");
+      await button(other, hebrew.Account.emailLanguageSave).click();
+      await expect(translated).toHaveAccessibleDescription(hebrew.Account.emailLanguageSaved);
+      await page.reload();
+      await expect(language).toHaveValue("");
+      equal(query("SELECT communication_locale IS NULL FROM user_preferences"), "t");
+    });
+
+    await scenario("a stale email language form cannot edit either account", async () => {
+      const context = await browser.newContext({ ...options(), javaScriptEnabled: false });
+      const page = await context.newPage();
+      await signInDirectly(page, "alex");
+      await page.getByRole("combobox", { name: labels.emailLanguage }).selectOption("he");
+      const other = await context.newPage();
+      await signInDirectly(other, "sam");
+      await expect(other.getByRole("textbox", { name: labels.name })).toHaveValue("Sam");
+      await button(page, labels.emailLanguageSave).click();
+      await expect(page).toHaveURL("/en");
+      equal(query("SELECT count(*) FROM user_preferences"), "0");
+    });
 
     await scenario("signs out one session and then all others", async () => {
       const first = await browser.newPage({ ...options(), userAgent: "Synthetic session browser" });
