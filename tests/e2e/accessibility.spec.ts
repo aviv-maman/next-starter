@@ -234,6 +234,59 @@ test("silently ignored saves and resets stay local across sync events", async ({
   await expect(size).toHaveValue("125");
 });
 
+test("a delayed cookie read uses the latest save, even if it differs from the broadcast", async ({
+  page,
+}) => {
+  await page.goto("/en");
+  await page.locator("summary").click();
+  const size = page.getByLabel(labels.textSize);
+  await size.selectOption("125");
+  await expect(size).toHaveValue("125");
+
+  // WebKit sees the old cookie once. A second save overtakes the announcement.
+  await page.evaluate((name) => {
+    let size = "125";
+    Object.defineProperty(window, "cookieStore", { value: undefined });
+    Object.defineProperty(document, "cookie", {
+      get() {
+        const cookie = `${name}=${size}`;
+        size = "200";
+        return cookie;
+      },
+    });
+    const channel = new BroadcastChannel(name);
+    channel.postMessage("150");
+    channel.close();
+  }, A11Y_COOKIE);
+  await expect(size).toHaveValue("200");
+  await expect(page.locator("html")).toHaveAttribute("data-a11y-size", "200");
+});
+
+test("a competing save can confirm the previous cookie value", async ({ context, page }) => {
+  await page.goto("/en");
+  const other = await context.newPage();
+  await other.goto("/en");
+  for (const tab of [page, other]) await tab.locator("summary").click();
+  const size = page.getByLabel(labels.textSize);
+  const otherSize = other.getByLabel(labels.textSize);
+  await size.selectOption("200");
+  await expect(otherSize).toHaveValue("200");
+
+  // The competing write wins before this tab can confirm its own change.
+  await page.evaluate(() => {
+    Object.defineProperty(document, "cookie", {
+      configurable: true,
+      set() {
+        Reflect.deleteProperty(document, "cookie");
+      },
+    });
+  });
+  await size.selectOption("125");
+  await expect(size).toHaveValue("125");
+  await otherSize.selectOption("200");
+  await expect(size).toHaveValue("200");
+});
+
 test("browser cookie reads decode once and ignore malformed escapes", async ({
   baseURL,
   context,

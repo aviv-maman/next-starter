@@ -240,8 +240,10 @@ settings.
 If the browser refuses a save or reset, the change stays in the current tab and may be lost on
 reload. After confirming a save, the provider uses
 [`BroadcastChannel`](https://developer.mozilla.org/en-US/docs/Web/API/Broadcast_Channel_API) where
-available to tell other tabs to read the cookie. The last saved change wins if two tabs update
-preferences at once.
+available to announce the saved display settings. Other tabs read the cookie and recheck it once if
+the announcement arrived first or another tab saved a different value. The cookie determines which
+change wins. If both reads return the old value, the tab may show the previous settings until the
+next sync or reload.
 
 The cookie lasts one year from the latest change. It contains only display settings and applies
 across sign-ins in the same browser profile. Reset removes the cookie. The standalone global error
