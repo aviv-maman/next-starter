@@ -105,12 +105,28 @@ preference provider or focus handling.
 
 ### Step 5. Forms and validation
 
+Use native HTML, React Actions, Next.js and the existing Zod schemas. Keep form libraries out of the
+starter. Apply the [form decisions](learning/forms.md#how-should-a-form-submit) as each feature
+ships. Once the task editor exists, [review every flow](learning/forms.md#walk-through-each-flow)
+against it. Include passwordless registration, code retries and session controls. Compare the
+directory's GET form with `next/form` separately from live search. Check Clear, history, pagination
+and both locales with and without JavaScript.
+
 Review each field's
 [controlled or uncontrolled behavior](learning/forms.md#choose-field-ownership-and-validation-together)
 alongside live, blur and submit validation. Trace Server Actions, pending feedback, errors,
 messages, resets and retries. For field-specific Zod messages, consider a
 [per-parse error map][intl-actions] using the validated request locale. Check that invalid
 submissions preserve the intended draft.
+
+Implement [unsaved-change protection](learning/forms.md#protecting-unsaved-changes) in a focused PR
+here. The working task editor gives us create and edit flows to compare with the profile and
+moderation forms before choosing a shared design. Start with the
+[display-name experiment](learning/forms.md#when-is-a-display-name-unsaved), then compare the admin
+name, ban reason and duration with task edits. Check reverts, rejected saves, remote updates and
+saving one of two edited forms. Test Cancel and Leave on language switches and in-app links. Verify
+sign-out, expiry and account changes without carrying drafts across accounts. Keep
+[persistent task drafts](learning/tasks.md#4-save-private-drafts) separate from navigation warnings.
 
 ### Step 6. Authentication and sessions
 
@@ -195,10 +211,9 @@ Use five focused language PRs. Check each change as it ships.
    and [translation validation](../tests/messages.test.ts).
 2. **Implemented.**
    [Language switching and browser preference](01-architecture.md#language-and-navigation). The URL
-   determines the page language. Next, handle
-   [unsaved changes](learning/forms.md#protecting-unsaved-changes) in a separate PR before PR 3.
-   Cover profile and moderation edits, including failed saves, cancellation and session changes.
-3. **Plan account preferences before writing the migration.** After the navigation work, compare the
+   determines the page language. Switching languages currently discards unsaved edits without a
+   warning. Address this in [Step 5](#step-5-forms-and-validation) after the task editor exists.
+3. **Plan account preferences before writing the migration.** Compare the
    [storage, session and sharing options](learning/preferences.md#how-should-the-account-page-load-preferences)
    using the email language setting. Discuss the evidence and agree on the design. Then implement
    the account setting, persistence and its first use in security notifications.

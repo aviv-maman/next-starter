@@ -31,8 +31,63 @@ project.
    to schedule a reset. Restore controlled values through their owner.
 9. **Concurrency.** Try [two edits during one save](#what-if-someone-changes-a-task-twice). Compare
    optimistic feedback with waiting for confirmation.
-10. **Libraries.** [Compare the same behavior](#when-would-a-library-help) after the native version
-    works. Keep this optional.
+10. **Navigation.** [Protect unsaved changes](#protecting-unsaved-changes). Try leaving a page with
+    two edited forms after saving just one.
+
+## How should a form submit?
+
+Use native HTML, React and Next.js with the existing Zod schemas. Keep form libraries out of the
+starter. Choose the submission path before deciding who owns each input.
+
+| What the visitor wants to do                 | Starting point                                                                            | What to check                                                                                   |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Share a filtered list                        | A GET form with named fields                                                              | The URL reproduces the results. Applying new filters starts at page one.                        |
+| Save a profile or moderate an account        | `<form action={action}>` with a [Server Action](https://nextjs.org/docs/app/guides/forms) | Read `FormData`, verify access, validate, write and refresh the affected data.                  |
+| Start an OAuth flow or request an email code | A React form action calling the existing Better Auth client                               | Show pending and retry feedback. The server decides whether sign-in or registration is allowed. |
+
+For a mutation that needs feedback, start with
+[`useActionState`](https://react.dev/reference/react/useActionState). It supplies the last result,
+the action to pass to the form and the pending flag. The hook works with both client and server
+functions. A Server Action can also receive `FormData` directly if the page needs no action state.
+Compare [Mutating Data](https://nextjs.org/learn/dashboard-app/mutating-data) with
+[Adding Authentication](https://nextjs.org/learn/dashboard-app/adding-authentication). Take the
+pending and error handling ideas from the latter. Keep the starter's
+[passwordless
+registration rules](../04-authentication.md#registration).
+
+### Do we need onSubmit or a ref?
+
+Usually the [form action](https://react.dev/reference/react-dom/components/form) is enough.
+`onSubmit` runs first. Calling `preventDefault()` stops the action. Give the handler a specific job.
+
+- The [sign-in form](../../src/features/auth/auth-form.tsx) checks `reportValidity()` on the
+  invitation field when it belongs to the email form and someone selects a social provider.
+- A focusable button with
+  [`aria-disabled`](https://developer.mozilla.org/en-US/docs/Web/Accessibility/ARIA/Reference/Attributes/aria-disabled)
+  still allows submission. The pending guard also covers Enter. Compare native `disabled` when
+  losing button focus is acceptable. React can queue repeated actions. Test the effect of a second
+  submission on the server.
+- Use a [ref](https://react.dev/reference/react/useRef) to focus an invalid input, run native
+  validation or move focus to feedback after a control disappears. Read submitted values from
+  `FormData`. Changing a ref alone won't update visible feedback.
+
+### Would next/form improve search?
+
+With a string action, [Next.js Form](https://nextjs.org/docs/app/api-reference/components/form)
+enhances GET navigation after hydration and can prefetch shared UI. With a function action it uses
+React form behavior. Keep native forms for mutations.
+
+Try `<Form action={directoryPath}>` with the existing locale-aware path and omit `method`. Compare
+it with the current GET form. Apply a search and a status, paginate, use Back and Forward, then
+clear both filters. Also try Clear after typing without submitting on an already unfiltered page. An
+input keyed by the URL query remounts when the query changes. Clearing an unsent edit can leave that
+key unchanged. Verify the visible fields and the next submission in both languages, including
+without JavaScript.
+
+Treat live search as a separate decision.
+[Search and Pagination](https://nextjs.org/learn/dashboard-app/adding-search-and-pagination) updates
+the URL as the visitor types. Compare explicit Apply with debounced updates, including database
+requests, history entries and resetting the page number.
 
 ## Review the existing starter
 
@@ -86,7 +141,10 @@ on every keystroke. Check typing, paste, autofill and input method composition. 
   [email code](../../src/features/auth/email-otp-form.tsx).** Trace the invitation shared across
   sign-in methods. Compare its controlled value with the native email and code fields. Check
   incomplete input, a pasted code with a leading zero, a rejected invitation and a retry. Keep
-  verification on the server and unrelated messages cleared.
+  verification on the server and unrelated messages cleared. Compare `sent` and `focusEmail` with an
+  explicit request or verification step. Follow focus after send, resend, changing the address and a
+  revoked invitation. Check what happens if someone starts a second sign-in method while the first
+  is pending.
 - **[Display name](../../src/app/[locale]/account/display-name-form.tsx).** Compare clearing stale
   feedback on edit with checking whitespace on blur or submit. Keep a rejected draft available.
 - **[Session controls](../../src/app/[locale]/account/session-forms.tsx) and
@@ -107,7 +165,9 @@ Distinguish field errors, form-wide failures and
 [unexpected exceptions](https://nextjs.org/docs/app/getting-started/error-handling). Check that
 feedback explains what happened and how to recover. Associate field errors with their inputs,
 preserve hints and verify keyboard focus. Listen for missing, repeated or stale status messages.
-Recheck localized copy, direction and accessible names when Hebrew is available.
+Recheck localized copy, direction and accessible names in English and Hebrew. Use
+[Improving Accessibility](https://nextjs.org/learn/dashboard-app/improving-accessibility) to compare
+field descriptions with live status announcements.
 
 ## Who owns the text?
 
@@ -129,6 +189,24 @@ For a text input, look for the prop that supplies the current value. For a check
 read it from `FormData`. Add a live preview that must always show the same title and a controlled
 input becomes useful. A character limit alone can use the browser's `maxLength`. An entire form can
 mix these approaches field by field.
+
+### How should controlled state be shaped?
+
+- Use a string for text, including a code with leading zeros. Use a boolean for a checkbox. Keep
+  independently edited values separate when this makes their updates clearer. The ban reason and
+  duration each have their own setter.
+- Group fields in a typed draft object when the editor loads, restores and resets them together. For
+  example, `setDraft(previous => ({ ...previous, title }))` preserves the rest of a task. Compare a
+  [reducer](https://react.dev/learn/extracting-state-logic-into-a-reducer) when adding, reordering
+  and removing steps needs several coordinated updates.
+- Derive comparisons and previews during render when React already owns the inputs. Keep the
+  submitted result separate from the live draft. A form that has mutually exclusive steps can use a
+  discriminated union so each step carries just the fields it needs.
+- Keep typing updates immediate. A form action already runs in a transition. Reserve an explicit
+  [transition](https://react.dev/reference/react/useTransition) for a separate non-urgent update or
+  a manually dispatched action. Check the
+  [interactive forms example](https://nextjs.org/docs/app/guides/interactive-apps#step-6-manage-form-lifecycle)
+  before adding state for a reset or retry.
 
 ## What belongs on the server?
 
@@ -253,18 +331,78 @@ Check whether saving one task unnecessarily delays an unrelated task. A server s
 
 ## Protecting unsaved changes
 
-The next navigation exercise starts with the display name and administration forms. Each form knows
-the last saved value. Compare edits with that value, including after a failed save that makes the
-rejected draft the field's new default. Reverting an edit should clear its warning. Saving one form
-must leave another form's warning intact. Keep codes and confirmations out of draft storage.
+Switching languages currently discards unsaved edits. Implement navigation warnings during
+[Step 5 of the framework review](../09-roadmap.md#step-5-forms-and-validation), once the
+[private task list](tasks.md#build-a-private-list) supports creating, editing, completing, deleting
+and filtering tasks with due dates. Compare a new task with an empty starting form and an existing
+task with its last saved values. Continue applying the form guidance as each feature ships.
+
+### When is a display name unsaved?
+
+Suppose the server has saved Alex. Type Daniel, change it back to Alex, then try Daniel again while
+the database refuses the write. Three questions have different answers.
+
+| Moment                                      | Has editing resumed since submission? | Does the visible draft differ from the saved name? | Is the action pending? |
+| ------------------------------------------- | ------------------------------------- | -------------------------------------------------- | ---------------------- |
+| Type Daniel                                 | Yes                                   | Yes                                                | No                     |
+| Restore Alex                                | Yes                                   | No                                                 | No                     |
+| Submit Daniel and wait                      | No                                    | Yes                                                | Yes                    |
+| The write fails                             | No                                    | Yes                                                | No                     |
+| Retry succeeds and the saved name is Daniel | No                                    | No                                                 | No                     |
+
+The current `editing` flag clears stale feedback. A rejected draft can become the field's
+`defaultValue` while the saved name is still Alex. Comparing the field to that default would
+silently lose the warning. Keep the warning until the edit is reverted or the save is confirmed.
+
+#### Display-name experiment
+
+In a disposable production build based on `9f279ac`, three versions used the same Server Action,
+mock sign-in and PostgreSQL database. Chromium, Firefox and WebKit preserved a draft after
+validation and a denied write. A successful retry displayed the server's trimmed value. All three
+kept a different local draft during a
+[router refresh](https://nextjs.org/docs/app/api-reference/functions/use-router).
+
+| Version                                 | What it taught us                                                                                                                                                                                |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Current uncontrolled field              | Editing stays true after reverting. The form has no unsaved-change signal.                                                                                                                       |
+| Controlled text with a local draft      | Comparing the visible text with the saved name works during submission. Keeping a copy after reverting can hide a later server update.                                                           |
+| Uncontrolled field with a separate flag | An edit handler can compare text with the saved name. Resets and refreshed props also need reconciliation. In WebKit the flag briefly stayed true after a successful retry until the effect ran. |
+
+Try the decisive case. Restore the saved value, change the name elsewhere and refresh the page
+through the router. The original field and both initial prototypes kept the old text. A revised
+controlled prototype released the local draft on revert, followed the refreshed name and stayed
+clean in all three browsers.
+
+The prototype used `null` to mean "follow the saved name" while editing. An empty string still means
+the visitor deliberately cleared the input. The input always receives a string.
+
+```tsx
+const [draft, setDraft] = useState<string | null>(null);
+const value = editing ? (draft ?? name) : (result?.draft ?? name);
+const isDirty = value !== name;
+```
+
+On change, enter editing mode and store `null` when the text matches `name`. Keep the draft during
+submission. On the form reset after the Action returns, clear the local edit so the rejected draft
+or the newly saved name appears. The prototype compared exact text and left trimming to the server.
+Check focus, submission before hydration and account changes before adopting this approach. Decide
+how to surface a conflicting server change while a genuine draft is open.
+
+### How should navigation share the warning?
+
+Compare the profile with the admin name and ban fields. Track changes per form. Saving a name must
+leave an edited ban reason or duration protected. After a stale moderation response replaces an
+outdated draft, compare the visible fields with the new server values. Keep confirmations, session
+selections, invitations and one-time codes out of draft storage.
 
 - For a full-page language switch, a typed URL, reload or tab close, attach
   [`beforeunload`](https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeunload_event) only
   while edits are unsaved. The browser controls the wording and may skip the warning on mobile.
 - For client-side links, evaluate
   [`onNavigate` and React Context](https://nextjs.org/docs/app/api-reference/components/link#blocking-navigation).
-  Share which forms have unsaved edits. Keep field values with their owners. Check that opening a
-  new tab and following an anchor on the same page leave the editor alone.
+  Share which forms have unsaved edits with the nearby links that need this information. Keep field
+  values with their owners. Remove a form's warning when it unmounts. Check that opening a new tab
+  and following an anchor on the same page leave the editor alone.
 - Test Cancel and Leave, successful and rejected saves, sign-out, session replacement and expired
   access. A full-page redirect after sign-out can also trigger a warning. Avoid trapping someone on
   a stale account page or carrying a draft into another account.
@@ -272,18 +410,19 @@ must leave another form's warning intact. Keep codes and confirmations out of dr
   edits, plan [private draft recovery](tasks.md#4-save-private-drafts). Next.js
   [Draft Mode](tasks.md#when-would-nextjs-draft-mode-help) serves a different purpose.
 
-## When would a library help?
+In a separate disposable language-switch experiment on `8534b53`, canceling the browser's full-page
+warning preserved the draft, URL and language preference in Chromium, Firefox and WebKit. With
+next-intl 4.17.5, the [locale link](https://next-intl.dev/docs/routing/navigation) wrote the cookie
+before `onNavigate` could cancel. Stopping the click during capture protected the cookie, but Back
+and Forward still bypassed the client-side warning. Keep the native language link. Recheck this
+behavior if the navigation implementation changes.
+
+## What changes with a component library?
 
 Start with native controls and React Actions. A component library can change who owns a field. In
 the [optional Astryx comparison](../09-roadmap.md#optional-astryx-comparison), try its controlled
 text input on the display-name form. Preserve the Server Action, validation rules, localized
 feedback and recovery behavior. Compare the amount of state required and what works before
 hydration. Let each implementation use its natural field API.
-
-Evaluate [React Hook Form](https://react-hook-form.com/get-started) separately if a realistic form
-needs repeated groups, dependent fields or tracking which fields were edited or visited. Compare the
-same scenario using native controls. Check the effect on error handling, resets, rendering,
-accessibility and client bundle size. Record what work the library actually removes before proposing
-a dependency or shared wrapper.
 
 Continue with the [planned task examples](tasks.md).
