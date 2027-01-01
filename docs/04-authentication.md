@@ -28,6 +28,13 @@ JavaScript. On each request, [the session helper](../src/features/auth/session.t
 database session before returning the user ID, name, email, administrator status, session ID,
 creation time and freshness to Server Components.
 
+The [sign-in form](../src/features/auth/auth-form.tsx) supplies localized success and error URLs.
+Better Auth keeps them in [OAuth state](https://better-auth.com/docs/concepts/oauth). Changing
+languages in another tab leaves the original destination intact. If the callback cannot recover a
+return URL, the home page uses
+[normal language negotiation](01-architecture.md#language-and-navigation). Pages translate
+recognized error codes and show a generic message for unknown failures.
+
 ### Email codes
 
 Set `EMAIL_OTP_ENABLED=true` and configure [SMTP](06-configuration.md#optional-email-delivery).
@@ -37,11 +44,16 @@ Enabling the feature leaves their sign-in methods unchanged.
 1. Enter the invitation if required for a new account. Enter your email address and select **Send
    sign-in code**. Keep the page open.
 2. Enter the six digits from the message and select **Sign in with code**. A new account starts with
-   the translated display name **User**. You can [edit it](#display-name) in **My account**.
+   the display name **User** or **משתמש** in the language of the confirmation page. You can
+   [edit it](#display-name) in **My account**.
 3. If no message arrives, check the address and spam folder. Wait a minute before requesting another
    code. Use the latest code.
 4. If the invitation expires or is revoked after delivery, enter a new invitation and request
    another email code. The form keeps your email address. The previous code has already been used.
+
+Sign-in, reauthentication and connection codes use the language of the page requesting them,
+including resends. For example, connecting email on a Hebrew page can send a Hebrew code followed by
+an English [security alert](#security-notifications). Signing in again preserves your name.
 
 [Better Auth Email OTP](https://better-auth.com/docs/plugins/email-otp) generates the code, stores
 its hash in `verification` and consumes the code on success. Codes expire after five minutes and
