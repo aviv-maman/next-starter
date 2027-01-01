@@ -1,6 +1,35 @@
 import { expect, test } from "@playwright/test";
 import { REPORT_ONLY_CSP } from "../../src/lib/security-headers.ts";
 
+test("language negotiation respects explicit URLs and advertises both languages", async ({
+  request,
+}) => {
+  for (const [language, path] of [
+    ["he-IL", "/he"],
+    ["fr", "/en"],
+  ] as const) {
+    const response = await request.get("/", {
+      headers: { "accept-language": language },
+      maxRedirects: 0,
+    });
+    expect(response.status()).toBe(307);
+    expect(new URL(response.headers().location ?? "", response.url()).pathname).toBe(path);
+  }
+  for (const path of ["/en", "/he"]) {
+    const response = await request.get(path, {
+      headers: { "accept-language": path === "/en" ? "he" : "en" },
+      maxRedirects: 0,
+    });
+    expect(response.status()).toBe(200);
+    const links = response.headers().link;
+    for (const [language, href] of Object.entries({ en: "/en", he: "/he", "x-default": "/" })) {
+      expect(links).toContain(
+        `<${new URL(href, response.url())}>; rel="alternate"; hreflang="${language}"`,
+      );
+    }
+  }
+});
+
 test("unprefixed pages keep their query and static files keep their URL", async ({ request }) => {
   const response = await request.get("/admin?status=active&page=2", {
     headers: { "accept-language": "fr" },

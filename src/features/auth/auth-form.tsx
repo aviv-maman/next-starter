@@ -114,6 +114,7 @@ export const AuthForm: FC<AuthFormProps> = ({
             aria-invalid={invitationError ? true : undefined}
             autoCapitalize="none"
             autoComplete="off"
+            dir="ltr"
             form={formId}
             id={codeId}
             name="invitationCode"

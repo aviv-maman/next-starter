@@ -29,7 +29,7 @@ export default async function HomePage({
   return (
     <main id="main" tabIndex={-1}>
       <h1>{t("Common.appName")}</h1>
-      <p>{t.rich("Home.description", { code: (text) => <code>{text}</code> })}</p>
+      <p>{t.rich("Home.description", { code: (text) => <code dir="ltr">{text}</code> })}</p>
       {session && error !== undefined && !unlinked && <p role="status">{t("Home.switchFailed")}</p>}
       {session && (
         <Link href="/account" tabIndex={0}>

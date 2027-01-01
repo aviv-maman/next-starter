@@ -4,6 +4,25 @@ import { A11Y_COOKIE } from "../../src/features/accessibility/preferences.ts";
 
 test.use({ javaScriptEnabled: false });
 
+test("Hebrew renders right-to-left without JavaScript and keeps file paths readable", async ({
+  page,
+}) => {
+  const response = await page.goto("/he/missing");
+  expect(response?.status()).toBe(404);
+  await expect(page).toHaveTitle(`הדף לא נמצא · ${messages.Common.appName}`);
+  const home = page.getByRole("link", { name: "עבור לדף הבית" });
+  await expect(home).toHaveAttribute("href", "/he");
+  await home.click();
+  await expect(page).toHaveURL("/he");
+  await expect(page.locator("html")).toHaveAttribute("lang", "he");
+  await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  await expect(page.locator('code[dir="ltr"]')).toHaveText([
+    "src/app/[locale]/page.tsx",
+    "messages/he.json",
+  ]);
+  await expect(page.getByRole("button", { name: "היכנס באמצעות GitHub" })).toBeVisible();
+});
+
 test("missing pages and files offer a route home without JavaScript", async ({ page }) => {
   const home = page.getByRole("link", { name: "Go to the home page" });
   for (const path of ["/en/missing", "/en/missing.svg", "/missing.txt"]) {

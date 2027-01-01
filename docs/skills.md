@@ -70,12 +70,23 @@ Compare the same routes, tool versions and settings. Trace changed imports and c
 once. Keep reports local. Attributed bundle sizes describe build output. Measure browser requests
 separately, including translated strings passed to Client Components in the page response.
 
-The English baseline at `876924d` used Next.js 16.5.3, React 19.3.1 and Node 26.15.1. The
-`english-876924d` snapshot attributed 285,854 compressed client bytes to home, 288,078 to account,
-274,754 each to activity and the admin directory, and 276,600 to admin detail. These totals include
-deferred assets and overlap across routes. The global error page imports the small shared English
-catalog. The full page catalog had no client bundle contribution. Recreate the baseline from that
-commit if the local report is unavailable.
+The English baseline at `cfba5b6` and the first Hebrew build used Next.js 16.5.3, React 19.3.1 and
+Node 26.15.1. The `english-cfba5b6` and `hebrew-recovery` snapshots attribute compressed client
+bytes per route, including deferred assets. Routes overlap. Only the two small shared catalogs
+appear in client bundles, through the global error page.
+
+| Route           | Baseline bundle | Bilingual bundle | Baseline HTML | English HTML | Hebrew HTML |
+| --------------- | --------------: | ---------------: | ------------: | -----------: | ----------: |
+| Home            |         285,589 |          286,924 |        12,738 |       12,890 |      13,463 |
+| Account         |         287,815 |          289,147 |        16,594 |       16,722 |      17,462 |
+| Activity        |         274,543 |          275,865 |        12,787 |       12,887 |      13,344 |
+| Admin directory |         274,543 |          275,865 |        14,168 |       14,296 |      14,761 |
+| Admin detail    |         276,390 |          277,718 |        14,695 |       14,821 |      15,508 |
+
+HTML counts are decoded document bytes from one direct Chromium visit per URL, including embedded
+page data. Use the production auth fixture with open registration and GitHub. Visit home signed out,
+then account and activity after one simulated sign-in. Restart with that user as administrator and
+visit the directory and their detail page. Values vary with content and build identifiers.
 
 For a slow server response, try [Request Insights][insights] in a disposable development setup with
 synthetic data. Enable `experimental.requestInsights` for the investigation and restart `next dev`.

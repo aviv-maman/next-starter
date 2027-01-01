@@ -9,6 +9,36 @@ test.beforeEach(async ({ page }) => {
   await page.clock.install();
 });
 
+test("a missing Hebrew action and recovery label still give the button a name", async ({
+  baseURL,
+  page,
+}) => {
+  await page
+    .context()
+    .addCookies([{ name: "failure", url: new URL("/", baseURL).href, value: "translation" }]);
+  await page.goto("/he");
+  await expect(page.getByRole("button", { name: messages.Errors.failed })).toBeVisible();
+});
+
+for (const target of ["page", "layout"]) {
+  test(`Hebrew survives a ${target} failure and retry`, async ({ baseURL, page }) => {
+    await page
+      .context()
+      .addCookies([{ name: "failure", url: new URL("/", baseURL).href, value: target }]);
+    await page.goto("/he");
+    await expect(page.getByRole("heading", { name: "משהו השתבש" })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "he");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    if (target === "layout") await expect(page).toHaveTitle(`משהו השתבש · ${appName}`);
+    await checkAccessibility(page, `Hebrew ${target} error`);
+    await page.context().clearCookies({ name: "failure" });
+    await page.getByRole("button", { name: "נסה שוב" }).click();
+    await expect(page.getByRole("heading", { name: "Recovered" })).toBeVisible();
+    await expect(page).toHaveURL("/he");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  });
+}
+
 for (const target of ["page", "layout", "same title"]) {
   const sameTitle = target === "same title";
   const recoveredTitle = sameTitle ? appName : "Recovered";
