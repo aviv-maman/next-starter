@@ -139,7 +139,7 @@ export default async function AdminUserPage({
         </dd>
         <dt>{t("Account.userId")}</dt>
         <dd>
-          <code>{profile.id}</code>
+          <code dir="ltr">{profile.id}</code>
         </dd>
         <dt>{t("Admin.created")}</dt>
         <dd>{time(profile.createdAt)}</dd>

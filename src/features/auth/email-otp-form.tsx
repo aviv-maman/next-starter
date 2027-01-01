@@ -119,6 +119,7 @@ export const EmailOtpForm: FC<EmailOtpFormProps> = ({
             aria-describedby={feedbackId}
             autoComplete="email"
             defaultValue={state.email}
+            dir="ltr"
             name="email"
             readOnly={pending}
             required
@@ -134,6 +135,7 @@ export const EmailOtpForm: FC<EmailOtpFormProps> = ({
               ref={input}
               aria-describedby={feedbackId}
               autoComplete="one-time-code"
+              dir="ltr"
               inputMode="numeric"
               name="otp"
               pattern="[0-9]{6}"

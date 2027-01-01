@@ -17,7 +17,7 @@
     "test:auth": "node --test --test-isolation=none \"tests/auth/**/*.test.ts\"",
     "test:db": "node --conditions=react-server --test tests/database.test.ts",
     "test:e2e": "node scripts/check-browser.ts",
-    "test:unit": "node --conditions=react-server --test \"tests/unit/**/*.test.ts\"",
+    "test:unit": "node --conditions=react-server --test \"tests/unit/**/*.test.ts\" && node --test tests/messages.test.ts",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {

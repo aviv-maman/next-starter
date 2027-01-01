@@ -4,9 +4,9 @@ Start with three questions. Should a shared link reproduce this choice? Should t
 response reflect it? Should it follow the person to another browser? The answers can differ even for
 two settings called “language”.
 
-The [architecture guide](../01-architecture.md#language-and-navigation) describes the current
-English-only starter. The [roadmap](../09-roadmap.md#english-and-hebrew) schedules the changes
-below. Implement each choice with its feature.
+The [architecture guide](../01-architecture.md#language-and-navigation) describes how English and
+Hebrew URLs work today. The [roadmap](../09-roadmap.md#english-and-hebrew) schedules the browser and
+account preferences below. Implement each choice with its feature.
 
 ## What survives a reload?
 

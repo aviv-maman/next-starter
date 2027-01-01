@@ -25,6 +25,7 @@ export const BanFields: FC<BanFieldsProps> = ({
         <label htmlFor="reason">{reasonLabel}</label>{" "}
         <input
           autoComplete="off"
+          dir="auto"
           id="reason"
           maxLength={500}
           name="reason"

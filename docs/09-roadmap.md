@@ -166,9 +166,9 @@ When styling any variant, check these behaviors as the device settings change wi
 
 ## English and Hebrew
 
-Add right-to-left Hebrew (`he`) to the existing left-to-right English (`en`)
-[routing](01-architecture.md#language-and-navigation) before the next account security feature. Keep
-both languages working in every variant as account features are added.
+Keep [English and Hebrew routing](01-architecture.md#language-and-navigation) working in every
+variant as account features are added. Finish language switching and email before the next account
+security feature.
 
 ### Hebrew writing convention
 
@@ -191,7 +191,8 @@ Hebrew agreement with the subject when describing a result.
 
 Use five focused PRs. Check each change as it ships.
 
-1. Capture the English baseline. Add Hebrew catalogs, RTL rendering and translation validation.
+1. **Implemented.** [English baseline](skills.md#performance-review), Hebrew catalogs, RTL rendering
+   and [translation validation](../tests/messages.test.ts).
 2. Add the language switcher and persistent browser preference. Keep page language in the URL.
 3. **Plan account preferences before writing the migration.** After PR 2 merges, compare the
    [storage, session and sharing options](learning/preferences.md#how-should-the-account-page-load-preferences)
@@ -200,22 +201,13 @@ Use five focused PRs. Check each change as it ships.
 4. Carry the initiating language through sign-in codes, OAuth returns and authentication errors.
 5. Verify complete journeys in both languages, including accessibility and payload comparisons.
 
-### PR 1 research and scope
+### Maintaining both languages
 
-- Refresh the [English baseline](skills.md#performance-review) before editing the catalogs. The
-  snapshot at `876924d` predates the changes to client boundaries and account rendering.
-- At `932f599`, [en.json](../messages/en.json) has 156 messages and
-  [en-shared.json](../messages/en-shared.json) has three. Mirror them in `he.json` and
-  `he-shared.json`. Keep English as the [TypeScript source](../src/i18n/global.d.ts). Translate the
-  email templates now. PRs 3 and 4 select the language for delivery.
-- Add `he` and its RTL direction to [locales.ts](../src/i18n/locales.ts). Extend the
-  [explicit parallel imports](../src/i18n/request.ts) and the independent shared catalog map in
-  [global-error.tsx](../src/app/global-error.tsx). Keep the client provider limited to
-  `Accessibility` and `Errors`. Leave the switcher and cookie for PR 2.
+- Keep English as the [TypeScript source](../src/i18n/global.d.ts). Update both languages together,
+  including shared error messages and email templates. PRs 3 and 4 select the language for delivery.
 - Check [mixed-direction content](https://www.w3.org/International/questions/qa-html-dir) in
   context. Use `dir="auto"` for free text and `<bdi>` for inserted names. Verify the order of email
-  addresses, six-digit codes with a leading zero, invitation codes, IDs and file paths. In
-  `Home.description`, point Hebrew readers to `messages/he.json`.
+  addresses, six-digit codes with a leading zero, invitation codes, IDs and file paths.
 
 ### Requirements across the five PRs
 
@@ -275,24 +267,12 @@ each language without repeating the entire suite.
   Measure page data separately from bundles and explain which messages reach the browser. Keep the
   results for Step 9.
 
-**What should visitors see if a translation fails?** In a test fixture, remove a Hebrew button
-label, then separately omit a required formatting value. Distinguish `IntlErrorCode.MISSING_MESSAGE`
-from formatting errors. By default, next-intl logs the failure and displays the message key. Try
-[`getMessageFallback`][intl-errors] and check that the button keeps a meaningful visible and
-accessible name. Keep diagnostics out of the UI.
-
-In PR 1, evaluate English fallback for missing Hebrew messages separately from localized feedback
-for formatting failures. A missing argument can break the English version too. In next-intl 4.17.5,
-passing `{}` to a message requiring `{provider}` triggered `FORMATTING_ERROR`. Omitting the values
-argument entirely returned the literal placeholder without reporting an error. Check the rendered
-label in both cases.
-
-In a separate Hebrew fixture, remove `EmailOtp.email`. Verify that catalog validation catches the
-missing key and that the [home page](../src/app/[locale]/page.tsx) uses the translator's fallback
-when preparing the [email code form](../src/features/auth/email-otp-form.tsx). Render the sign-in
-form with the chosen fallback and check the email input's visible label and accessible name. If a
-label gains a plural or variable, format it with
-[next-intl](https://next-intl.dev/docs/usage/translations) and verify the rendered Hebrew. Keep
+**Translation failure checks.** When changing the
+[fallback policy](01-architecture.md#language-and-navigation), remove `EmailOtp.email` and
+`EmailOtp.request` from a disposable Hebrew catalog. Check that raw validation fails and the form
+still shows the English input and button labels with matching accessible names. Separately, try
+passing `{}` instead of the required provider. In next-intl 4.17.5 this triggered localized
+feedback, while omitting the values argument entirely displayed `{provider}` without an error. Keep
 [production reporting](#observability-and-error-recovery) separate.
 
 [intl-actions]:
@@ -433,13 +413,13 @@ without a monitoring account. Review the installed Next.js APIs before implement
 
 [vitals]: https://nextjs.org/docs/app/api-reference/functions/use-report-web-vitals
 
-**How do we notice translation failures?** Use [next-intl's `onError`][intl-errors] to report
-missing messages separately from formatting failures. Client Components inherit neither `onError`
-nor `getMessageFallback` from the [server request configuration](../src/i18n/request.ts). Define the
-callbacks in a Client Component wrapping `NextIntlClientProvider` for client messages. Repeat the
+**How do we notice translation failures in production?** The
+[shared handlers](../src/i18n/error-handling.ts) already distinguish missing messages from
+formatting errors in the console. When connecting [next-intl's `onError`][intl-errors] to
+monitoring, deduplicate reports from server rendering and hydration. Repeat the
 [translation checks](#english-and-hebrew) on a server-rendered page and in the accessibility menu.
-Verify consistent feedback and deduplicate reports. Record only the locale, error code and known
-message identifier. Exclude raw errors, message text and interpolation values.
+Record only the locale, error code and a known message identifier if available. Exclude raw errors,
+message text and interpolation values.
 
 **Does a failure cluster in one browser?** When investigating a compatibility issue, try
 [`userAgent()`](https://nextjs.org/docs/app/api-reference/functions/userAgent) on a synthetic

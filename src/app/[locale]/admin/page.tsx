@@ -38,6 +38,7 @@ export default async function AdminPage({
             autoCapitalize="none"
             autoComplete="off"
             defaultValue={search}
+            dir="auto"
             id="search"
             maxLength={128}
             name="search"

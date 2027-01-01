@@ -63,7 +63,7 @@ export default async function AccountPage({
         </dd>
         <dt>{t("Account.userId")}</dt>
         <dd>
-          <code>{user.id}</code>
+          <code dir="ltr">{user.id}</code>
         </dd>
       </dl>
       <SignInMethods error={error} session={session} />

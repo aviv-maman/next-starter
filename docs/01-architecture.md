@@ -40,10 +40,11 @@ earlier and why native forms need a separate check with JavaScript disabled.
 
 ## Language and navigation
 
-Page URLs always start with a language, such as `/en/account`. English is the only enabled language.
-For an unprefixed page, [Proxy](../src/proxy.ts) uses the browser's language preferences and falls
-back to English. An explicit prefix takes precedence. A bookmark preserves the language. Opening `/`
-negotiates again. The starter sets no language cookie.
+Page URLs start with a language, such as `/en/account` or `/he/account`. The server sets the
+document direction to left-to-right for English and right-to-left for Hebrew. For an unprefixed
+page, [Proxy](../src/proxy.ts) uses the browser's language preferences and falls back to English. An
+explicit prefix takes precedence. A bookmark preserves the language. Opening `/` negotiates again.
+The starter sets no language cookie.
 
 Define the supported languages, default language and text directions in
 [locales.ts](../src/i18n/locales.ts). Register each page in [routing.ts](../src/i18n/routing.ts) and
@@ -63,7 +64,21 @@ Register each locale in `MESSAGE_LOADERS` in the [request configuration](../src/
 Use literal import paths so the build includes only the intended message files. Each loader reads
 `messages/{locale}-shared.json` and `messages/{locale}.json` in parallel after locale validation.
 Keep their top-level namespaces distinct. The English files define the message keys and arguments
-for TypeScript.
+for TypeScript. Keep one level of keys inside each namespace. Hebrew requests load English in
+parallel on the server and fill missing keys before formatting. This preserves variables, rich text
+and accessible labels. The [catalog tests](../tests/messages.test.ts) check the raw files first so
+fallbacks cannot hide an incomplete translation. `npm run test:unit` runs these tests under plain
+Node.js because the `react-server` entry point of next-intl expects a Next.js runtime.
+
+The server and browser use the [same error handlers](../src/i18n/error-handling.ts). Once English
+fallbacks are applied, next-intl warns about unresolved messages and logs other failures as errors.
+Diagnostics contain only the locale and error code. A failed translation displays the plain
+`Errors.failed` label without calling the translator again. The server checks the merged catalog
+before passing recovery labels to the client. The global error page can run without the layout, so
+it [checks the shared catalog directly](../src/i18n/error-messages.ts). Each missing, blank or
+formatted recovery label falls back to its English equivalent. Keep both labels plain text.
+Switching to English cannot supply a missing argument. Keep translator calls typed because omitting
+the entire values argument can leave a literal placeholder without triggering the error handler.
 
 Pages get the locale from
 [`next/root-params`](https://nextjs.org/docs/app/api-reference/functions/next-root-params). Server
@@ -81,7 +96,11 @@ The [root layout](../src/app/[locale]/layout.tsx) renders
 the server. Pass only the
 [messages needed by Client Components](https://next-intl.dev/docs/environments/server-client-components#option-3-providing-individual-messages)
 to this provider. The accessibility menu uses `Accessibility` and the page error boundary uses
-`Errors`. Keep other page translations on the server.
+`Errors`. Keep other page translations on the server. The nested
+[IntlErrorProvider](../src/i18n/intl-error-provider.tsx) reuses these messages and the existing
+formats. It sets the locale explicitly and creates the
+[callbacks](https://next-intl.dev/docs/usage/configuration#error-handling) in the client module
+because React cannot serialize them as props.
 
 When the server knows which operation a form offers, pass
 [translated labels](https://next-intl.dev/docs/environments/server-client-components) as props. The
