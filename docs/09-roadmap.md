@@ -170,6 +170,25 @@ Add right-to-left Hebrew (`he`) to the existing left-to-right English (`en`)
 [routing](01-architecture.md#language-and-navigation) before the next account security feature. Keep
 both languages working in every variant as account features are added.
 
+### Hebrew writing convention
+
+Address the reader in **masculine singular** throughout the UI, accessible labels, instructions,
+errors and email. Follow the grammatical role of the English source. Translate commands as
+imperative verbs, keep noun labels as nouns and preserve the tense of status messages. Use normal
+Hebrew agreement with the subject when describing a result.
+
+| English source      | Hebrew          | Role       |
+| ------------------- | --------------- | ---------- |
+| Save display name   | שמור שם תצוגה   | Command    |
+| Send sign-in code   | שלח קוד כניסה   | Command    |
+| Try again           | נסה שוב         | Command    |
+| Sign out            | התנתק           | Command    |
+| Display name        | שם תצוגה        | Noun label |
+| My account          | החשבון שלי      | Heading    |
+| Display name saved. | שם התצוגה נשמר. | Result     |
+
+### Implementation order
+
 Use five focused PRs. Check each change as it ships.
 
 1. Capture the English baseline. Add Hebrew catalogs, RTL rendering and translation validation.
@@ -180,6 +199,25 @@ Use five focused PRs. Check each change as it ships.
    the account setting, persistence and its first use in security notifications.
 4. Carry the initiating language through sign-in codes, OAuth returns and authentication errors.
 5. Verify complete journeys in both languages, including accessibility and payload comparisons.
+
+### PR 1 research and scope
+
+- Refresh the [English baseline](skills.md#performance-review) before editing the catalogs. The
+  snapshot at `876924d` predates the changes to client boundaries and account rendering.
+- At `932f599`, [en.json](../messages/en.json) has 156 messages and
+  [en-shared.json](../messages/en-shared.json) has three. Mirror them in `he.json` and
+  `he-shared.json`. Keep English as the [TypeScript source](../src/i18n/global.d.ts). Translate the
+  email templates now. PRs 3 and 4 select the language for delivery.
+- Add `he` and its RTL direction to [locales.ts](../src/i18n/locales.ts). Extend the
+  [explicit parallel imports](../src/i18n/request.ts) and the independent shared catalog map in
+  [global-error.tsx](../src/app/global-error.tsx). Keep the client provider limited to
+  `Accessibility` and `Errors`. Leave the switcher and cookie for PR 2.
+- Check [mixed-direction content](https://www.w3.org/International/questions/qa-html-dir) in
+  context. Use `dir="auto"` for free text and `<bdi>` for inserted names. Verify the order of email
+  addresses, six-digit codes with a leading zero, invitation codes, IDs and file paths. In
+  `Home.description`, point Hebrew readers to `messages/he.json`.
+
+### Requirements across the five PRs
 
 - Use `/en/account` and `/he/account`. Keep route names shared. Enable a persistent next-intl locale
   cookie with a one-year lifetime. Follow the
@@ -203,14 +241,19 @@ Use five focused PRs. Check each change as it ships.
   Include a localized title, heading and retry action. Check
   [page errors and missing pages](https://next-intl.dev/docs/environments/error-files) too.
 
+### Verification
+
 Use the existing [test suites](05-delivery.md#development-commands) with real
 [next-intl messages](https://next-intl.dev/docs/environments/testing). Cover representative flows in
 each language without repeating the entire suite.
 
-- **Node.js** — Compare catalog keys and ICU arguments. Format representative dates, numbers and
-  plurals in both languages and check for formatting errors. In each `Account.sessionTimes`
-  translation, require the `signedIn` and `expires` rich-text tags exactly once each, in either
-  order. Check that missing and duplicate tags fail validation.
+- **Node.js** — Compare the original catalog keys, ICU syntax and arguments before applying
+  fallbacks. Test dates, numbers and the Hebrew plural forms in `Admin.days` with 1, 2 and 7 (`one`,
+  `two`, `other`). In a next-intl 4.17.5 probe, `t.rich` accepted missing and duplicate timestamp
+  tags without errors. Require `signedIn` and `expires` exactly once each in `Account.sessionTimes`,
+  in either order. Test both failure cases. Compare the existing Node tests with
+  [catalog validation tools](https://next-intl.dev/docs/workflows/messages) before proposing a
+  dependency.
 - **HTTP** — With no saved preference and Hebrew preferred in
   [`Accept-Language`](https://next-intl.dev/docs/routing/middleware#locale-detection), check that
   `/` redirects to `/he` and `/en` stays in English. With only an unsupported language such as `fr`,
@@ -228,10 +271,9 @@ each language without repeating the entire suite.
 - **Authentication** — Complete a Hebrew sign-in with an English browser preference. Check the
   destination and the subject and body of the captured email. Verify that the sign-in and expiry
   times read correctly in RTL on both account and admin pages and retain their ISO values.
-- **Performance** — Before adding Hebrew, check the [English baseline](skills.md#performance-review)
-  and refresh it if the code or tools have changed. Compare the same routes in both languages after
-  localization. Measure page data separately from bundles and explain which messages reach the
-  browser. Keep the results for Step 9.
+- **Performance** — Compare the same routes in both languages against the refreshed baseline.
+  Measure page data separately from bundles and explain which messages reach the browser. Keep the
+  results for Step 9.
 
 **What should visitors see if a translation fails?** In a test fixture, remove a Hebrew button
 label, then separately omit a required formatting value. Distinguish `IntlErrorCode.MISSING_MESSAGE`
@@ -239,9 +281,11 @@ from formatting errors. By default, next-intl logs the failure and displays the 
 [`getMessageFallback`][intl-errors] and check that the button keeps a meaningful visible and
 accessible name. Keep diagnostics out of the UI.
 
-Decide during Hebrew implementation whether to supply English for missing messages when loading the
-catalog. Compare this with localized fallback text for unexpected failures. Check the original
-catalogs before merging any defaults so missing keys and mismatched placeholders still fail tests.
+In PR 1, evaluate English fallback for missing Hebrew messages separately from localized feedback
+for formatting failures. A missing argument can break the English version too. In next-intl 4.17.5,
+passing `{}` to a message requiring `{provider}` triggered `FORMATTING_ERROR`. Omitting the values
+argument entirely returned the literal placeholder without reporting an error. Check the rendered
+label in both cases.
 
 In a separate Hebrew fixture, remove `EmailOtp.email`. Verify that catalog validation catches the
 missing key and that the [home page](../src/app/[locale]/page.tsx) uses the translator's fallback
