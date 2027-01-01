@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { chromium, expect, firefox, type Page, webkit } from "@playwright/test";
 import { connect } from "drizzle-orm/postgres";
 import messages from "../../messages/en.json" with { type: "json" };
+import hebrew from "../../messages/he.json" with { type: "json" };
 import { checkAccessibility } from "../accessibility.ts";
 import { browserURL } from "../env.ts";
 import { startPostgres } from "../postgres.ts";
@@ -46,6 +47,26 @@ test("personal session management", async (t) => {
         });
         await run();
       });
+
+    await scenario(
+      "switching languages clears Server Action feedback and keeps the account",
+      async () => {
+        const page = await browser.newPage(options());
+        await signInDirectly(page, "alex");
+        const name = page.getByRole("textbox", { name: labels.name });
+        const saved = await name.inputValue();
+        await name.fill("   ");
+        await button(page, labels.save).click();
+        await expect(name).toHaveAccessibleDescription(labels.invalidName);
+
+        await page.getByRole("link", { name: "עברית" }).click();
+        await expect(page).toHaveURL("/he/account");
+        const translated = page.getByRole("textbox", { name: hebrew.Account.name });
+        await expect(translated).toHaveValue(saved);
+        await expect(translated).not.toHaveAttribute("aria-invalid", "true");
+        await expect(page.getByText(labels.invalidName)).toHaveCount(0);
+      },
+    );
 
     await scenario("signs out one session and then all others", async () => {
       const first = await browser.newPage({ ...options(), userAgent: "Synthetic session browser" });

@@ -251,6 +251,27 @@ Check whether saving one task unnecessarily delays an unrelated task. A server s
 [provider]:
   https://nextjs.org/docs/app/getting-started/server-and-client-components#context-providers
 
+## Protecting unsaved changes
+
+The next navigation exercise starts with the display name and administration forms. Each form knows
+the last saved value. Compare edits with that value, including after a failed save that makes the
+rejected draft the field's new default. Reverting an edit should clear its warning. Saving one form
+must leave another form's warning intact. Keep codes and confirmations out of draft storage.
+
+- For a full-page language switch, a typed URL, reload or tab close, attach
+  [`beforeunload`](https://developer.mozilla.org/en-US/docs/Web/API/Window/beforeunload_event) only
+  while edits are unsaved. The browser controls the wording and may skip the warning on mobile.
+- For client-side links, evaluate
+  [`onNavigate` and React Context](https://nextjs.org/docs/app/api-reference/components/link#blocking-navigation).
+  Share which forms have unsaved edits. Keep field values with their owners. Check that opening a
+  new tab and following an anchor on the same page leave the editor alone.
+- Test Cancel and Leave, successful and rejected saves, sign-out, session replacement and expired
+  access. A full-page redirect after sign-out can also trigger a warning. Avoid trapping someone on
+  a stale account page or carrying a draft into another account.
+- Test Back and Forward separately. Same-document history changes can bypass both warnings. For long
+  edits, plan [private draft recovery](tasks.md#4-save-private-drafts). Next.js
+  [Draft Mode](tasks.md#when-would-nextjs-draft-mode-help) serves a different purpose.
+
 ## When would a library help?
 
 Start with native controls and React Actions. A component library can change who owns a field. In

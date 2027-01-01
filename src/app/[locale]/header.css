@@ -1,0 +1,17 @@
+.site-header {
+  > nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5em;
+  }
+
+  a,
+  label {
+    display: block;
+    inline-size: fit-content;
+  }
+
+  :is(a, summary, label, select, button) {
+    min-block-size: 24px;
+  }
+}
