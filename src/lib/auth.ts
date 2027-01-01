@@ -24,7 +24,7 @@ import { findInvitationId, redeemInvitation } from "../db/invitations.ts";
 import * as schema from "../db/schema/auth.ts";
 import { recordSecurityEvent } from "../db/security-events.ts";
 import { validateRuntimeEnv } from "../env.ts";
-import { DEFAULT_LOCALE } from "../i18n/locales.ts";
+import { AUTH_LOCALE_HEADER, DEFAULT_LOCALE, LOCALES, type Locale } from "../i18n/locales.ts";
 import { notifySignInMethodAdded, sendEmail } from "./email.ts";
 
 const env = validateRuntimeEnv(process.env);
@@ -37,16 +37,23 @@ const adminPlugin = admin({
   roles: { user: userAc },
 });
 
+function getEmailLocale(headers?: Headers): Locale {
+  const language = headers?.get(AUTH_LOCALE_HEADER);
+
+  return LOCALES.find((locale) => locale === language) ?? DEFAULT_LOCALE;
+}
+
 const emailPlugin = emailOTP({
   disableSignUp: env.REGISTRATION_MODE === "closed",
-  async sendVerificationOTP({ email, otp, type }) {
+  async sendVerificationOTP({ email, otp, type }, ctx) {
+    const locale = getEmailLocale(ctx?.headers);
     // Only load Next.js request APIs inside the app. The CLI also loads this module in Node.
     const { after } = await import("next/server");
     // Keep SMTP latency out of the public response.
     after(async () => {
       try {
         const { getTranslations } = await import("next-intl/server");
-        const t = await getTranslations({ locale: DEFAULT_LOCALE, namespace: "Email" });
+        const t = await getTranslations({ locale, namespace: "Email" });
         const connect = type === "email-verification";
         await sendEmail({
           subject: connect ? t("connectSubject") : t("signInSubject"),
@@ -339,7 +346,10 @@ export const auth = betterAuth({
               throw new APIError("FORBIDDEN", { code: "SESSION_NOT_FRESH" });
             }
             const { getTranslations } = await import("next-intl/server");
-            const t = await getTranslations({ locale: DEFAULT_LOCALE, namespace: "Email" });
+            const t = await getTranslations({
+              locale: getEmailLocale(request.headers),
+              namespace: "Email",
+            });
 
             return { data: { emailOtpEnabled: true, name: t("defaultName") } };
           }

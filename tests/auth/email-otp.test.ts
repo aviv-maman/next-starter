@@ -68,7 +68,12 @@ test("email codes and security notifications through a loopback SMTP receiver", 
     ok(header);
     equal(message.match(subjectHeader)?.[0], header);
 
-    return message;
+    // Nodemailer uses base64 for Hebrew and soft line breaks for the ASCII code emails.
+    const body = message.slice(message.indexOf("\n\n") + 2);
+
+    return /^Content-Transfer-Encoding: base64$/im.test(message)
+      ? Buffer.from(body, "base64").toString("utf8")
+      : body.replace(/=\n/g, "");
   };
   const checkNotice = async (email: string, method: string): Promise<void> => {
     const subject = messages.Email.methodAddedSubject.replace("{app}", shared.Common.appName);
@@ -77,8 +82,7 @@ test("email codes and security notifications through a loopback SMTP receiver", 
   };
   const checkHebrewNotice = async (email: string, method: string): Promise<void> => {
     const subject = hebrew.Email.methodAddedSubject.replace("{app}", shared.Common.appName);
-    const notice = await readMail(email, subject);
-    const body = Buffer.from(notice.split("\n\n")[1] ?? "", "base64").toString("utf8");
+    const body = await readMail(email, subject);
     ok(body.includes(`נוסף אמצעי כניסה לחשבון שלך: ${method}.`));
   };
   const saveHebrewEmailLanguage = async (page: Page): Promise<void> => {
@@ -91,10 +95,13 @@ test("email codes and security notifications through a loopback SMTP receiver", 
   const readCode = async (
     email: string,
     subject: string = messages.Email.signInSubject,
+    expectedBody?: string,
   ): Promise<string> => {
     const message = await readMail(email, subject);
     const code = /\b(\d{6})\b/.exec(message)?.[1];
     ok(code);
+    // Keep the code out of assertion diagnostics.
+    if (expectedBody) ok(message.trim() === expectedBody.replace("{otp}", code));
 
     return code;
   };
@@ -136,22 +143,76 @@ test("email codes and security notifications through a loopback SMTP receiver", 
     },
   );
 
-  await t.test("linking email on an English page sends the saved Hebrew alert", async (subtest) => {
-    await using server = new AsyncDisposableStack();
-    await startWithGitHub(server, "open", emailOptions);
-    await using visitor = await browser.newPage({ baseURL: origin });
-    subtest.after(() => {
-      query(`DELETE FROM "user" WHERE email = '${alex}'`);
+  await t.test(
+    "Hebrew registration, resend and reauthentication follow the page",
+    async (subtest) => {
+      await using server = new AsyncDisposableStack();
+      await start(server, "open", emailOptions);
+      await using visitor = await browser.newPage({ baseURL: origin, locale: "en-US" });
+      const address = "reader@example.com";
+      const { Email, EmailOtp } = hebrew;
+      const field = visitor.getByLabel(EmailOtp.code);
+      const click = (name: string): Promise<void> => visitor.getByRole("button", { name }).click();
+      const read = (): Promise<string> => readCode(address, Email.signInSubject, Email.signInBody);
+      subtest.after(() => {
+        query(`DELETE FROM "user" WHERE email = '${address}';
+        DELETE FROM verification WHERE identifier = 'sign-in-otp-${address}'`);
+      });
+
+      await visitor.goto("/he");
+      // Another tab can change the cookie while this page stays in Hebrew.
+      await visitor.context().addCookies([{ name: "NEXT_LOCALE", url: origin, value: "en" }]);
+      await visitor.getByLabel(EmailOtp.email).fill(address);
+      await click(EmailOtp.request);
+      const first = await read();
+      await field.fill(first === "000000" ? "000001" : "000000");
+      await click(EmailOtp.confirm);
+      await expect(visitor.getByText(EmailOtp.failed)).toBeVisible();
+      query(`UPDATE verification SET created_at = created_at - interval '1 minute'
+        WHERE identifier = 'sign-in-otp-${address}'`);
+      await click(EmailOtp.resend);
+      await field.fill(await read());
+      await click(EmailOtp.confirm);
+      await expect(visitor).toHaveURL("/he/account");
+      await expect(visitor.getByLabel(hebrew.Account.name)).toHaveValue(Email.defaultName);
+
+      query("UPDATE session SET created_at = created_at - interval '15 minutes'");
+      await visitor.reload();
+      await click(EmailOtp.reauthenticate);
+      await field.fill(await read());
+      await click(EmailOtp.confirm);
+      await expect(visitor.getByText(hebrew.Account.noOtherSessions)).toBeVisible();
+      await expect(visitor).toHaveURL("/he/account");
+    },
+  );
+
+  for (const locale of ["en", "he"] as const) {
+    const title =
+      locale === "en"
+        ? "linking email on an English page sends the saved Hebrew alert"
+        : "a Hebrew connection code leaves the default security alert in English";
+    await t.test(title, async (subtest) => {
+      await using server = new AsyncDisposableStack();
+      await startWithGitHub(server, "open", emailOptions);
+      await using visitor = await browser.newPage({ baseURL: origin, locale: "en-US" });
+      const { Email, EmailOtp } = locale === "en" ? messages : hebrew;
+      subtest.after(() => {
+        query(`DELETE FROM "user" WHERE email = '${alex}'`);
+      });
+      await signInDirectly(visitor, "alex");
+      if (locale === "en") await saveHebrewEmailLanguage(visitor);
+      else await visitor.goto("/he/account");
+
+      await visitor.getByRole("button", { name: EmailOtp.connect }).click();
+      const otp = await readCode(alex, Email.connectSubject, Email.connectBody);
+      await visitor.getByLabel(EmailOtp.code).fill(otp);
+      await visitor.getByRole("button", { name: EmailOtp.verify }).click();
+      await expect(visitor.getByText(EmailOtp.method, { exact: true })).toBeVisible();
+      await expect(visitor).toHaveURL(`/${locale}/account`);
+      if (locale === "en") await checkHebrewNotice(alex, hebrew.EmailOtp.method);
+      else await checkNotice(alex, messages.EmailOtp.method);
     });
-    await signInDirectly(visitor, "alex");
-    await saveHebrewEmailLanguage(visitor);
-    await visitor.getByRole("button", { name: EmailOtp.connect }).click();
-    const otp = await readCode(alex, messages.Email.connectSubject);
-    await visitor.getByLabel(EmailOtp.code).fill(otp);
-    await visitor.getByRole("button", { name: EmailOtp.verify }).click();
-    await expect(visitor.getByText(EmailOtp.method, { exact: true })).toBeVisible();
-    await checkHebrewNotice(alex, hebrew.EmailOtp.method);
-  });
+  }
 
   await t.test("only an eligible new user can redeem an invitation and sign in once", async () => {
     await using server = new AsyncDisposableStack();
@@ -179,7 +240,13 @@ test("email codes and security notifications through a loopback SMTP receiver", 
     equal((await page.request.post(send, { data, headers })).status(), 429);
     const invitation = randomBytes(32).toString("base64url");
     query(`INSERT INTO invitation (code_hash) VALUES ('${hash("sha256", invitation)}')`);
-    const invited = { "invitation-code": invitation, origin, "x-forwarded-for": "192.0.2.6" };
+    // An unsupported locale still delivers the default English code.
+    const invited = {
+      "invitation-code": invitation,
+      origin,
+      "x-auth-locale": "fr",
+      "x-forwarded-for": "192.0.2.6",
+    };
     const requests = await Promise.all([
       page.request.post(send, { data, headers: invited }),
       page.request.post(send, { data: { ...data, email: email.toUpperCase() }, headers: invited }),
@@ -299,8 +366,12 @@ test("email codes and security notifications through a loopback SMTP receiver", 
     await startWithGitHub(server, "open", emailOptions);
     const data = { email: alex, type: "sign-in" };
     const headers = { origin };
-    await page.request.post(send, { data, headers });
-    const otp = await readCode(alex);
+    // Without X-Auth-Locale, code emails use English even when both browser hints prefer Hebrew.
+    await page.request.post(send, {
+      data,
+      headers: { "accept-language": "he", cookie: "NEXT_LOCALE=he", origin },
+    });
+    const otp = await readCode(alex, messages.Email.signInSubject, messages.Email.signInBody);
     await signInDirectly(page, "alex");
     await expect(button(EmailOtp.connect)).toBeVisible();
     const id = query("SELECT id FROM session");

@@ -2,6 +2,7 @@ export const LOCALES = ["en", "he"] as const;
 export type Locale = (typeof LOCALES)[number];
 
 export const DEFAULT_LOCALE = "en" satisfies Locale;
+export const AUTH_LOCALE_HEADER = "x-auth-locale";
 export const URL_LOCALE_HEADER = "x-url-locale";
 
 export const LANGUAGE_NAMES = {

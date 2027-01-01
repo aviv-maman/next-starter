@@ -2,6 +2,7 @@
 import { type FC, useActionState, useEffect, useId, useRef, useState } from "react";
 import Image from "next/image";
 import { useLocale } from "next-intl";
+import { AUTH_LOCALE_HEADER } from "@/i18n/locales";
 import { getPathname, useRouter } from "@/i18n/navigation";
 import { linkSocial, signIn, signOut } from "@/lib/auth-client";
 import { type AccountEmailOptions, EmailOtpForm, type SignInEmailOptions } from "./email-otp-form";
@@ -176,7 +177,7 @@ export const AuthForm: FC<AuthFormProps> = ({
       {email && props.operation !== "sign-out" && (
         <EmailOtpForm
           formId={formId}
-          headers={headers}
+          headers={{ ...headers, [AUTH_LOCALE_HEADER]: locale }}
           onInvalidInvitation={setInvitationError}
           operation={props.operation}
           options={email}

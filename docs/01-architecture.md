@@ -100,8 +100,13 @@ the entire values argument can leave a literal placeholder without triggering th
 Pages get the locale from
 [`next/root-params`](https://nextjs.org/docs/app/api-reference/functions/next-root-params). Server
 Actions and Route Handlers cannot read root parameters. Forms submit the current locale as a hidden
-field. Actions validate it against the supported languages. The authentication API uses the default
-locale for email.
+field. Actions validate it against the supported languages.
+
+The email code form sends the current page language in `X-Auth-Locale` because `/api/auth` has no
+locale prefix. The server accepts only [supported locales](../src/i18n/locales.ts) and falls back to
+English for missing or invalid values. It captures the locale before scheduling delivery. The header
+controls wording only. [Security alerts](04-authentication.md#security-notifications) use the
+recipient's saved preference independently of the request.
 
 Use `format.dateTime(date, "utcTimestamp")` to display account and security timestamps in UTC across
 pages and email. Define shared formats in the request configuration.

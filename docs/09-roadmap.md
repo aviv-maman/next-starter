@@ -213,17 +213,20 @@ Use five focused language PRs. Check each change as it ships.
    [Language switching and browser preference](01-architecture.md#language-and-navigation). The URL
    determines the page language. Switching languages currently discards unsaved edits without a
    warning. Address this in [Step 5](#step-5-forms-and-validation) after the task editor exists.
-3. **Plan account preferences before writing the migration.** Compare the
-   [storage, session and sharing options](learning/preferences.md#how-should-the-account-page-load-preferences)
-   using the email language setting. Discuss the evidence and agree on the design. Then implement
-   the account setting, persistence and its first use in security notifications.
-4. Carry the initiating language through sign-in codes, OAuth returns and authentication errors.
+3. **Implemented.** Store the [account preference](03-database.md#account-preferences) for
+   [security notifications](04-authentication.md#security-notifications) separately from the
+   session. See the
+   [storage and loading comparison](learning/preferences.md#how-should-the-account-page-load-preferences).
+4. **Implemented.** Carry the initiating language through
+   [email codes](04-authentication.md#email-codes),
+   [OAuth returns and authentication errors](04-authentication.md#sign-in).
 5. Verify complete journeys in both languages, including accessibility and payload comparisons.
 
 ### Maintaining both languages
 
 - Keep English as the [TypeScript source](../src/i18n/global.d.ts). Update both languages together,
-  including shared error messages and email templates. PRs 3 and 4 select the language for delivery.
+  including shared error messages and email templates. Keep the account's notification language
+  independent of the page requesting an email code.
 - Check [mixed-direction content](https://www.w3.org/International/questions/qa-html-dir) in
   context. Use `dir="auto"` for free text and `<bdi>` for inserted names. Verify the order of email
   addresses, six-digit codes with a leading zero, invitation codes, IDs and file paths.
@@ -239,8 +242,9 @@ Use five focused language PRs. Check each change as it ships.
   [`dir` on the server-rendered document](https://www.w3.org/International/questions/qa-html-dir).
   Use logical CSS properties. Isolate mixed-direction names, email addresses, codes and identifiers.
 - Translate page titles, forms, validation and status messages, accessibility controls, account and
-  admin screens, and transactional email. Carry the validated initiating language through OAuth and
-  immediate email codes. Use locale-aware dates, numbers and plurals.
+  admin screens, and transactional email. Preserve the form's localized success and error URLs in
+  OAuth state. For email codes, check `X-Auth-Locale` against the supported languages and fall back
+  to English. Use locale-aware dates, numbers and plurals.
 - Add the [account preferences table](learning/preferences.md#when-do-we-add-a-table) with an
   explicit email language setting. Use it first for
   [security notifications](04-authentication.md#security-notifications) when someone connects a

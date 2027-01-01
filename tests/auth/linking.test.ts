@@ -3,6 +3,7 @@ import { hash, randomBytes } from "node:crypto";
 import { test } from "node:test";
 import { chromium, expect, type Locator, type Page } from "@playwright/test";
 import messages from "../../messages/en.json" with { type: "json" };
+import hebrew from "../../messages/he.json" with { type: "json" };
 import { browserURL } from "../env.ts";
 import { startPostgres } from "../postgres.ts";
 import { application, signInDirectly } from "./setup.ts";
@@ -95,6 +96,70 @@ test("Google and GitHub share an account only after an explicit connection", asy
     equal(query("SELECT count(*) FROM account"), count);
     equal(query("SELECT count(*) FROM session"), "0");
   };
+
+  await t.test(
+    "OAuth returns to the initiating Hebrew page even with an English cookie",
+    async () => {
+      await using server = new AsyncDisposableStack();
+      await start(server, "open");
+      await using page = await browser.newPage({ baseURL: origin, locale: "en-US" });
+      let identity = "sam-unverified";
+      await mockProviders(page, () => identity);
+      const { Account, Home } = hebrew;
+      const signIn = button(page, Home.signIn.replace("{provider}", "Google"));
+      const connect = button(page, Account.connect.replace("{provider}", "GitHub"));
+      const reauthenticate = button(page, Account.reauthenticate.replace("{provider}", "Google"));
+      const section = page.getByRole("region", { name: Account.methods });
+      const preferEnglish = (): Promise<void> =>
+        page.context().addCookies([{ name: "NEXT_LOCALE", url: origin, value: "en" }]);
+
+      await page.goto("/he");
+      await preferEnglish();
+      await signIn.click();
+      await expect(page).toHaveURL(
+        (url) => url.pathname === "/he" && url.searchParams.get("error") === "email_not_verified",
+      );
+      await expect(page.getByRole("status")).toHaveText(Home.unverified);
+      identity = "sam";
+      await preferEnglish();
+      await signIn.click();
+      await expect(page).toHaveURL("/he/account");
+
+      identity = "alex";
+      await preferEnglish();
+      await connect.click();
+      await expect(section.getByRole("status")).toHaveText(Account.emailMismatch);
+      identity = "sam";
+      await preferEnglish();
+      await connect.click();
+      await expect(section.getByRole("listitem")).toHaveCount(2);
+      await expect(page).toHaveURL("/he/account");
+
+      query("UPDATE session SET created_at = created_at - interval '15 minutes'");
+      await page.reload();
+      await expect(reauthenticate).toBeVisible();
+      identity = "alex";
+      await preferEnglish();
+      await reauthenticate.click();
+      await expect(section.getByRole("status")).toHaveText(Account.reauthFailed);
+      identity = "sam";
+      await preferEnglish();
+      await reauthenticate.click();
+      await expect(page.getByText(Account.noOtherSessions)).toBeVisible();
+      await expect(page).toHaveURL("/he/account");
+    },
+  );
+
+  await t.test("a callback without state falls back to normal language negotiation", async () => {
+    await using server = new AsyncDisposableStack();
+    await start(server, "open");
+    await using page = await browser.newPage({ baseURL: origin, locale: "en-US" });
+    await page.context().addCookies([{ name: "NEXT_LOCALE", url: origin, value: "he" }]);
+    await page.goto("/api/auth/callback/github?error=access_denied");
+    await expect(page).toHaveURL("/he?error=state_not_found");
+    await expect(page.getByRole("status")).toHaveText(hebrew.Home.failed);
+    equal(query("SELECT count(*) FROM session"), "0");
+  });
 
   await t.test("Google first, verified invitation and explicit GitHub connection", async () => {
     await using server = new AsyncDisposableStack();

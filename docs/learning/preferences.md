@@ -62,11 +62,15 @@ Check [draft recovery](tasks.md#4-save-private-drafts) with two accounts in one 
    language. A cookie represents a recent browser preference. A shared link must never change the
    account's communication language.
 
-For an immediate sign-in code, carry the validated language of the initiating page through the
-request. For a background notification, read the recipient's saved communication language and fall
-back to English. Keep the two choices independent. Someone can read the site in Hebrew on a phone,
-English on a laptop and receive email in Hebrew on both. Switching a page in one tab should leave
-another tab's explicit URL alone.
+For [email codes](../04-authentication.md#email-codes), the form sends the page language in
+`X-Auth-Locale`. The server checks whether it supports that language. Any caller can set the header,
+so it cannot establish which page sent the request. A missing or unsupported value selects English
+even if the browser prefers Hebrew. [OAuth](../04-authentication.md#sign-in) carries the localized
+success and error URLs in its own state.
+
+For a background notification, read the recipient's saved communication language and fall back to
+English. Someone can read the site in Hebrew on a phone, English on a laptop and receive security
+alerts in Hebrew on both. Switching a page in one tab should leave another tab's explicit URL alone.
 
 ## Why a theme cookie?
 
@@ -85,10 +89,9 @@ language intact. Keep the existing browser-level accessibility controls availabl
 
 ## When do we add a table?
 
-During the third [Hebrew PR](../09-roadmap.md#english-and-hebrew), add an explicit email language
-setting for [security notifications](../04-authentication.md#security-notifications). The proposed
-design is an application-owned `user_preferences` table under the
-[Drizzle migration workflow](../03-database.md#migration-ownership). Start with two fields.
+The language for [security notifications](../04-authentication.md#security-notifications) needs to
+follow the account even when the owner is signed out. The application owns the
+[`user_preferences` table](../03-database.md#account-preferences) with two fields.
 
 - `user_id` is both the primary key and a foreign key to the user with `ON DELETE CASCADE`. This
   allows one row per user. The [primary key][constraints] already indexes this lookup.
@@ -108,8 +111,9 @@ should leave existing tasks untouched.
 
 ## How should the account page load preferences?
 
-The proposal for the third Hebrew PR is an authenticated server read and a small prop for the form.
-Agree on the design before writing the migration. Storage, loading and sharing are separate choices.
+The [email language section](../../src/app/[locale]/account/email-language.tsx) reads the preference
+after session verification and passes the saved choice to the form as a prop. Storage, loading and
+sharing are separate choices.
 
 ### Where does the value live?
 
@@ -194,9 +198,9 @@ For a [security notification](../04-authentication.md#security-notifications), p
 owner ID alongside the existing recipient address. Read the language in the scheduled delivery
 callback so a disabled mail transport adds no query. Test a Hebrew preference with an English page
 and no language cookie. If the lookup fails, report a sanitized diagnostic and try sending in
-English. Keep sign-in codes tied to the initiating page in the following language PR.
+English.
 
-Confirm the storage, fallback and refresh decisions before coding. Revisit sharing when
+Revisit sharing when
 [task estimates and rates](tasks.md#when-would-exchange-rates-need-a-subscription) give several
 components a reason to update together.
 
