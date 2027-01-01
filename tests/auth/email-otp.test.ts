@@ -5,6 +5,7 @@ import { createServer } from "node:net";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
 import { chromium, expect, type Locator, type Page } from "@playwright/test";
+import { connect } from "drizzle-orm/postgres";
 import { createTransport } from "nodemailer";
 import messages from "../../messages/en.json" with { type: "json" };
 import shared from "../../messages/en-shared.json" with { type: "json" };
@@ -21,7 +22,7 @@ const { Account, EmailOtp, Home } = messages;
 
 test("email codes and security notifications through a loopback SMTP receiver", async (t) => {
   await using resources = new AsyncDisposableStack();
-  const { query, runtime } = await startPostgres(resources);
+  const { migration, query, runtime } = await startPostgres(resources);
   const mail: string[] = [];
   // Check for late duplicates once the SMTP receiver has closed all its connections.
   t.after(() => equal(mail.length, 0, "Unexpected email"));
@@ -214,6 +215,110 @@ test("email codes and security notifications through a loopback SMTP receiver", 
     });
   }
 
+  await t.test(
+    "changing the sign-in address invalidates outstanding codes and keeps email access",
+    async (subtest) => {
+      await using server = new AsyncDisposableStack();
+      await start(server, "open", emailOptions);
+      await using visitor = await browser.newPage({ baseURL: origin });
+      const old = "original@example.org";
+      const newEmail = "new-address@example.org";
+      const headers = { origin };
+      const request = "/api/auth/email-otp/request-email-change";
+      const confirm = "/api/auth/email-otp/change-email";
+      subtest.after(() => {
+        query(`DELETE FROM "user" WHERE email IN ('${old}', '${newEmail}');
+        DELETE FROM verification WHERE identifier LIKE '%@example.org'`);
+      });
+      const login = async (email: string): Promise<void> => {
+        const data = { email, type: "sign-in" };
+        equal(
+          (
+            await visitor.request.post(send, {
+              data,
+              headers: { origin, "x-forwarded-for": "192.0.2.61" },
+            })
+          ).status(),
+          200,
+        );
+        const response = await visitor.request.post(verify, {
+          data: { email, otp: await readCode(email) },
+          headers,
+        });
+        equal(response.status(), 200);
+      };
+      await login(old);
+      const owner = query('SELECT id FROM "user"');
+      const current = { "expected-session-id": query("SELECT id FROM session"), origin };
+      const post = async (path: string, otp?: string): Promise<number> =>
+        (await visitor.request.post(path, { data: { newEmail, otp }, headers: current })).status();
+      equal(await post(request), 200);
+      const proof = await readCode(old, messages.Email.currentSubject, messages.Email.currentBody);
+      equal(await post(request, proof), 200);
+      const replacement = await readCode(
+        newEmail,
+        messages.Email.changeSubject,
+        messages.Email.changeBody,
+      );
+      equal(await post(request, proof), 400);
+      const issue = async (email: string): Promise<string> => {
+        equal(
+          (
+            await visitor.request.post(send, { data: { email, type: "sign-in" }, headers })
+          ).status(),
+          200,
+        );
+        return readCode(email);
+      };
+      const oldCode = await issue(old);
+      const newCode = await issue(newEmail);
+      const codes = "SELECT count(*) FROM verification WHERE identifier LIKE 'sign-in-otp-%'";
+      equal(query(codes), "2");
+      await using guest = await browser.newContext({ baseURL: origin });
+      const db = await connect({ ssl: false, url: migration });
+      resources.defer(() => db.end());
+      const { pending } = await db.transaction(async (tx) => {
+        await tx.query("SELECT pg_advisory_xact_lock(1581)");
+        const attempt = (email: string, otp: string) =>
+          guest.request.post(verify, {
+            data: { email, otp },
+            headers: { origin, "x-forwarded-for": "192.0.2.62", "x-test-pause-otp": "1" },
+          });
+        const pending = Promise.all([
+          attempt(newEmail, newCode),
+          attempt(old, oldCode === "000000" ? "000001" : "000000"),
+        ]);
+        const waiting =
+          "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND objid = 1581 AND NOT granted";
+        await expect.poll(() => query(waiting)).toBe("2");
+        equal(query(codes), "0");
+        equal(await post(confirm, replacement), 200);
+
+        return { pending };
+      });
+      const [signIn, wrongGuess] = await pending;
+      await readMail(old, messages.Email.changedSubject.replace("{app}", shared.Common.appName));
+      deepStrictEqual(
+        {
+          codes: query(codes),
+          original: query(
+            `SELECT count(*) FROM session WHERE id = '${current["expected-session-id"]}'`,
+          ),
+          sessions: query(`SELECT count(*) FROM session WHERE user_id = '${owner}'`),
+          signIn: signIn.status(),
+          wrongGuess: wrongGuess.status(),
+        },
+        { codes: "0", original: "1", sessions: "1", signIn: 400, wrongGuess: 400 },
+      );
+      await login(newEmail);
+      equal(query('SELECT id FROM "user"'), owner);
+      await visitor.goto("/en/account/activity");
+      await expect(
+        visitor.getByText(messages.SecurityActivity.changeEmail, { exact: false }),
+      ).toBeVisible();
+    },
+  );
+
   await t.test("only an eligible new user can redeem an invitation and sign in once", async () => {
     await using server = new AsyncDisposableStack();
     await start(server, "invitation", emailOptions);
@@ -377,7 +482,7 @@ test("email codes and security notifications through a loopback SMTP receiver", 
     const id = query("SELECT id FROM session");
     const owner = query("SELECT user_id FROM session");
     const login = await page.request.post(verify, { data: { email: alex, otp }, headers });
-    equal(login.status(), 403);
+    equal(login.status(), 400);
     equal(query("SELECT id FROM session"), id);
     const blocked = await page.request.post(send, { data, headers });
     deepStrictEqual(await blocked.json(), { success: true });
@@ -565,4 +670,135 @@ test("email codes and security notifications through a loopback SMTP receiver", 
         GRANT SELECT ON user_preferences TO starter_app`);
     }
   });
+
+  await t.test(
+    "changing email preserves provider identities with email sign-in disabled",
+    async () => {
+      const options = (address: string) => ({
+        baseURL: origin,
+        extraHTTPHeaders: { "x-forwarded-for": address },
+      });
+      await using visitor = await browser.newPage(options("192.0.2.51"));
+      await using other = await browser.newPage(options("192.0.2.52"));
+      query(`DELETE FROM "user" WHERE email = '${alex}';
+        INSERT INTO "user" (id, email, name, email_verified, email_otp_enabled)
+          VALUES ('smtp-owner', '${alex}', 'Alex', true, false);
+        INSERT INTO account (id, provider_id, account_id, user_id, updated_at) VALUES
+          ('smtp-github', 'github', '123', 'smtp-owner', now()),
+          ('smtp-google', 'google', 'alex', 'smtp-owner', now())`);
+      await signInDirectly(other, "alex");
+      const owner = query(`SELECT id FROM "user" WHERE email = '${alex}'`);
+      const otherId = query(
+        `SELECT id FROM session WHERE user_id = '${owner}' ORDER BY created_at DESC LIMIT 1`,
+      );
+      await signInDirectly(visitor, "alex");
+      const identities = `SELECT provider_id, account_id FROM account WHERE user_id = '${owner}' ORDER BY provider_id`;
+      const providers = ["github|123", "google|alex"];
+      deepStrictEqual(query(identities).split(/\r?\n/), providers);
+      const session = query(
+        `SELECT id FROM session WHERE user_id = '${owner}' AND id <> '${otherId}' ORDER BY created_at DESC LIMIT 1`,
+      );
+      const headers = { "expected-session-id": session, origin, "x-auth-locale": "he" };
+      const newEmail = "replacement@example.org";
+      const request = "/api/auth/email-otp/request-email-change";
+      const confirm = "/api/auth/email-otp/change-email";
+      const post = async (path: string, otp?: string, destination = newEmail): Promise<number> =>
+        (
+          await visitor.request.post(path, { data: { newEmail: destination, otp }, headers })
+        ).status();
+      const stale = { ...headers, "expected-session-id": otherId, "x-forwarded-for": "192.0.2.53" };
+      equal(
+        (await visitor.request.post(request, { data: { newEmail }, headers: stale })).status(),
+        403,
+      );
+      query(
+        `UPDATE session SET created_at = created_at - interval '15 minutes' WHERE id = '${session}'`,
+      );
+      equal(
+        (
+          await visitor.request.post(request, {
+            data: { newEmail },
+            headers: { ...headers, "x-forwarded-for": "192.0.2.54" },
+          })
+        ).status(),
+        403,
+      );
+      query(
+        `UPDATE session SET created_at = created_at + interval '15 minutes' WHERE id = '${session}'`,
+      );
+      equal(await post(request), 200);
+      const current = await readCode(alex, hebrew.Email.currentSubject, hebrew.Email.currentBody);
+      equal(await post(request, current, "different@example.org"), 400);
+      ok(
+        query(
+          "SELECT value FROM verification WHERE identifier LIKE 'email-verification-otp-%'",
+        ).endsWith(":1"),
+      );
+      equal(await post(request, current), 200);
+      const next = await readCode(newEmail, hebrew.Email.changeSubject, hebrew.Email.changeBody);
+      const saved = `SELECT email, email_verified, email_otp_enabled FROM "user" WHERE id = '${owner}'`;
+      equal(query(saved), `${alex}|t|f`);
+      equal(
+        (
+          await other.request.post(confirm, { data: { newEmail, otp: next }, headers: stale })
+        ).status(),
+        400,
+      );
+      equal(await post(confirm, next === "000000" ? "000001" : "000000"), 400);
+      const outstanding = "SELECT count(*) FROM verification WHERE id IN ('old-code', 'new-code')";
+      query(`INSERT INTO verification (id, identifier, value, expires_at) VALUES
+        ('old-code', 'sign-in-otp-${alex}', 'unused:0', now() + interval '5 minutes'),
+        ('new-code', 'sign-in-otp-${newEmail}', 'unused:0', now() + interval '5 minutes')`);
+
+      // Fail cleanup only after the plugin has consumed the code and updated the address.
+      query(`CREATE FUNCTION fail_cleanup() RETURNS trigger LANGUAGE plpgsql AS $fail$
+        BEGIN
+          IF EXISTS (SELECT FROM "user" WHERE email = '${newEmail}') THEN
+            RAISE EXCEPTION 'simulated verification cleanup failure';
+          END IF;
+          RETURN NULL;
+        END $fail$;
+        CREATE TRIGGER fail_cleanup BEFORE DELETE ON verification
+        FOR EACH STATEMENT EXECUTE FUNCTION fail_cleanup()`);
+      try {
+        const failure = await visitor.request.post(confirm, {
+          data: { newEmail, otp: next },
+          headers: { ...headers, "x-forwarded-for": "192.0.2.56" },
+        });
+        equal(failure.status(), 500);
+        equal(query(outstanding), "2");
+        equal(query(saved), `${alex}|t|f`);
+        equal(
+          query(
+            `SELECT count(*) FROM security_event WHERE action = 'changeEmail' AND user_id = '${owner}'`,
+          ),
+          "0",
+        );
+        equal(mail.length, 0);
+      } finally {
+        query("DROP TRIGGER fail_cleanup ON verification; DROP FUNCTION fail_cleanup()");
+      }
+      const outcomes = await Promise.all([post(confirm, next), post(confirm, next)]);
+      // The losing request can see a consumed code or an already changed owner.
+      equal(outcomes.filter((status) => status === 200).length, 1);
+      ok(outcomes.every((status) => [200, 400, 403].includes(status)));
+      equal(query(saved), `${newEmail}|t|f`);
+      equal(query(outstanding), "0");
+      deepStrictEqual(query(identities).split(/\r?\n/), providers);
+      equal(
+        query(
+          `SELECT count(*) FROM security_event WHERE action = 'changeEmail' AND user_id = '${owner}'`,
+        ),
+        "1",
+      );
+      const subject = messages.Email.changedSubject.replace("{app}", shared.Common.appName);
+      ok((await readMail(alex, subject)).includes("UTC"));
+      equal((await visitor.request.post(send)).status(), 404);
+      equal((await visitor.request.post(verify)).status(), 404);
+      await using returning = await browser.newPage(options("192.0.2.55"));
+      await signInDirectly(returning, "alex");
+      await expect(returning).toHaveURL("/en/account");
+      equal(query(saved), `${newEmail}|t|f`);
+    },
+  );
 });

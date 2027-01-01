@@ -63,20 +63,54 @@ requests arrive together. Better Auth also
 [limits](https://better-auth.com/docs/concepts/rate-limit) each code endpoint to three requests per
 IP per minute per process.
 
+A sign-in code is bound to the address and the user ID that owned it at issuance. A code for an
+unclaimed address can only register a new user and start that user's session. The server checks the
+user ID again before issuing a session. A failed guess can restore the attempt counter only while
+the address still has the same owner or remains unclaimed.
+
 The public request returns the same acknowledgement for eligible and ineligible addresses.
 [Next.js `after`](https://nextjs.org/docs/app/api-reference/functions/after) starts delivery after
 the response. Delivery is best effort. A server restart, timeout or SMTP failure can interrupt it.
 There is no automatic retry. Monitor delivery failures and verify the inbox during deployment.
 
-Only code requests, email sign-in and authenticated email connection are available over HTTP.
-Sign-in and connection codes serve separate purposes. The browser receives a success flag and uses
-the session cookie for access. Password resets and email changes stay disabled.
+The [HTTP route](../src/app/api/auth/[...all]/route.ts) allows code requests, email sign-in and
+authenticated email connection when email sign-in is enabled. SMTP also enables the two
+[address change endpoints](#email-address-changes). Each flow checks its own codes. The browser
+receives a success flag and uses the session cookie for access.
+
+### Email address changes
+
+The server requires [recent authentication](#recent-authentication), a verified account address and
+access to both inboxes. The account form is planned in the next PR. Losing the current inbox
+requires a separate recovery flow.
+
+1. Send `newEmail` to `POST /api/auth/email-otp/request-email-change` to receive a code at the
+   current address. Include the account page's `expected-session-id` header on every step.
+2. Repeat that request with the current inbox's `otp`. If the address is available, Better Auth
+   sends a second code to the new inbox. The server returns the same acknowledgement when another
+   account already owns the requested address.
+3. Send `newEmail` and the second `otp` to `POST /api/auth/email-otp/change-email`. The server
+   verifies the new address, saves it and invalidates outstanding sign-in and connection codes for
+   both addresses. Linked provider IDs and the user's email sign-in preference survive the change.
+
+The [handler](../src/lib/email-change.ts) uses
+[Better Auth's two-inbox verification](https://better-auth.com/docs/plugins/email-otp#change-email-with-otp).
+Both code messages use the page language. The current inbox shares a code slot with connecting email
+sign-in. Requesting a replacement can cancel the other operation. Each change code is bound to the
+initiating session, user and address pair. Restart from the current inbox if the session changes or
+a code expires.
+
+PostgreSQL locks the user and session and checks freshness again before each step. The final
+transaction consumes the code and updates the verified address together. A failed guess still counts
+toward the three-attempt limit. Codes expire after five minutes. Security activity records the
+change without storing either address. The previous inbox receives a best-effort notification in the
+account's saved language after commit.
 
 ### Recent authentication
 
 Once 15 minutes have passed since sign-in, you need to sign in again to connect a sign-in method,
-view your security activity, view or end other sessions, or make an administrative change. The
-server uses the original sign-in time and Better Auth's
+change your email address, view your security activity, view or end other sessions, or make an
+administrative change. The server uses the original sign-in time and Better Auth's
 [`freshAge`](https://better-auth.com/docs/concepts/session-management#session-freshness). Renewing a
 session leaves that time unchanged. You can still edit your display name, sign out of the current
 session and browse the administration directory if you have access.
@@ -131,7 +165,8 @@ an email at the provider leaves the link and the application's email address int
 ### Security notifications
 
 With [SMTP configured](06-configuration.md#optional-email-delivery), the starter emails the
-account's saved, verified address when someone connects GitHub, Google or email sign-in. The message
+account's previous verified address after an [email change](#email-address-changes). It also alerts
+the saved, verified address when someone connects GitHub, Google or email sign-in. That message
 names the new method, gives the time in UTC and explains what to do if the change was unexpected.
 Registration, sign-in, failed attempts and repeat confirmations send no alert.
 
@@ -220,9 +255,9 @@ visible until a session check or navigation. Reload to see sessions opened elsew
 
 Open **My account** and select **Recent security activity**. [Sign in again](#recent-authentication)
 if prompted. The [page](../src/app/[locale]/account/activity/page.tsx) shows up to 20 of your own
-events, newest first, with times in UTC. It records successful sign-ins, new sign-in methods,
-sign-outs and sessions you ended elsewhere. Signing in again creates a new entry. Ending all other
-sessions creates one entry.
+events, newest first, with times in UTC. It records successful sign-ins, new sign-in methods, email
+address changes, sign-outs and sessions you ended elsewhere. Signing in again creates a new entry.
+Ending all other sessions creates one entry.
 
 Failed attempts, automatic session renewals and administrator actions stay out of this list. History
 can have gaps if a write failed or [cleanup](03-database.md#event-retention) removed older events.
@@ -232,8 +267,7 @@ Check **Other active sessions** to see which sessions are still active.
 
 Use another connected method or recover access through the provider. Losing all connected methods
 can mean losing access to the application. Neither a recovery code nor an administrator can replace
-a linked GitHub or Google identity. The starter has no separate recovery flow, email changes or
-account deletion.
+a linked GitHub or Google identity. The starter has no separate recovery flow or account deletion.
 
 ### Sessions and abuse controls
 

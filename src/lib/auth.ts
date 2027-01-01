@@ -1,5 +1,6 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { createHmac, hash } from "node:crypto";
 import { runWithAdapter } from "@better-auth/core/context";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter/relations-v2";
 import type { GenericEndpointContext, Session } from "better-auth";
@@ -16,19 +17,21 @@ import { betterAuth } from "better-auth/minimal";
 import { admin } from "better-auth/plugins/admin";
 import { userAc } from "better-auth/plugins/admin/access";
 import { emailOTP } from "better-auth/plugins/email-otp";
-import { eq, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDb } from "../db/client.ts";
-import { canSendSignInCode, connectEmail } from "../db/email-otp.ts";
+import { connectEmail, emailOwner, lockCode } from "../db/email-otp.ts";
 import { findInvitationId, redeemInvitation } from "../db/invitations.ts";
 import * as schema from "../db/schema/auth.ts";
 import { recordSecurityEvent } from "../db/security-events.ts";
-import { validateRuntimeEnv } from "../env.ts";
+import { getEmailConfig, validateRuntimeEnv } from "../env.ts";
 import { AUTH_LOCALE_HEADER, DEFAULT_LOCALE, LOCALES, type Locale } from "../i18n/locales.ts";
-import { notifySignInMethodAdded, sendEmail } from "./email.ts";
+import { notifyAccountChange, sendEmailCode } from "./email.ts";
+import { changeAccountEmail } from "./email-change.ts";
 
 const env = validateRuntimeEnv(process.env);
 export const emailSignInEnabled = env.EMAIL_OTP_ENABLED;
+export const emailChangesEnabled = Boolean(getEmailConfig(process.env));
 
 const adminPlugin = admin({
   adminRoles: [],
@@ -43,29 +46,41 @@ function getEmailLocale(headers?: Headers): Locale {
   return LOCALES.find((locale) => locale === language) ?? DEFAULT_LOCALE;
 }
 
-const emailPlugin = emailOTP({
+function signInHash(email: string, owner: string | null, otp: string): string {
+  const digest = createHmac("sha256", env.BETTER_AUTH_SECRET)
+    .update(JSON.stringify(["sign-in", email, owner, otp]))
+    .digest("base64url");
+
+  // The prefix lets us discard stale guesses without knowing the original code.
+  return `${owner ?? ""}.${digest}`;
+}
+
+const emailOptions = {
   disableSignUp: env.REGISTRATION_MODE === "closed",
-  async sendVerificationOTP({ email, otp, type }, ctx) {
-    const locale = getEmailLocale(ctx?.headers);
-    // Only load Next.js request APIs inside the app. The CLI also loads this module in Node.
-    const { after } = await import("next/server");
-    // Keep SMTP latency out of the public response.
-    after(async () => {
-      try {
-        const { getTranslations } = await import("next-intl/server");
-        const t = await getTranslations({ locale, namespace: "Email" });
-        const connect = type === "email-verification";
-        await sendEmail({
-          subject: connect ? t("connectSubject") : t("signInSubject"),
-          text: connect ? t("connectBody", { otp }) : t("signInBody", { otp }),
-          to: email,
-        });
-      } catch {
-        process.stderr.write("Could not send an email code.\n");
-      }
-    });
+  async sendVerificationOTP({ email, otp, type }, ctx): Promise<void> {
+    await sendEmailCode(
+      email,
+      otp,
+      type === "email-verification" ? "connect" : "signIn",
+      getEmailLocale(ctx?.headers),
+    );
   },
-  storeOTP: "hashed",
+} satisfies Parameters<typeof emailOTP>[0];
+
+const emailPlugin = emailOTP({
+  ...emailOptions,
+  storeOTP: {
+    async hash(otp) {
+      const request = signIn.getStore();
+      // Connection codes keep Better Auth?s default SHA-256 format.
+      if (request?.method !== "email-otp") return hash("sha256", otp, "base64url");
+      if (!request.email) throw new APIError("BAD_REQUEST");
+      const owner = await emailOwner(getDb(), request.email);
+      request.ownerId = owner?.id ?? null;
+
+      return signInHash(request.email, request.ownerId, otp);
+    },
+  },
 });
 
 export function isAdmin(userId: string): boolean {
@@ -83,6 +98,9 @@ type SignInMethod = { method: "oauth"; provider: string } | { method: "email-otp
 const signIn = new AsyncLocalStorage<
   SignInMethod & {
     headers: Headers;
+    email?: string;
+    // null proves the code was issued for registration. Only the insert can supply its new ID.
+    ownerId?: string | null;
     redeem?: () => Promise<boolean>;
   }
 >();
@@ -94,21 +112,36 @@ async function requestEmailCode(ctx: GenericEndpointContext): Promise<void> {
   if (type !== "sign-in" && type !== "email-verification") throw new APIError("BAD_REQUEST");
   const email = z.email().toLowerCase().safeParse(ctx.body.email);
   if (!email.success) throw new APIError("BAD_REQUEST");
-  if (type === "sign-in") {
-    const invitation = ctx.headers?.get("invitation-code") ?? null;
-    if (!(await canSendSignInCode(email.data, env.REGISTRATION_MODE, invitation))) return;
-  }
 
-  // Lock Better Auth's identifier even when no code exists yet. Bind the plugin to this
-  // transaction so it never needs a second connection while holding the lock.
+  // Serialize issuance even when the identifier has no verification row yet.
   const identifier = `${type}-otp-${email.data}`;
   await getDb().transaction(async (tx) => {
-    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${identifier}, 0))`);
+    await lockCode(tx, identifier);
     const adapter = drizzleAdapter(tx, adapterConfig)(ctx.context.options);
     await runWithAdapter(adapter, async () => {
       const existing = await ctx.context.internalAdapter.findVerificationValue(identifier);
       if (existing && Date.now() - existing.createdAt.getTime() < 60_000) return;
-      await emailPlugin.endpoints.sendVerificationOTP({
+
+      let plugin = emailPlugin;
+      if (type === "sign-in") {
+        const owner = await emailOwner(tx, email.data);
+        if (owner && !owner.enabled) return;
+        if (!owner && env.REGISTRATION_MODE === "closed") return;
+        if (!owner && env.REGISTRATION_MODE === "invitation") {
+          const invitation = ctx.headers?.get("invitation-code");
+          if (!invitation || !(await findInvitationId(invitation, tx))) return;
+        }
+        plugin = emailOTP({
+          ...emailOptions,
+          storeOTP: {
+            async hash(otp) {
+              return signInHash(email.data, owner?.id ?? null, otp);
+            },
+          },
+        });
+      }
+
+      await plugin.endpoints.sendVerificationOTP({
         body: { email: email.data, type },
         context: ctx.context,
         headers: ctx.headers,
@@ -169,6 +202,28 @@ const authDatabase: typeof database = (options) => {
     const request = signIn.getStore();
     if (!request) return create(input);
     const { headers, method } = request;
+
+    // Better Auth restores a consumed code after a wrong guess. Serialize the insert
+    // with issuance and address cleanup, including for unclaimed addresses.
+    if (input.model === "verification" && method === "email-otp") {
+      const { email, ownerId } = request;
+      if (!email || ownerId === undefined) throw new APIError("BAD_REQUEST");
+
+      return getDb().transaction(async (tx) => {
+        await lockCode(tx, `sign-in-otp-${email}`);
+        const owner = await emailOwner(tx, email);
+        const value: unknown = input.data.value;
+        if (
+          (owner?.id ?? null) !== ownerId ||
+          typeof value !== "string" ||
+          !value.startsWith(`${ownerId ?? ""}.`)
+        ) {
+          throw new APIError("BAD_REQUEST", { code: "INVALID_OTP" });
+        }
+
+        return drizzleAdapter(tx, adapterConfig)(options).create(input);
+      });
+    }
     try {
       // Unlike OAuth, Better Auth 1.7 inserts an email user without a registration transaction.
       if (input.model === "user" && method === "email-otp") {
@@ -202,13 +257,20 @@ const authDatabase: typeof database = (options) => {
       return await getDb().transaction(async (tx) => {
         // Serialize session issuance with a ban, which updates this row before revoking sessions.
         const [owner] = await tx
-          .select({ banned: schema.user.banned, emailOtpEnabled: schema.user.emailOtpEnabled })
+          .select({
+            banned: schema.user.banned,
+            email: schema.user.email,
+            emailOtpEnabled: schema.user.emailOtpEnabled,
+          })
           .from(schema.user)
           .where(eq(schema.user.id, userId))
           .for("share");
         if (owner?.banned) throw new APIError("FORBIDDEN", { code: "BANNED_USER" });
-        // An OAuth registration may have claimed this email after the code was sent.
-        if (method === "email-otp" && !owner?.emailOtpEnabled) {
+        // A registration or address change can race the lookup that verified the code.
+        if (
+          method === "email-otp" &&
+          (request.ownerId !== userId || !owner?.emailOtpEnabled || owner.email !== request.email)
+        ) {
           throw new APIError("FORBIDDEN", { code: "INVALID_OTP" });
         }
         const authTx = drizzleAdapter(tx, adapterConfig)(options);
@@ -274,7 +336,7 @@ const browserResponse = createAuthMiddleware(async (ctx) => {
     const result = await connectEmail(session.session.id, session.user.email);
     if (result === "invalid") throw new APIError("FORBIDDEN");
     if (result === "connected") {
-      await notifySignInMethodAdded(session.user);
+      await notifyAccountChange(session.user, { type: "link" });
       await recordSecurityEvent(session.user.id, "link");
     }
 
@@ -315,7 +377,7 @@ export const auth = betterAuth({
             // Use the account owner verified in validateUserInfo, never the provider profile.
             const owner = ctx?.context.session?.user;
             if (owner?.id === userId && owner.emailVerified) {
-              await notifySignInMethodAdded(owner, request.provider);
+              await notifyAccountChange(owner, { provider: request.provider, type: "link" });
             }
             await recordSecurityEvent(userId, "link", request.provider);
           }
@@ -336,12 +398,17 @@ export const auth = betterAuth({
     },
     user: {
       create: {
+        after: async ({ id }) => {
+          const request = signIn.getStore();
+          if (request?.method === "email-otp") request.ownerId = id;
+        },
         before: async () => {
           if (env.REGISTRATION_MODE === "closed") {
             throw new APIError("FORBIDDEN", { code: "signup_disabled" });
           }
           const request = signIn.getStore();
           if (request?.method === "email-otp") {
+            if (request.ownerId !== null) throw new APIError("FORBIDDEN", { code: "INVALID_OTP" });
             if (request.headers.has("expected-session-id")) {
               throw new APIError("FORBIDDEN", { code: "SESSION_NOT_FRESH" });
             }
@@ -365,6 +432,8 @@ export const auth = betterAuth({
   hooks: {
     after: browserResponse,
     before: createAuthMiddleware(async (ctx) => {
+      const changing =
+        ctx.path === "/email-otp/request-email-change" || ctx.path === "/email-otp/change-email";
       const sending = ctx.path === "/email-otp/send-verification-otp";
       const connecting =
         ctx.path === "/email-otp/verify-email" ||
@@ -376,7 +445,7 @@ export const auth = betterAuth({
         (ctx.path === "/sign-in/social" ||
           ctx.path === "/sign-in/email-otp" ||
           (sending && ctx.body.type === "sign-in"));
-      if (ctx.path === "/link-social" || connecting || reauthenticating) {
+      if (ctx.path === "/link-social" || connecting || changing || reauthenticating) {
         const current = await getAuthoritativeSessionFromCtx(ctx);
         if (!current) throw new APIError("UNAUTHORIZED");
         if (
@@ -384,6 +453,12 @@ export const auth = betterAuth({
           (!reauthenticating && !isFreshSession(current.session.createdAt))
         ) {
           throw new APIError("FORBIDDEN", { code: "SESSION_NOT_FRESH" });
+        }
+        if (changing) {
+          if (!emailChangesEnabled) throw new APIError("FORBIDDEN");
+          await changeAccountEmail(ctx, current, getEmailLocale(ctx.headers), isFreshSession);
+
+          return ctx.json({ success: true });
         }
         if (social) {
           await addOAuthServerContext({ expectedSessionId: current.session.id });
@@ -399,12 +474,16 @@ export const auth = betterAuth({
 
         return ctx.json({ success: true });
       }
-      if (
-        ctx.path === "/sign-in/email-otp" &&
-        (signIn.getStore()?.method !== "email-otp" ||
-          Object.keys(ctx.body).some((key) => key !== "email" && key !== "otp"))
-      ) {
-        throw new APIError("BAD_REQUEST");
+      if (ctx.path === "/sign-in/email-otp") {
+        const request = signIn.getStore();
+        if (
+          request?.method !== "email-otp" ||
+          Object.keys(ctx.body).some((key) => key !== "email" && key !== "otp")
+        ) {
+          throw new APIError("BAD_REQUEST");
+        }
+        if (typeof ctx.body.email !== "string") throw new APIError("BAD_REQUEST");
+        request.email = ctx.body.email.toLowerCase();
       }
       // Only the application chooses OAuth permissions and state.
       if (social) {
@@ -430,7 +509,7 @@ export const auth = betterAuth({
   onAPIError: { errorURL: env.BETTER_AUTH_URL },
   // Keep the schema and sign-in hooks. Configured IDs would have every plugin permission.
   // Only the application's server-side operations are available.
-  plugins: [{ ...adminPlugin, endpoints: {} }, ...(emailSignInEnabled ? [emailPlugin] : [])],
+  plugins: [{ ...adminPlugin, endpoints: {} }, ...(emailChangesEnabled ? [emailPlugin] : [])],
   rateLimit: { enabled: true },
   secret: env.BETTER_AUTH_SECRET,
   session: {

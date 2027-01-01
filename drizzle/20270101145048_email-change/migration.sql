@@ -1,0 +1,1 @@
+ALTER TYPE "security_action" ADD VALUE 'changeEmail';

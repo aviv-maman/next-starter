@@ -4,7 +4,7 @@ import { registerHooks } from "node:module";
 import { createServer } from "node:net";
 import { createInterface } from "node:readline";
 import { test } from "node:test";
-import { notifySignInMethodAdded, sendEmail } from "../../src/lib/email.ts";
+import { notifyAccountChange, sendEmail } from "../../src/lib/email.ts";
 import { testEnvironment } from "../env.ts";
 
 test("a failed after() call does not interrupt sign-in method linking", async (t) => {
@@ -25,10 +25,13 @@ test("a failed after() call does not interrupt sign-in method linking", async (t
   const { mock } = t.mock.method(process.stderr, "write", () => true);
 
   // Calling after() outside a request throws.
-  await notifySignInMethodAdded({ email: "reader@example.com", id: "reader" }, "GitHub");
+  await notifyAccountChange(
+    { email: "reader@example.com", id: "reader" },
+    { provider: "GitHub", type: "link" },
+  );
   deepStrictEqual(
     mock.calls.map((call) => call.arguments[0]),
-    ["Could not schedule a sign-in method notification.\n"],
+    ["Could not schedule an account security notification.\n"],
   );
 });
 

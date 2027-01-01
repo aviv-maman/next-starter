@@ -1,24 +1,22 @@
 import "server-only";
 import { and, eq, gt, sql } from "drizzle-orm";
-import { getDb } from "./client.ts";
-import { findInvitationId } from "./invitations.ts";
+import { type DatabaseTransaction, getDb } from "./client.ts";
 import { session, user } from "./schema/auth.ts";
 
-export async function canSendSignInCode(
+export async function emailOwner(
+  db: DatabaseTransaction | ReturnType<typeof getDb>,
   email: string,
-  mode: "open" | "invitation" | "closed",
-  invitation: string | null,
-): Promise<boolean> {
-  const [owner] = await getDb()
-    .select({ enabled: user.emailOtpEnabled })
+): Promise<{ id: string; enabled: boolean } | undefined> {
+  const [owner] = await db
+    .select({ enabled: user.emailOtpEnabled, id: user.id })
     .from(user)
     .where(eq(user.email, email));
-  if (owner) return owner.enabled;
-  if (mode === "invitation") {
-    return Boolean(invitation && (await findInvitationId(invitation)));
-  }
 
-  return mode === "open";
+  return owner;
+}
+
+export async function lockCode(tx: DatabaseTransaction, identifier: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${identifier}, 0))`);
 }
 
 export async function connectEmail(

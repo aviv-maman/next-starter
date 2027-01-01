@@ -24,9 +24,12 @@ export async function revokeInvitation(id: string): Promise<boolean> {
   return Boolean(row);
 }
 
-export async function findInvitationId(code: string): Promise<string | undefined> {
+export async function findInvitationId(
+  code: string,
+  db: DatabaseTransaction | ReturnType<typeof getDb> = getDb(),
+): Promise<string | undefined> {
   if (!/^[A-Za-z0-9_-]{43}$/.test(code)) return;
-  const [row] = await getDb()
+  const [row] = await db
     .select({ id: invitation.id })
     .from(invitation)
     .where(

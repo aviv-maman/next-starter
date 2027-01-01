@@ -8,6 +8,7 @@ export const securityAction = pgEnum("security_action", [
   "signOut",
   "revokeSession",
   "revokeAll",
+  "changeEmail",
 ]);
 
 export const securityEvent = pgTable(
