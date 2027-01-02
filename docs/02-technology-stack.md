@@ -2,7 +2,7 @@
 
 ## Runtime baseline
 
-The lock resolves Next.js 16.5.3, React and React DOM 19.3.1, and next-intl 4.17.5.
+The scaffold lock resolves Next.js 16.5.3, React and React DOM 19.3.1, and TypeScript 7.1.2.
 
 Use the exact [lockfile](../package-lock.json) with the pinned Node version. Inspect installed
 guides under `node_modules/next/dist/docs/app/` before editing. Keep public imports and generated
@@ -16,12 +16,11 @@ manager.
 Use [the release exercises](#release-exercises-by-minor-version) for a use case and evidence per
 version.
 
-Read [the actual flags](../next.config.ts) before each change. Keep typed routes, strict route
-types, React Compiler on the Rust Turbopack path, global not-found support and typed next-intl
-catalogs. Retain current experimental switches with regression coverage. Leave Cache Components,
-partial prerendering and auth interrupts off by default. Exercise the latter in the
-[forbidden lab](learning/tasks.md#forbidden-lab). Use the installed React View Transition API with
-Next's default configuration. Keep seamless instant navigation a goal even with motion disabled.
+The [generated configuration](../next.config.ts) is the plain measurement control. Check the
+[roadmap](09-roadmap.md) for the order of opt-ins. Add routing types and the Rust compiler after the
+initial configuration lesson. Bring global missing-page support back with the recovery fixtures.
+Keep cache and prefetch variants in separate learning builds. See the
+[forbidden exercise](learning/tasks.md) for the experimental route boundary.
 
 ## Coding conventions
 
@@ -87,21 +86,19 @@ operation. Never convert a redirect into a generic save failure.
 
 ## Dependencies
 
-Keep the lockfile authoritative. The starter uses next-intl, React, Next.js and server-only.
+Only React, React DOM and Next.js are direct runtime dependencies in the scaffold.
 Validate each new direct dependency against the step that introduces it. Keep PostgreSQL, email,
 validation, the UI library and authentication exercises out of the public foundation. Never import
 from internal framework declarations to avoid a small local type.
 
 ## Foundation review examples
 
-The installed public page has one responsibility. Resolve the request translator on the server and
-render the heading and two left-to-right code snippets. No client effect, request parameters or
-client-side refetch is needed for this screen. The cookie-backed header remains interactive.
+The [root layout](../src/app/layout.tsx) uses generated `LayoutProps<"/">`. The
+[empty page](../src/app/page.tsx) needs no route data, so it omits the parameter. When dynamic
+route input arrives, use the project's `PageProps` convention. The remaining examples describe the
+planned localized app. Inspect the public framework types again before building those boundaries.
 
-Use the typed recovery callback in both error boundaries. The document fallback reads the path and
-imports both shared catalogs directly. The nested fallback translates through the client provider.
-
-The global 404 renders the root layout directly with only `children`. Keep its props limited to
+In the bilingual reference, the global 404 calls the root layout directly with only `children`. Keep its props limited to
 `children`. A layout that reads route parameters or named slots can use the global
 [`LayoutProps`](https://nextjs.org/docs/app/api-reference/file-conventions/layout) helper. For the
 error boundary use the localized retry control in both route and global files. The
@@ -109,9 +106,8 @@ error boundary use the localized retry control in both route and global files. T
 and recovery callback. Type unknown values safely and declare the callback the component uses. Keep
 the unused error property in the public signature without destructuring it.
 
-Use Biome for unused imports and bindings. TypeScript strictness is independent of noUnusedLocals.
-Lint enforces unused bindings and imports. Keep the current strictness settings when introducing new
-screens. Review generated type errors from a clean type generation before blaming an editor.
+The template starts with strict TypeScript. Exercise noUnusedLocals independently in step 1.5.
+Biome remains the staged formatting and lint gate. Verify the generated route types after a clean install.
 
 ## Release exercises by minor version
 
@@ -133,9 +129,8 @@ defines which screen owns each exercise. No dependency changes are needed for th
 
 ### Release policy
 
-- **Foundation** — Next.js 16.5.3, React and React DOM 19.3.1. Typed paths, Proxy, async request
-  reads and server-first rendering run now. Keep the current opt-ins for strict route handling, Rust
-  compilation and global missing routes. Verify the Next compiler switch separately from React DOM.
+- **Baseline** — record the default TypeScript App Router build first. Adopt the compiler and route
+  flags in their named setup steps, then verify behavior and measurements against this control.
 - **Product** — use Server Actions for user mutations and React motion on list, account and
   directory flows. Stable APIs can still require browser fallbacks. ViewTransition needs no extra
   App Router experiment on this baseline. Use Fragment refs where a group needs focus without

@@ -1,23 +1,19 @@
 # Security boundaries
 
-## Current public routes
+## Current public surface
 
-The [header policy](../src/lib/security-headers.ts) sets framing, base, form, object, MIME, referrer
-and browser capability restrictions. [Proxy](../src/proxy.ts) issues a new nonce per HTML request.
-Forward the script policy to the renderer and return it to the browser. Development permits eval for
-tooling. Production uses a nonce and strict-dynamic. A missing page and a missing file still need
-protected HTML. The global 404 reuses the cookie-reading layout. Inspect raw HTML and nonce headers
-on successive production requests.
+The generated root reads no form fields, cookies or application database. Framework defaults apply.
+Use the development server on loopback and synthetic data only. Add request-specific script nonces,
+report-only tests, sanitized logging and proxy trust rules in milestone 7 before deployment.
+The application-specific Caddy and CSP settings from the reference are absent here.
 
-The CSP reporting endpoint has bounded parsing and sanitized diagnostics. Keep reporting disabled
-unless actively evaluating the additional directives. Unknown paths collapse to a generic category.
-No full report bodies, query strings, identifiers or arbitrary paths in logs. Test only with
-synthetic reports. Keep the server behind a trusted HTTPS proxy that overwrites forwarded headers.
-See [the Next.js nonce guide](https://nextjs.org/docs/app/guides/content-security-policy).
+### Production header contract
 
-The locale, device cookie and URL path are untrusted presentation inputs. Validate against explicit
-choices, use ordinary React escaping, constrain rich-text tags and handle malformed cookies. A
-translation failure should retain a usable label and expose only a locale and diagnostic code.
+Apply per-request script nonces to rendered HTML including missing pages. Forward the policy to the
+renderer so it can nonce the right scripts. Block framing, unsafe base URLs, object sources and
+untrusted form targets. Suppress sensitive request logging and bound CSP reports to 16 KiB. Keep
+reporting off until the handler and sanitized diagnostics are verified with synthetic reports.
+See the [Next.js CSP guide](https://nextjs.org/docs/app/guides/content-security-policy).
 
 ## Planned private operations
 

@@ -1,6 +1,6 @@
 # Task scenarios
 
-The foundation currently has a bilingual home. Use this guide during the [roadmap](../09-roadmap.md)
+Start at the empty public home. Use these examples later in the [roadmap](../09-roadmap.md)
 with disposable users and seeded tasks. Run each case in English and Hebrew. Keep the same list for
 browser traces so a change in data cannot hide a regression.
 

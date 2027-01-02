@@ -2,35 +2,29 @@
 
 ## Resume here
 
-**Step 0A · Design review.** Start from a new scaffold after the walkthroughs on the local
-`rebuild/from-zero` branch. During review the running app is the saved comparison build. Keep the
-[skill lock](../skills-lock.json) and the local installation. No package or feature work until the
-five walkthroughs and foundation contract below are reviewed.
+**Current step — milestone 1, step 5.** `create-next-app` has replaced the old app on `rebuild/from-zero`.
+The home at `/` shows the generated “Hello world!” page. [Run it](../README.md#run-locally) with
+no service configuration. Compare with the local `reference/stripped-starter` branch at `49db100`.
+See [reset evidence](#reset-evidence) for the generator choices and verification.
 
-**Next conversation.** Trace one invited GitHub registration from the localized page to the first
-session. Use [the route map](01-architecture.md), [account rules](04-authentication.md) and
-[database design](03-database.md). Explain each row read or written, when it commits and why it
-exists. Show what the browser receives. Repeat with two tabs redeeming the same invitation. The
-expected result is one account, one provider link and one redemption. Show the failure and rollback
-path. Discuss only this example first.
+**Next conversation.** Walk through [tsconfig.json](../tsconfig.json) one option at a time. First
+explain what `strict` already checks. Then demonstrate `noUnusedLocals` using one unused import
+in a disposable copy. Show the compiler message and compare it with the editor and Biome. Keep
+unused parameters as a separate lesson. Review each flag before turning it on. Leave the generated
+page alone while studying configuration.
 
-**Before feature implementation.** Finish the five walkthroughs below. Work through one per
-conversation or continue when requested. For each one, record the outcome against the contract. A
-written default keeps the walkthrough concrete. Only mark a decision as owner-confirmed after an
-explicit response. Resolve conflicts and update the affected contract before generating the
-scaffold.
+**Completed before the reset.** [Five examples](00-walkthroughs.md) traced the product and database
+contracts using synthetic cases. The user delegated the walkthroughs and requested the reset.
+Keep proposed feature details distinct from owner-confirmed choices. Verify the following cases
+against real PostgreSQL in their implementation milestones.
 
-| Review | Example to trace                                   | Evidence required                                                                               | Status  |
-| ------ | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------- |
-| 0A     | Invited registration and returning GitHub identity | Browser binding, inbox proof, concurrent redemption, rollback and session issuance              | Next    |
-| 0B     | First private task                                 | From form to owner-scoped row and reload. Show a duplicate submit and the other owner's result. | Planned |
-| 0C     | Two edits from the same revision                   | Show the winning update, preserved draft, retry and focus after a conflict.                     | Planned |
-| 0D     | Address changes during sign-in                     | Cover valid and incorrect codes, pending 2FA, session replacement, rollback and notifications.  | Planned |
-| 0E     | Recovery and deletion                              | Walk a lost primary, lost factor, linked methods, deletion, retained events and admin limits.   | Planned |
-
-After 0E, read the [foundation contract](#foundation-contract) together. Capture its acceptance and
-then begin milestone 1 on an explicit implementation request. Keep the current app available for
-comparison until the clean scaffold replaces it in a single verified change.
+| Review | Example to trace                                   | Evidence required                                                                               | Status            |
+| ------ | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------- |
+| 0A     | Invited registration and returning GitHub identity | Browser binding, inbox proof, concurrent redemption, rollback and session issuance              | Reviewed on paper |
+| 0B     | First private task                                 | From form to owner-scoped row and reload. Show a duplicate submit and the other owner's result. | Reviewed on paper |
+| 0C     | Two edits from the same revision                   | Show the winning update, preserved draft, retry and focus after a conflict.                     | Reviewed on paper |
+| 0D     | Address changes during sign-in                     | Cover valid and incorrect codes, pending 2FA, session replacement, rollback and notifications.  | Reviewed on paper |
+| 0E     | Recovery and deletion                              | Walk a lost primary, lost factor, linked methods, deletion, retained events and admin limits.   | Reviewed on paper |
 
 ### What to write each time
 
@@ -94,10 +88,6 @@ English, Hebrew, RTL, the accessibility controls and a keyboard path in every fe
 
 ## Working agreement
 
-Confirm the walkthrough outcomes and design together before writing any feature code. At the start
-of a later step, summarize its documented behavior, the reason for it and a concrete example. Bring
-up a previously settled decision only if new evidence or a changed requirement affects it.
-
 Read the design and acceptance cases together before implementing each flow. Show the smallest
 working change and compare it to the documented behavior. Update this roadmap with evidence before
 advancing. A failed check stops that milestone. A change to a decision requires a written reason and
@@ -120,15 +110,9 @@ each change by writing its acceptance example with synthetic data. Link that exa
 server check and affected tables. Show the working screen before refactoring. Verify production
 behavior after a package or flag change. Mark a milestone complete only with its evidence.
 
-Keep React 19.3 motion available without an extra experimental Next flag. Restrict experimental
-offline, navigation interruption, prefetch and cache behavior to exercises. Keep typed links, the
-Rust compiler and global missing-page handling in normal builds. The security policy stays active
-while learning. See [the feature matrix](02-technology-stack.md).
-
-## Milestones
-
-Read the numbered items in each milestone from top to bottom. Give each requested change one
-observable outcome. Revisit the linked learning examples while building their feature.
+Use the scaffold as the control. Measure typed links and the Rust compiler at step 1.7. Add the
+global 404 at milestone 6 and the full nonce policy at milestone 7. Follow the
+[framework matrix](02-technology-stack.md) to keep cache and prefetch experiments isolated.
 
 ## Foundation contract
 
@@ -153,31 +137,33 @@ reference. Evaluate every setting against the feature that needs it.
   [preferences](learning/preferences.md).
 - Replace the app files and their CI checks together. The feature delivery branch must build from a
   clean checkout. The surrounding learning repo and the scaffold have independent lifetimes.
-- Review every route, table, transaction, fallback and acceptance test in steps 0A–0E. Record the
-  owner's changes or confirmation in the linked design. Then ask for the specific walkthrough step
-  to implement. Publishing and new installations require separate approval.
+- Keep the walkthroughs as the acceptance contract. Record changes to the design before implementing
+  the affected feature. Ask before further installations or publication.
+
+## Milestones
+
+Work in numerical order. Each milestone ends with its own evidence.
 
 ### 1. Generate the app and understand configuration
 
-**Entry** — the five walkthroughs in [Resume here](#resume-here) are complete. The owner has
-reviewed the schema, flows, scope and acceptance examples. Keep the decisions in the contracts.
-Explain each change and run its check separately before grouping the work into a PR.
+**Entry** — use the [five examples](00-walkthroughs.md) and [foundation contract](#foundation-contract).
+Steps 1–4 are complete. Step 5 is the next lesson.
 
-1. **Inventory.** Check the Node pin, npm, package registry policy, the existing lock and the
+1. **Inventory (done).** Check the Node pin, npm, package registry policy, the existing lock and the
    [feature matrix](02-technology-stack.md). Read the installed CLI and compiler guides. Record the
    reference commit, exact versions, local hook configuration and ignored file names. Never copy
    environment values. Capture the reference production baseline before removing its active entry.
-2. **Generate separately.** With install approval, run the CLI matching the recorded Next.js patch
+2. **Generate separately (done).** With install approval, run the CLI matching the recorded Next.js patch
    in an empty temporary directory. Choose npm, TypeScript, App Router, src, Turbopack, the `@/*`
    alias and an empty template. Omit Tailwind, lint presets, compiler, generated agent files and
    nested Git initialization. Use `--skip-install` so dependency review comes before the install.
    Inspect the generated diff and compare its versions and defaults to the contract.
-3. **Adopt the clean scaffold.** Preserve Git history, the docs, the skill lock, the local skills
+3. **Adopt the clean scaffold (done).** Preserve Git history, the docs, the skill lock, the local skills
    directory, ignore protection and the working rules. Replace the old app, tests, messages, build
    config, scripts and CI only in the rebuild branch as one coherent change with matching checks.
    Start with the generated app. No copying old components, CSS, catalogs or config files. Keep the
    Git guards operational during the transition. Use a clean worktree for the smoke test.
-4. **Run the baseline.** After approved installation, start development, open the public root,
+4. **Run the baseline (done).** After approved installation, start development, open the public root,
    inspect HTML before hydration and run a production build. Record what Next generates on startup.
    Keep the package lock. Verify clean installation and startup with no private environment.
 5. **TypeScript.** Start from the generated tsconfig. Enable strictness, exact optionals, checked
@@ -185,9 +171,9 @@ Explain each change and run its check separately before grouping the work into a
    unused import in a disposable fixture, confirm each diagnostic, then remove both mistakes. Use
    `PageProps` with the route literal when reading page props. Follow the layout and error examples
    in [conventions](02-technology-stack.md).
-6. **Biome and delivery.** Introduce format, lint, typecheck, unit and check scripts. Set LF, staged
-   checks, title validation and CI. Verify a partial commit in a fixture. Keep public scripts free
-   of future services. Map each retained config field to one failing test or measured need.
+6. **Biome and delivery.** Explain the retained lint, typecheck, unit and CI checks. Verify the
+   partial-commit fixture, LF and title validation. Map each setting to a failure it can detect.
+   Edit configuration only where evidence justifies the change.
 7. **Compiler.** Record one native production build, enable React Compiler and the Turbopack Rust
    compiler setting from the lock-compatible docs. Keep typed links and strict route validation.
    Capture the build banner, output sizes and a generated type error for an invalid href. Disable
@@ -301,6 +287,7 @@ data.
 
 ### 9. Introduce storage and the first identity
 
+- For the first GitHub login, prove the inbox with purpose-specific mail. Email sign-in stays disabled.
 - Add Drizzle, node-postgres, migrations, server validation, local mail capture and worker. Create
   users, social accounts, sessions, verifications, invitations, recovery codes, security and audit
   history, rate limits and mail outbox. Start with a disposable invitation from the operator CLI.
@@ -312,6 +299,7 @@ data.
 
 ### 10. Save private tasks
 
+- Include ownership and the initial revision with the first task. Compare a retried creation with a new one.
 - Add the [tasks table](03-database.md#tasks) and seed two owners. Replace samples with a scoped
   server read and a validated create action. Paginate with URL filters and a stable cursor.
 - Add detail links and a return path with filter and cursor. Separate loading, empty, inaccessible
@@ -422,9 +410,8 @@ the [framework policy](02-technology-stack.md) when release notes and examples d
 
 ### 1. configuration, routing and Proxy
 
-The existing [configuration](../next.config.ts), [routing](../src/i18n/routing.ts) and
-[Proxy](../src/proxy.ts) are references for the rebuild. Verify these choices again in the first
-production build.
+The [scaffold config](../next.config.ts) is deliberately empty. Compare Proxy and locale routing
+with the reference when adding them again. Apply these targets at the relevant milestone.
 
 - Keep [typed routes](https://nextjs.org/docs/app/api-reference/config/next-config-js/typedRoutes)
   and shared route names. Use `/en/tasks` and `/he/tasks` for the same list. An explicit URL wins
@@ -438,12 +425,9 @@ production build.
   shell cannot know the next request's nonce. Keep the
   [prefetching exercise](learning/tasks.md#partial-prefetching).
 - Keep TypeScript handlers and
-  [Turbopack's default cache cleanup](https://nextjs.org/blog/next-16-5). Keep the current
-  experimental
+  [Turbopack's default cache cleanup](https://nextjs.org/blog/next-16-5). At step 1.7 enable the experimental
   [Rust compiler](https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopackRustReactCompiler)
-  enabled with `reactCompiler: true` and `experimental.turbopackRustReactCompiler: true`. Retain the
-  current strict route and global 404 settings. Verify typed links, localized 404s and a production
-  build on every framework upgrade.
+  with `reactCompiler: true` and `experimental.turbopackRustReactCompiler: true`. Test typed links then. Add localized 404 flags at milestone 6.
 
 Check direct visits in both languages, Hebrew direction, switching languages with a task filter,
 alternate links, OAuth callbacks without locale redirects, and fresh nonces on repeated 404s.
@@ -615,7 +599,7 @@ visible focus, reduced motion and reflow at 320 CSS pixels with enlarged text in
 
 ### 9. Bundle size and runtime performance
 
-Keep the Rust React Compiler enabled. Use the [measurement procedure](skills.md#performance-review)
+After the first baseline, measure the Rust compiler. Use the [measurement procedure](skills.md#performance-review)
 for matching routes. Capture a new baseline for tasks with fixed synthetic data. Record the commit,
 versions, build options, browser, cache state and request order. Repeat in English and Hebrew.
 
@@ -655,11 +639,55 @@ direction. Check focus, scroll, RTL, reduced motion and browsers without animati
 flow. Keep feedback understandable without movement. Follow the
 [motion exercise](learning/tasks.md#motion).
 
+## Reset evidence
+
+### Scaffold
+
+The source template is the empty App Router project from the same patch as the comparison build.
+Run the matching [CLI](https://nextjs.org/docs/app/api-reference/cli/create-next-app) only in an
+empty disposable folder when reproducing this lesson. A normal checkout only needs `npm ci`.
+Do not rerun the generator on top of a repo with a skill lock and working rules.
+
+```sh
+npx create-next-app@16.5.3 next-starter --typescript --app --src-dir --use-npm --import-alias "@/*" --empty --no-tailwind --no-linter --no-react-compiler --no-cache-components --no-agents-md --no-agent-feedback --disable-git --skip-install --yes
+```
+
+- Used the generated root and layout, unmodified Next config and template TypeScript settings.
+  Next generated the environment declaration and route helpers. Root page props are omitted.
+  Runtime packages are Next.js 16.5.3, React 19.3.1 and React DOM 19.3.1.
+- Kept Node 26.15.1, npm policy, loopback binding, TS 7.1.2, current React and Node declarations,
+  Biome and the staged-file guard to preserve developer tooling. The scaffold uses the generated
+  strict baseline. The compiler flags, typed routes, declarations for catalogs and strictness probes
+  are later exercises. Keep builds and link checks in CI when replacing tooling.
+- The first nested build discovered the outer lock. A staging-only root override verified the
+  template in isolation. That override is absent from the active branch. A clean installation used
+  the freshly resolved lock. The old application dependencies are absent from it.
+- The local app serves `/`. Next dev reported no compilation or browser issues. A Chromium visit
+  showed one main containing the template greeting. React inspection showed the server layout and
+  home. The production build prerendered the root. These are smoke checks only.
+- For a first size comparison, loopback requests without compression returned 11,012 HTML bytes
+  at the reference `/en` and 4,759 at the empty template `/`. This difference includes removal
+  of the entire UI, locale and nonce setup. It does not measure a compiler speedup.
+- Reintroduce user-facing tests with each UI change. The original keyboard, catalog, HTTP, motion
+  and recovery matrix stays on the reference branch until corresponding screens exist.
+
+### Clean checkout
+
+A disposable export of the staged tree ran outside the repo with no private environment files, build
+output, skills or existing dependencies. `npm ci --offline --ignore-scripts` restored the lock from
+local cache. `npm run check` passed Biome, route generation, TypeScript and the staged-content test.
+`npm run build` prerendered the home. The single hook test covers repository tooling only.
+
+Production returned 200 for `/` with the template greeting inside `main` in the initial HTML, and 404
+for `/missing`, `/en`, `/he` and the retired session URL. Chromium showed the same greeting after
+hydration and reported no errors. These results are local to `rebuild/from-zero`. They describe the new
+scaffold. The earlier browser suite measures the comparison build at `49db100`.
+
 ## Evidence checklist for the first review
 
 **Rebuild preparation.** The local reference is at 49db100. The owner chose the new build order. All
 21 pinned skill files are present. The two unpinned Better Auth guides are outside skill discovery.
-The next session starts at 0A. The design review and scaffold have not run.
+The owner requested the reset. The [walkthroughs](00-walkthroughs.md) cover the design review.
 
 ### Reference app
 
@@ -669,14 +697,14 @@ The next session starts at 0A. The design review and scaffold have not run.
       HTTP cases. These results belong only to the reference revision.
 - [x] Verify the retained skill pins against the installed local directories. Keep the roadmap and
       learning plan on the working branch.
-- [ ] Collect reference transfer sizes and manual assistive technology notes at the first
-      comparison.
+- [x] Record an initial HTML measurement in [the scaffold evidence](#reset-evidence).
+- [ ] Compare screen-reader behavior manually when the first semantic controls return.
 
 ### Rebuild
 
-- [ ] Record the five design walkthrough outcomes and verify that the schema implements each flow on
-      paper.
-- [ ] Review the [foundation contract](#foundation-contract) and record approval to begin the
-      scaffold.
-- [ ] Record independent smoke, build and browser results as each new milestone lands. The first
-      production comparison closes at milestone 7.
+- [x] Trace 0A–0E on paper, including conflict and rollback outcomes.
+- [x] Record the instruction to proceed to the clean scaffold after the review.
+- [x] Smoke-test the new root with type generation, lint, the hook test and browser inspection.
+- [x] Rehearse the locked installation, checks, production build and HTTP checks in isolation.
+- [ ] Complete the TypeScript probes, Biome review and compiler comparison before milestone 2.
+- [ ] Record the production accessibility review at milestone 7.

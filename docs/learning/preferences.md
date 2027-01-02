@@ -2,8 +2,7 @@
 
 ## Which setting goes where
 
-The first three decisions below already work in the public starter. The other rows describe the
-target application. A transient preview uses local React state and an explicit Save or Cancel.
+All rows describe the target. The saved comparison build implements the locale and accessibility rows. A transient preview uses local React state and an explicit Save or Cancel.
 
 | Setting                           | Source of truth                                                | Test                                                                                                             |
 | --------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -26,7 +25,7 @@ explicitly saves a suggested IANA zone. Use the
 and currency codes as data. Never store a translated label as a durable value. Use a single profile
 revision to detect concurrent preference changes.
 
-## Accessibility today
+## Accessibility in the reference build
 
 The server validates a small cookie and sets document attributes before first paint. Text sizes are
 100, 125, 150 and 200 percent. Contrast, grayscale, highlighted links, readable font, text spacing,

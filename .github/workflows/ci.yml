@@ -29,5 +29,4 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm run check
-      - run: npm exec -- playwright install --with-deps chromium webkit
-      - run: npm run test:e2e
+      - run: npm run build

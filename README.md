@@ -1,44 +1,29 @@
-# Next.js to-do starter
+# Next.js starter
 
-**Fresh start in design review.** Begin at [step 0A](docs/09-roadmap.md#resume-here). This local
-branch keeps the stripped server available for comparison while we review registration, task
-ownership and the database. The commands below run that reference. The new scaffold begins at
-[milestone 1](docs/09-roadmap.md#milestones). Its dependencies and application files will be
-generated from scratch. Keep the [project skills](docs/skills.md) and design docs through the
-replacement.
-
-A bilingual App Router foundation for learning React and Next.js by building a private to-do list.
-The current app has a localized home, language and accessibility controls, 404s and error recovery.
-The list, authentication, database and admin screens are [planned](docs/09-roadmap.md).
+This is the empty TypeScript App Router template generated with `create-next-app@16.5.3`.
+The only page is [the home page](src/app/page.tsx). It renders “Hello world!” using
+[the HTML layout](src/app/layout.tsx). There are no required services or application settings.
 
 ## Run locally
 
-Use the Node version in [.node-version](.node-version) and its npm. In Windows PowerShell use
-`npm.cmd` when execution policy blocks `npm.ps1`.
+Use Node 26.15.1 from [.node-version](.node-version) and npm. In PowerShell use `npm.cmd` if
+execution policy blocks `npm.ps1`.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open [English](http://127.0.0.1:3000/en) or [Hebrew](http://127.0.0.1:3000/he). Try the skip link,
-enlarge text, switch language and refresh. Visit `/he/missing` to test RTL recovery. No environment
-file, database, OAuth registration or email server is required.
+Open [the home page](http://127.0.0.1:3000/). For a production build stop development, run
+`npm run build` and then `npm start`. Run `npm run check` for lint, generated routes, TypeScript
+and the Git hook regression test.
 
-## Check a change
+## Continue the rebuild
 
-```sh
-npm run check
-npm run build
-npm start
-```
+Start at [Resume here](docs/09-roadmap.md#resume-here). The next lesson covers TypeScript and generated
+Next.js props. Internationalization, accessible controls, styling and providers follow in separate
+milestones. [The docs guide](docs/README.md) links the five design examples, architecture and database.
 
-For browser tests use [the verification guide](docs/05-delivery.md#verification). To edit copy,
-change [English](messages/en.json) and [Hebrew](messages/he.json) together. Shared recovery labels
-also have to work outside the layout. Keep both shared catalogs small.
-
-## Before implementing the product
-
-Start with the [guide](docs/README.md), [roadmap](docs/09-roadmap.md),
-[architecture](docs/01-architecture.md) and [database contract](docs/03-database.md). The feature
-sequence and acceptance tests live in the roadmap. All changes stay local for review.
+The old bilingual app is saved locally on `reference/stripped-starter` at `49db100`.
+Use `git show reference/stripped-starter:next.config.ts` to compare a file without switching branches.
+Keep [the project skill lock](skills-lock.json) and the ignored local skill directories intact.

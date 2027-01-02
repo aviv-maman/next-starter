@@ -2,18 +2,17 @@
 
 ## Current foundation
 
-1. Use a clean checkout on the pinned Node release. Run `npm ci`, `npm run check`, `npm run build`
-   and `npm start`. Confirm a localized home returns 200 and a missing localized route returns 404.
-   Test the actual build separately from the two disposable Playwright builds.
-2. Run as a non-root user behind the [Caddy example](../deployment/Caddyfile). Replace the sample
-   host, keep the Node listener on 127.0.0.1:3000 and allow public access only at the proxy.
-   Restrict request bodies and timeouts. Preserve streaming and host information. Redact log fields.
-3. Confirm forwarded HTTPS handling, script nonce propagation and absence of cached personal
-   preferences. Check English, Hebrew and a missing file. Ensure a restarted instance serves
-   matching static assets and HTML. Use a Node server for request-time rendering.
-4. Keep the previous complete application artifact. Route traffic back to it on failed smoke checks.
-   Deploying this foundation over an existing production account service would remove sign-in and
-   callback paths. Give this starter its own origin and release history.
+In a clean development environment run `npm ci`, `npm run check`, `npm run build` and `npm start`.
+Smoke-test the loopback root and a missing URL. No Caddyfile, database or worker is needed here.
+This branch stays local for learning. Review release requirements with [delivery](05-delivery.md).
+
+## Target hosting
+
+Introduce Caddy in milestone 7. Terminate HTTPS there and pass only trusted forwarding information
+to a loopback Node listener on port 3000. Keep each response and its matching assets on the same
+build. Verify streaming, forwarded protocol handling, fresh nonces and localized 404s. Do not log
+addresses, full paths or headers. Retain the previous release as a full rollback artifact.
+Activate mail and migration operations in the private milestones below.
 
 ## Release rehearsal
 

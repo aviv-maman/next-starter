@@ -1,32 +1,22 @@
 # Delivery
 
-## Development commands
+## Local commands
 
-Use the repo root for these commands. Check the running Node version against
-[.node-version](../.node-version).
-
-Use the pinned Node and `npm ci`. Start the app with `npm run dev`. Format edited files with the
-local Biome CLI. `npm run format` formats the whole repo, so review the diff. Run `npm run lint` for
-the repo's zero-warning and zero-info policy, `npm run typecheck` for generated Next.js types and
-TypeScript, and `npm run test:unit` for the Node suites. `npm run check` runs all three.
+Use the [Node pin](../.node-version) and npm. Run `npm ci` for a fresh checkout. Keep
+`npm run dev` bound to loopback. See [package scripts](../package.json) for the complete list.
 
 ## Verification
 
-1. Check `git status -sb` and `git diff --check`. Read the diff including catalog and lock changes.
-2. Run `npm run check` and `npm run build`. Use `npm start` for production inspection after
-   building. Stop the development server for the same checkout before producing a standalone release
-   build.
-3. With the pinned Playwright available, use `npm exec -- playwright install chromium webkit` once
-   in an approved environment. Run
-   `npm run test:e2e -- --project=chromium --project=webkit --project=http`. The full local matrix
-   also includes Firefox and mobile Chrome. Install Firefox for the full run. To run every local
-   project with installed browsers, use `npm run test:e2e` without filters.
-4. Browser setup creates two temporary production builds, one normal with an accessibility probe and
-   one with injected errors. Keep both ports free. The tests check startup, use filtered
-   environments and clean up after themselves. Expected synthetic failures appear in the logs.
-5. Record the exact checks, failures and skips. The [CI workflow](../.github/workflows/ci.yml) runs
-   static checks, tests and production browser builds. PostgreSQL and provider suites return with
-   their implementations.
+1. Run `git diff --check` and review the entire diff. Keep the design docs next to the code.
+2. Run `npm run check`. It calls the Biome wrapper, Next.js type generation, TypeScript and
+   [the staged-content hook test](../tests/unit/hooks.test.ts). It starts no private services.
+3. Run `npm run build` and `npm start`. Request `/` with JavaScript disabled, then enable it.
+   Both should serve the same Hello world message. Request `/missing` and confirm HTTP 404.
+   Check console and server diagnostics after a reload. Verify the generated root layout type.
+4. Inspect [CI](../.github/workflows/ci.yml) for the commands applied to a clean checkout.
+   The previous starter's browser suite lives on the reference branch. Add browser coverage as
+   the corresponding screens and failure fixtures return. Use [the browser guide](skills.md#runtime-verification)
+   for a local smoke check until then. Record the production build, ports and test scope for review.
 
 ## Accessibility
 
@@ -36,7 +26,7 @@ TypeScript, and `npm run test:unit` for the Node suites. `npm run check` runs al
   reduced motion and narrow screens. Follow [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/). Test focus
   after navigation, filtering, error recovery and removal. Keep targets at least 24 CSS pixels.
 - Check raw HTML before JavaScript, reload with preferences, pause hydration and block cookie
-  access. Run the existing axe helper with representative states. Use a real screen reader for
+  access. At milestone 7, run axe with representative states. Use a real screen reader for
   announcements. Record what was actually tested. Never paste an unsanitized accessibility report
   into a PR.
 

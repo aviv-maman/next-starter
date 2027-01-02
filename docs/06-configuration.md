@@ -2,29 +2,19 @@
 
 ## Running the starter
 
-Start with [package.json](../package.json), [.node-version](../.node-version),
-[Next configuration](../next.config.ts) and [TypeScript settings](../tsconfig.json). No required
-application environment variables. Stop old services when switching to the foundation. Local ignored
-environment files can still be read by Next.js. Retire old provider, SMTP and database credentials
-separately with their owner. Keep real values outside tracked files.
+The scaffold needs no application environment variables. The CLI can still load ignored `.env*`
+files if present. Keep them private. Review obsolete credentials separately with their owner.
+The [generated config](../next.config.ts) has no application options. [Package scripts](../package.json)
+bind development and production to loopback. Choose a free port using `npm run dev -- --port 3261`.
+The generated TypeScript and [package lock](../package-lock.json) are the starting point.
 
-- Development and start bind to IPv4 loopback. Use `npm run dev -- --port 3217` to change the port.
-  Use the same external URL throughout a browser test. Development headers differ from production.
-- For tests the launcher sets its own base port. A second consecutive port serves failure cases.
-  Keep the pair in 1–65535. See [browser settings](../tests/env.ts) for shell variables passed
-  through. CI runs with telemetry disabled. Browser fixtures contain synthetic data only.
-- next-intl generates declarations for both English files. Keep catalogs flat within a namespace.
-  Edit the English and Hebrew source files together. Restart the dev server after adding namespaces.
-  The generated files are ignored. Keep shared messages independent of feature catalogs.
-- Retain typed routes, the Rust React Compiler and the global 404 flag. Avoid speculative remote
-  image hosts, server externals, custom webpack rules and per-provider request exclusions. The only
-  current localized route name is `/`, mapped to both language prefixes.
-- The [report-only switch](../src/lib/security-headers.ts) is off. Treat a change to CSP, locale
-  negotiation or typed routes as a browser and HTTP regression risk.
-- Keep imports server-only where appropriate. Explicitly validate individual runtime inputs as their
-  consumers arrive. Fail startup on inconsistent enabled features. Never output setting values.
-
-See the [browser launcher](../scripts/check-browser.ts) for the default base port.
+- Keep `next-env.d.ts`, compiler output, build caches, local reports and local skills ignored.
+- Only `/` exists. No CSP receiver or route rewrite runs today. The [security contract](07-security.md)
+  describes the policy to introduce before delivery.
+- Add catalog declarations and next-intl routing at milestone 2. Recreate the browser launcher's
+  isolated environments and ports together with browser fixtures at milestone 7.
+- Do not reuse the reference's feature flags, provider callbacks or local secrets. Keep each
+  project choice in its owning milestone and document its observable check.
 
 ## Target settings
 

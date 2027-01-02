@@ -1,26 +1,29 @@
 # Architecture
 
-## Running foundation
+## Running scaffold
 
-A request to `/` selects a language. The public home is `/[locale]`. Rendering needs the request and
-local catalogs. There is no registration, task storage, account area or database connection in this
-baseline.
+Open [the root page](../src/app/page.tsx). Next.js renders the root Server Component through
+[the document layout](../src/app/layout.tsx). The layout owns the English language attribute and
+static metadata. The page consumes no props and imports no client dependencies. There is no Proxy,
+locale redirect, preference read, database access or application API. Next.js supplies its default
+missing-page behavior. The production build prerenders the home page.
 
-1. [Proxy](../src/proxy.ts) attaches the script policy and path language, then hands page requests
-   to next-intl. English and Hebrew use the same route names. An explicit prefix wins over the
-   language cookie, browser language and English default. Static files and API routes bypass
-   language negotiation. A missing file can still need an HTML error response.
-2. [Request configuration](../src/i18n/request.ts) reads the root locale, then the forwarded URL
-   locale for an unmatched route. The loader imports only allowlisted catalogs. English fills gaps
-   before formatting. Shared messages contain the application name and recovery text.
-3. The [locale layout](<../src/app/[locale]/layout.tsx>) reads independent translations and cookies
-   together. It owns language, direction, first-paint accessibility attributes and the header. It
-   sends just Accessibility and Errors to the client translation provider. The language control
-   preserves the concrete path, repeated query keys and fragment. The URL remains shareable.
-4. Pages render one focusable `main#main` for the skip link. Local 404s inherit the layout. The
-   [global 404](../src/app/global-not-found.tsx) calls the layout with children only. The
-   [global error](../src/app/global-error.tsx) supplies its own document and uses shared messages
-   directly if provider setup fails. A route error can use the provider and retry panel.
+The remaining sections specify the target. Compare the earlier version on `reference/stripped-starter`
+when learning the following flow. Introduce it in [roadmap order](09-roadmap.md#milestones).
+
+## Bilingual request flow for milestones 2 to 7
+
+1. Proxy selects the URL prefix and forwards the path language for global error recovery. An
+   explicit prefix wins over language preference, browser settings and English fallback. Use the
+   supported route list for pages. Leave static files and API paths outside language redirects.
+2. The next-intl request configuration validates the root language and imports the matching catalog.
+   Fill missing translations from English before formatting. Keep shared recovery labels small.
+3. The locale layout renders language and direction. Start with server-translated copy. Introduce
+   the language switcher with repeated query keys and fragment preservation. The skip link, menu
+   and document attributes arrive at their own milestone. Limit client catalogs to their consumers.
+4. Recover from a route failure using the nearest provider. A document-level failure can happen before
+   that provider exists. Use plain shared labels with a safe default. A global missing page can call
+   the children-only root layout. Check focus and script nonces on each fallback.
 
 ## Target application
 
@@ -74,7 +77,7 @@ provider independent of tasks. No team, project, shared-list or list-management 
 4. Check direct requests, two concurrent tabs, back navigation, Hebrew and a lost response. See
    [the database contract](03-database.md) and [roadmap](09-roadmap.md).
 
-## Starter review
+## Reference review
 
 | Area                 | Keep and why                                                                                                                | Regression case                                                                                                                                          |
 | -------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |

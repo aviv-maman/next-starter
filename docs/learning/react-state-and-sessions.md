@@ -1,8 +1,8 @@
 # React state and session changes
 
-## Walk through the current header
+## Study the header on the reference branch
 
-Read the locale layout, the provider composition and the accessibility feature. Draw a line from the
+Use the saved branch until milestone 5. Read the locale layout, the provider composition and the accessibility feature. Draw a line from the
 validated request cookie to the HTML attributes and initial provider value. Compare the server
 response with the hydrated page. Disable JavaScript and verify that the initial choice is visible.
 Then enable it and change text size. Inspect the DOM, the stored cookie and another tab separately.

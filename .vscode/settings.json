@@ -11,6 +11,5 @@
     "source.organizeImports.biome": "explicit"
   },
   "js/ts.experimental.useTsgo": true,
-  "js/ts.tsdk.path": "node_modules/typescript",
-  "playwright.runGlobalSetupOnEachRun": true
+  "js/ts.tsdk.path": "node_modules/typescript"
 }
