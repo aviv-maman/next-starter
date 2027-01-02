@@ -6,6 +6,7 @@ import { getTranslations } from "next-intl/server";
 export async function generateMetadata(): Promise<Metadata> {
   const cookieStore = await cookies();
 
+  if (cookieStore.has("initialTitle")) return { title: { absolute: "Initial page" } };
   return cookieStore.has("failure") || cookieStore.has("inheritTitle")
     ? {}
     : { title: { absolute: "Recovered" } };

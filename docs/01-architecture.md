@@ -34,8 +34,9 @@ A [page failure](../src/app/[locale]/error.tsx) uses the provider. A
 working translator. It loads the accessibility stylesheet and applies validated cookie settings
 before the client-rendered error panel paints, without mounting the provider. If the browser blocks
 JavaScript access to cookies, Retry remains usable with the default settings. After another failed
-retry, the replacement heading receives focus when the browser has lost focus within the page and
-the route announcer is silent. Tab then reaches the retry button.
+retry, focus the replacement error heading if focus fell back to the document body. A streamed title
+may announce only the app name. Tab then reaches Retry. After a successful retry, a new route
+announcement takes precedence over moving focus to the heading.
 
 Both error panels explain the failure in the current language. Away from the home page, a native
 Home link opens the localized home page with a full document navigation, even if client routing has

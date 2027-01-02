@@ -19,12 +19,13 @@ function focusAfterRetry(attempt: Attempt): void {
   // A retry can drop the skip link's fragment while keeping the same page.
   const samePage = location.href === attempt.url || `${location.href}#main` === attempt.url;
   if (document.hidden || !samePage || document.activeElement !== document.body) return;
-  const announcement = routeAnnouncement();
-  if (announcement && announcement !== attempt.announcement) return;
-
-  // A failed retry also replaces the document's focus target. Announce its heading again.
   const heading = document.querySelector<HTMLElement>("main h1");
   if (!heading) return;
+  // A streamed title can announce only the app name even when Retry failed again.
+  if (!heading.hasAttribute("data-retry-heading")) {
+    const announcement = routeAnnouncement();
+    if (announcement && announcement !== attempt.announcement) return;
+  }
   if (!heading.hasAttribute("tabindex")) heading.tabIndex = -1;
   heading.focus();
 }
@@ -51,7 +52,7 @@ export const RetryPanel: FC<RetryPanelProps> = ({ labels, onRetry }) => {
 
   return (
     <main id="main" tabIndex={-1}>
-      <h1>{labels.failed}</h1>
+      <h1 data-retry-heading="">{labels.failed}</h1>
       <p>{labels.hint}</p>
       <button onClick={handleRetry} type="button">
         {labels.retry}

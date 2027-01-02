@@ -100,7 +100,8 @@ async function retryAndCheckKeyboardRecovery(
   const destination = main.getByRole("heading", { level: 1, name: recoveredTitle });
   await expect(destination).toBeVisible();
   await expect(page.getByRole("button", { name: messages.Errors.retry })).toHaveCount(0);
-  const announcement = page.getByRole("alert").filter({ hasText: /\S/ });
+  // The previous retry's alert may still be present while the new title streams.
+  const announcement = page.getByRole("alert").filter({ hasText: recoveredTitle });
   const cue = destination.and(page.locator(":focus")).or(announcement);
   await expect(cue).toHaveCount(1);
   // A later fallback must not duplicate a route announcement.
@@ -123,28 +124,47 @@ async function retryAndCheckKeyboardRecovery(
   await expect(main.getByText("The request succeeded.")).toBeVisible();
 }
 
-for (const target of ["page", "layout"]) {
-  test(`a second ${target} failure returns keyboard users to the error heading`, async ({
+for (const [target, changeTitle] of [
+  ["page", false],
+  ["page", true],
+  ["layout", false],
+] as const) {
+  const scenario = changeTitle ? "page failure with a new title" : `${target} failure`;
+  test(`a second ${scenario} returns keyboard users to the error heading`, async ({
     baseURL,
     page,
   }) => {
     const url = new URL("/", baseURL).href;
     await page.context().addCookies([{ name: "failure", url, value: target }]);
+    // A title change can announce just the app name while the page still fails.
+    if (changeTitle) {
+      await page.context().addCookies([{ name: "initialTitle", url, value: "true" }]);
+    }
     await page.goto("/en");
     const retry = page.getByRole("button", { name: messages.Errors.retry });
     const failure = page.getByRole("heading", { name: messages.Errors.failed });
     await expect(failure).toBeVisible();
+    if (changeTitle) {
+      await expect(page).toHaveTitle("Initial page");
+      await page.context().clearCookies({ name: "initialTitle" });
+    }
     if (target === "page") await skipToMain(page, english.Accessibility.skip);
     await page.keyboard.press("Tab");
     await expect(retry).toBeFocused();
     await page.keyboard.press("Enter");
     await expect(failure).toBeFocused();
+    if (changeTitle) {
+      await expect(page).toHaveTitle(appName);
+      await expect(page.getByRole("alert")).toHaveText(appName);
+    }
     await page.keyboard.press("Tab");
     await expect(retry).toBeFocused();
     await page.context().clearCookies({ name: "failure" });
     await retryAndCheckKeyboardRecovery(page);
   });
+}
 
+for (const target of ["page", "layout"]) {
   test(`Hebrew survives a ${target} failure and retry`, async ({ baseURL, page }) => {
     await page
       .context()

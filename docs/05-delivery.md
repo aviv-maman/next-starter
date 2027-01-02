@@ -48,6 +48,9 @@ the build and browser tests untouched.
 
 - In English and Hebrew, press Escape inside the open accessibility menu. Check that the menu closes
   and focus returns to its summary.
+- With a screen reader, make the first retry fail and the second succeed. Listen for missing or
+  repeated announcements of the error and recovery. Verify that Tab reaches Retry after failure and
+  Details after recovery. Record the browser, screen reader and what you heard.
 - Start with native landmarks, buttons, labels and a working skip link. Use logical CSS properties.
   Keep accessible names consistent with visible copy. Isolate mixed-direction values.
 - Exercise English and Hebrew with keyboard only, a screen reader, enlarged text, forced colors,
