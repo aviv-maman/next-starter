@@ -14,9 +14,11 @@ bound to loopback. See [package scripts](../package.json) for the complete list.
 3. Run `npm run build` and `npm start`. Visit `/en` and `/he` with and without JavaScript. Check the
    translated title, heading and language control, `lang` and `dir`. Verify `/` redirects to the
    preferred locale and `/missing` redirects to a localized 404. With JavaScript enabled, switch
-   languages using repeated query keys and a fragment. Check Back and Forward. Confirm that `/fr`
-   and `/he/missing.png` serve a translated heading, a local home link and HTTP 404. Inspect the
-   browser and server diagnostics.
+   languages using repeated query keys and a fragment. Check Back and Forward. With redirects
+   disabled and no locale cookie, request `/fr`. Expect a 307 to `/en/fr` for English or `/he/fr`
+   for Hebrew. Follow the redirect and expect a 404. Request `/he/missing.png` and expect a Hebrew
+   404 directly. Check each 404's language, translated heading and link back to the localized home
+   page. Inspect browser and server diagnostics.
 4. Run `npm run test:e2e` with the Playwright browsers installed. Import `test` from the
    [shared fixture](../tests/fixture.ts). Public screens and HTTP checks use the normal app. Use
    `test.use({ injectFailures: true })` for injected failures. Each worker slot builds only the
@@ -44,6 +46,8 @@ the build and browser tests untouched.
 
 ## Accessibility
 
+- In English and Hebrew, press Escape inside the open accessibility menu. Check that the menu closes
+  and focus returns to its summary.
 - Start with native landmarks, buttons, labels and a working skip link. Use logical CSS properties.
   Keep accessible names consistent with visible copy. Isolate mixed-direction values.
 - Exercise English and Hebrew with keyboard only, a screen reader, enlarged text, forced colors,

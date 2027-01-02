@@ -1,6 +1,6 @@
 import en from "../../messages/en-shared.json" with { type: "json" };
 
-type RecoveryLabels = Readonly<{ failed: string; retry: string }>;
+export type RecoveryLabels = Readonly<Record<keyof typeof en.Errors, string>>;
 
 function plainText(value: unknown, fallback: string): string {
   return typeof value === "string" && value.trim() && !/[{}<>]/u.test(value) ? value : fallback;
@@ -13,8 +13,9 @@ export function getRecoveryMessages(
   const errors = messages.Errors;
 
   return {
-    ...errors,
     failed: plainText(errors?.failed, en.Errors.failed),
+    hint: plainText(errors?.hint, en.Errors.hint),
+    home: plainText(errors?.home, en.Errors.home),
     retry: plainText(errors?.retry, en.Errors.retry),
   };
 }

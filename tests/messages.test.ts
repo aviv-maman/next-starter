@@ -83,11 +83,11 @@ test("recovery labels fall back independently when the shared catalog is damaged
   deepStrictEqual(getRecoveryMessages({}), enShared.Errors);
   deepStrictEqual(getRecoveryMessages({ Errors: { failed: 42, retry: false } }), enShared.Errors);
   deepStrictEqual(
-    getRecoveryMessages({ Errors: { failed: "   ", retry: "{name}" } }),
+    getRecoveryMessages({ Errors: { failed: "   ", hint: "<b>", home: false, retry: "{name}" } }),
     enShared.Errors,
   );
   deepStrictEqual(getRecoveryMessages({ Errors: { retry: heShared.Errors.retry } }), {
-    failed: enShared.Errors.failed,
+    ...enShared.Errors,
     retry: heShared.Errors.retry,
   });
 });

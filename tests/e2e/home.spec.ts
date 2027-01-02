@@ -1,5 +1,7 @@
 import { expect } from "@playwright/test";
+import english from "../../messages/en.json" with { type: "json" };
 import messages from "../../messages/en-shared.json" with { type: "json" };
+import hebrew from "../../messages/he.json" with { type: "json" };
 import { A11Y_COOKIE } from "../../src/features/accessibility/preferences.ts";
 import { test } from "../fixture.ts";
 
@@ -25,15 +27,25 @@ test("Hebrew renders right-to-left without JavaScript and keeps file paths reada
 });
 
 test("missing pages and files offer a route home without JavaScript", async ({ page }) => {
-  const home = page.getByRole("link", { name: "Go to the home page" });
-  for (const path of ["/en/missing", "/en/missing.svg", "/missing.txt"]) {
+  for (const [path, locale, dir, labels] of [
+    ["/he/fr", "he", "rtl", hebrew.NotFound],
+    ["/he/missing.png", "he", "rtl", hebrew.NotFound],
+    ["/en/fr", "en", "ltr", english.NotFound],
+    ["/en/missing", "en", "ltr", english.NotFound],
+    ["/en/missing.svg", "en", "ltr", english.NotFound],
+    ["/missing.txt", "en", "ltr", english.NotFound],
+  ] as const) {
     const response = await page.goto(path);
     expect(response?.status()).toBe(404);
-    await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
-    await expect(home).toHaveAttribute("href", "/en");
+    await expect(page.locator("html")).toHaveAttribute("lang", locale);
+    await expect(page.locator("html")).toHaveAttribute("dir", dir);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(labels.missing);
+    await expect(page.getByRole("link", { name: labels.back })).toHaveAttribute(
+      "href",
+      `/${locale}`,
+    );
   }
-  await home.click();
+  await page.getByRole("link", { name: english.NotFound.back }).click();
   await expect(page).toHaveURL("/en");
 });
 

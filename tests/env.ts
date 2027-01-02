@@ -69,6 +69,7 @@ export function prepareBrowserBuild(
   if (errors) {
     const fixtures = join(projectRoot, "tests/errors");
     cpSync(join(fixtures, "page.tsx"), join(directory, "src/app/[locale]/page.tsx"));
+    cpSync(join(fixtures, "page.tsx"), join(directory, "src/app/[locale]/test-recovery/page.tsx"));
     cpSync(join(fixtures, "messages.ts"), join(directory, "src/i18n/test-messages.ts"));
     appendFileSync(
       join(directory, "src/i18n/request.ts"),

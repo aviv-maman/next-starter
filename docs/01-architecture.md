@@ -31,11 +31,20 @@
 A [page failure](../src/app/[locale]/error.tsx) uses the provider. A
 [root failure](../src/app/global-error.tsx) reads
 [recovery labels](../src/i18n/recovery-messages.ts) using the URL prefix and can retry without a
-working translator. [Error handling](../src/i18n/error-handling.ts) logs only the locale and error
-code. If translation still fails after English fallback, development displays the translation path
-and production displays the localized failure label. The
-[global 404](../src/app/global-not-found.tsx) reuses the document layout and
-[localized missing page](../src/app/[locale]/not-found.tsx).
+working translator. It loads the accessibility stylesheet and applies validated cookie settings
+before the client-rendered error panel paints, without mounting the provider. If the browser blocks
+JavaScript access to cookies, Retry remains usable with the default settings. After another failed
+retry, the replacement heading receives focus when the browser has lost focus within the page and
+the route announcer is silent. Tab then reaches the retry button.
+
+Both error panels explain the failure in the current language. Away from the home page, a native
+Home link opens the localized home page with a full document navigation, even if client routing has
+failed.
+
+[Error handling](../src/i18n/error-handling.ts) logs only the locale and error code. If translation
+still fails after English fallback, development displays the translation path and production
+displays the localized failure label. The [global 404](../src/app/global-not-found.tsx) reuses the
+document layout and [localized missing page](../src/app/[locale]/not-found.tsx).
 
 ## Target application
 

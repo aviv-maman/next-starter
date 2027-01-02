@@ -116,3 +116,11 @@ completed transition.
 Use reduced motion, unsupported browsers and failed navigation as first-class test cases. Keep names
 unique and scope transition styles locally. Measure interaction latency and layout shift with motion
 on and off. A blocked animation must never delay a save, focus movement or alert.
+
+While one row animates out, click a visible control on a second row. Repeat with a tap and with the
+keyboard. Verify that the intended task changes exactly once and focus stays on the expected
+control. If input is lost, narrow the animated region or skip that transition.
+
+Test system and menu reduced motion independently. Inspect `::view-transition-group(*)`,
+`::view-transition-old(*)` and `::view-transition-new(*)` as well as the underlying elements. Verify
+that the final state appears without movement and the controls remain usable.

@@ -11,14 +11,17 @@ import {
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { AccessibilityContext } from "./accessibility-context";
 import {
+  applyDocumentPreferences,
+  decodePreferences,
+  readDocumentCookie,
+} from "./browser-preferences";
+import {
   A11Y_COOKIE,
   type A11yOption,
   type A11yPreferences,
   type A11yTextSize,
   DEFAULT_A11Y_PREFERENCES,
-  getA11yAttributes,
   isDefaultA11yPreferences,
-  parseA11yPreferences,
   serializeA11yPreferences,
 } from "./preferences";
 
@@ -29,13 +32,6 @@ type AccessibilityProviderProps = Readonly<{
   initialA11yPreferences: A11yPreferences;
 }>;
 
-function readDocumentCookie(): string {
-  const prefix = `${A11Y_COOKIE}=`;
-  const saved = document.cookie.split(/; */).find((item) => item.startsWith(prefix));
-
-  return saved?.slice(prefix.length) ?? "";
-}
-
 async function readPreferenceCookie(): Promise<string> {
   // Firefox can return a stale document.cookie after simultaneous changes in two tabs.
   if (window.cookieStore) return (await window.cookieStore.get(A11Y_COOKIE))?.value ?? "";
@@ -44,15 +40,6 @@ async function readPreferenceCookie(): Promise<string> {
   await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
 
   return readDocumentCookie();
-}
-
-function decodePreferences(value: string): A11yPreferences {
-  // Next.js decodes request cookies once and skips invalid escapes.
-  try {
-    return parseA11yPreferences(decodeURIComponent(value));
-  } catch {
-    return DEFAULT_A11Y_PREFERENCES;
-  }
 }
 
 export const AccessibilityProvider: FC<AccessibilityProviderProps> = ({
@@ -74,10 +61,7 @@ export const AccessibilityProvider: FC<AccessibilityProviderProps> = ({
 
   // A delayed refresh can replace the root attributes while React keeps the current choices.
   useLayoutEffect(() => {
-    const root = document.documentElement;
-    for (const [name, value] of Object.entries(getA11yAttributes(preferences))) {
-      if (root.getAttribute(name) !== value) root.setAttribute(name, value);
-    }
+    applyDocumentPreferences(preferences);
   });
 
   useEffect(() => {

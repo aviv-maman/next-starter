@@ -113,6 +113,22 @@ test("the keyboard menu and language controls fit at every text size", async ({ 
   await expect(language).toBeFocused();
 });
 
+test("Escape closes the accessibility menu and restores focus to its summary", async ({ page }) => {
+  for (const locale of ["en", "he"]) {
+    await page.goto(`/${locale}`);
+    const header = page.getByRole("banner");
+    const summary = header.locator("summary");
+    await summary.press("Enter");
+    const size = header.getByRole("combobox");
+    await expect(size).toBeEnabled();
+    await page.keyboard.press("Tab");
+    await expect(size).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(size).toBeHidden();
+    await expect(summary).toBeFocused();
+  }
+});
+
 test("React and CSS follow system changes independently of saved choices", async ({ page }) => {
   await page.emulateMedia({ contrast: "no-preference", reducedMotion: "no-preference" });
   await page.goto("/en/test-accessibility");

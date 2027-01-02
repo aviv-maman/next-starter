@@ -39,6 +39,11 @@ can still apply for the current document. Test ignored writes and storage except
 refresh, a concurrent reset and navigation across tabs. See
 [state exercises](react-state-and-sessions.md).
 
+When styling the controls, compare enlarged arrow and hand cursors on a fine pointer. Preserve the
+text cursor in editable fields and check the native fallback when an image fails to load. If a fixed
+menu or floating control is introduced, scroll with grayscale enabled and verify that the control
+stays in position and remains usable. Check both text directions at 200% text.
+
 ## Language review
 
 Use masculine singular for direct Hebrew actions, preserve tense in results and use nouns for
@@ -46,6 +51,10 @@ labels. Translate Save as שמור and use נשמר for a completed save. Use se
 two and many. Test Hebrew text with an English filename, an ID and a number. Keep a known LTR value
 inside a directional boundary. Use logical start and end spacing. Review both visible names and
 accessible names. Never rely on color or the order of icons to convey completion.
+
+Wrap user-provided names and task titles of unknown direction in `<bdi>`. Try a Hebrew name inside
+an English activity entry and an English name inside a Hebrew one. Check that adjacent punctuation
+and numbers stay in the right order.
 
 ## Device and account reset
 

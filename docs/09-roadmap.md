@@ -2,8 +2,15 @@
 
 ## Resume here
 
-**Next — start milestone 3 after the foundation PR merges.** Discuss the native form, localized
-validation and keyboard flow before implementation.
+**Next — review comments after the foundation PR merges.** Review all project-owned source, tests,
+scripts and configuration in groups. Correct misleading comments, remove history and obvious
+restatements, and preserve required directives. Add concise `/** ... */` documentation above
+declarations where a VS Code hover can explain an important API, design choice or non-obvious fix.
+Keep local explanations beside the code they clarify. Check representative hover text and record the
+convention in the coding guide.
+
+Pause after recording the commenting convention. Wait for the user's question before starting
+milestone 3 or discussing its native form, localized validation and keyboard flow.
 
 Run `npm run check` and the affected browser suites after changes. Keep Drizzle and Nodemailer for
 the storage and mail milestones. Revisit Drizzle externalization then. Check dependency changes with
@@ -125,7 +132,8 @@ clipped. Record a manual focus sequence and raw transfer size to compare at mile
 2. Compare the milestone 3 form before and after styling. Use the same DOM labels, RTL data, pending
    behavior and server validation. Check style order, no-script submission and bundle impact.
 3. Use a small transition on language navigation. Compare document changes with and without browser
-   support. Verify immediate focus and the system reduced-motion preference.
+   support. Verify immediate focus. Test the [motion checks](learning/tasks.md#motion) with the
+   system and menu reduced-motion settings separately.
 
 **Exit** — compare screenshots, keyboard order, rendered HTML, client bytes, contrast and text zoom.
 Keep the native control whenever a wrapper breaks its behavior. Keep the task feature out of this
@@ -192,6 +200,9 @@ data.
 - Implement GitHub, registration checks, contact confirmation and first session. Use fake provider
   responses before live credentials. Offer recovery codes. Build sign-out and the protected task
   landing page before saving any private data.
+- If public and signed-in pages need different navigation, compare sibling route groups under
+  `[locale]` with a shared layout. Keep URLs stable and language and accessibility providers in the
+  common layout. Verify direct visits, sign-out and Back across the two groups.
 - **Exit** — verify fresh migrations, returning provider ID, denied registration, concurrent
   invitation redemption, expiry, sign-out and two independent accounts. Check each database result.
 

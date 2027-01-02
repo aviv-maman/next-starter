@@ -10,7 +10,14 @@ export const AccessibilityMenu: FC = () => {
   const { preferences, setTextSize, setOption, reset, isDefault, isReady } = useAccessibility();
 
   return (
-    <details>
+    <details
+      onKeyDown={(event) => {
+        const menu = event.currentTarget;
+        if (event.key !== "Escape" || event.defaultPrevented || !menu.open) return;
+        menu.open = false;
+        menu.querySelector("summary")?.focus();
+      }}
+    >
       <summary>{t("title")}</summary>
       <noscript>{t("javascript")}</noscript>
       <label>

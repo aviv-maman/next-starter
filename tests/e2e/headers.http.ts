@@ -49,6 +49,24 @@ test("unprefixed pages keep their query and static files keep their URL", async 
   expect(asset.headers()["content-type"]).toContain("image/svg+xml");
 });
 
+test("unsupported locales redirect before the 404 while missing files return it directly", async ({
+  request,
+}) => {
+  for (const locale of ["en", "he"]) {
+    const response = await request.get("/fr", {
+      headers: { "accept-language": locale, cookie: "" },
+      maxRedirects: 0,
+    });
+    expect(response.status()).toBe(307);
+    const destination = new URL(response.headers().location ?? "", response.url());
+    expect(destination.href).toBe(new URL(`/${locale}/fr`, response.url()).href);
+    const missing = await request.get(destination.href, { maxRedirects: 0 });
+    expect(missing.status()).toBe(404);
+  }
+  const file = await request.get("/he/missing.png", { maxRedirects: 0 });
+  expect(file.status()).toBe(404);
+});
+
 test("the home page and missing routes send the security headers", async ({ request }) => {
   for (const [path, status] of [
     ["/en", 200],
