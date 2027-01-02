@@ -2,6 +2,15 @@
 
 Skills are optional development guidance. The application, tests and CI work without them.
 
+## During the fresh start
+
+Keep the 21 project skill pins and the installed directories at `.agents/skills/`. The application
+generator must use a separate empty directory. Preserve `skills-lock.json` byte for byte and keep
+the restored guidance out of Git. When comparing an updated CLI, inspect its suggested skills before
+accepting anything. The [roadmap](09-roadmap.md#foundation-contract) controls the build order. The
+two Better Auth skills belonged to the old implementation. They are excluded from the lock. For
+account design use the [identity contract](04-authentication.md) and the security skill.
+
 ## Restore
 
 Review [the lockfile](../skills-lock.json) before using the

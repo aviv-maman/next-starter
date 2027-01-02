@@ -32,13 +32,13 @@ This table is the future contract. The current app can boot with none of these v
 
 | Milestone | Inputs and defaults                                                                                                                                                   | Owner               |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| 4         | `APP_ORIGIN` exact HTTPS origin, localhost loopback allowed in development. `DATABASE_URL` runtime and `MIGRATION_DATABASE_URL` DDL only.                             | Server and migrator |
-| 4         | `REGISTRATION_MODE` defaults to invitation. Allowed open, invitation, closed. `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` together.                                 | App                 |
-| 4         | `PROOF_KEY`, `DATA_KEY`, `KEY_VERSION` supplied by the secret manager. Use separate keys for digests and encryption.                                                  | Server and worker   |
-| 4         | `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`. Loopback test sink uses port 1025 with synthetic recipients. Remote transport uses verified TLS. | Worker              |
-| 7         | `GOOGLE_CLIENT_ID` plus `GOOGLE_CLIENT_SECRET` as a pair. `EMAIL_OTP_ENABLED` defaults to false.                                                                      | App                 |
-| 8         | `TOTP_KEY` and versioned key ring for enrolled secrets.                                                                                                               | Server only         |
-| 10        | Set the first operator through the audited CLI. Admin capabilities are versioned server policy.                                                                       | Operator            |
+| 9         | `APP_ORIGIN` exact HTTPS origin, localhost loopback allowed in development. `DATABASE_URL` runtime and `MIGRATION_DATABASE_URL` DDL only.                             | Server and migrator |
+| 9         | `REGISTRATION_MODE` defaults to invitation. Allowed open, invitation, closed. `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET` together.                                 | App                 |
+| 9         | `PROOF_KEY`, `DATA_KEY`, `KEY_VERSION` supplied by the secret manager. Use separate keys for digests and encryption.                                                  | Server and worker   |
+| 9         | `MAIL_FROM`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`. Loopback test sink uses port 1025 with synthetic recipients. Remote transport uses verified TLS. | Worker              |
+| 12        | `GOOGLE_CLIENT_ID` plus `GOOGLE_CLIENT_SECRET` as a pair. `EMAIL_OTP_ENABLED` defaults to false.                                                                      | App                 |
+| 13        | `TOTP_KEY` and versioned key ring for enrolled secrets.                                                                                                               | Server only         |
+| 15        | Set the first operator through the audited CLI. Admin capabilities are versioned server policy.                                                                       | Operator            |
 
 Register `/api/auth/callback/github` and `/api/auth/callback/google` under the exact app origin.
 Require one enabled primary method and working delivery for inbox proof and security alerts. SMTP

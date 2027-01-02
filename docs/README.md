@@ -1,9 +1,9 @@
 # Starter guide
 
 [Run the foundation](../README.md#run-locally) and open
-[the current step and session prompts](09-roadmap.md#resume-here). There is one build order. The
-design pages below define the target. The operational guides say which commands work on the current
-checkout.
+[the current step and session prompts](09-roadmap.md#resume-here). The fresh build starts after
+design review. The design pages below define the target. The operational guides say which commands
+work on the current checkout.
 
 | Read                                            | Use it for                                                                                        |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -15,7 +15,7 @@ checkout.
 | [Configuration](06-configuration.md)            | Distinguish current runtime inputs from settings introduced later.                                |
 | [Security](07-security.md)                      | Review response headers, sensitive data, abuse limits and trust boundaries.                       |
 | [Deployment](08-deployment.md)                  | Run the production server and rehearse the target release.                                        |
-| [Roadmap](09-roadmap.md)                        | Follow eleven milestones, nine framework topics and the motion review.                            |
+| [Roadmap](09-roadmap.md)                        | Follow the design review and 16 milestones, nine framework topics and the motion review.          |
 | [Skills](skills.md)                             | Select local guidance for the work and measure changes.                                           |
 
 ## Learning notes

@@ -1,5 +1,12 @@
 # Next.js to-do starter
 
+**Fresh start in design review.** Begin at [step 0A](docs/09-roadmap.md#resume-here). This local
+branch keeps the stripped server available for comparison while we review registration, task
+ownership and the database. The commands below run that reference. The new scaffold begins at
+[milestone 1](docs/09-roadmap.md#milestones). Its dependencies and application files will be
+generated from scratch. Keep the [project skills](docs/skills.md) and design docs through the
+replacement.
+
 A bilingual App Router foundation for learning React and Next.js by building a private to-do list.
 The current app has a localized home, language and accessibility controls, 404s and error recovery.
 The list, authentication, database and admin screens are [planned](docs/09-roadmap.md).

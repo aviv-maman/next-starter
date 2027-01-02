@@ -2,6 +2,8 @@
 
 - For starter work, [resume from the roadmap](docs/09-roadmap.md#resume-here). Discuss the current
   step before coding. Record decisions, checks and the next action there before ending the session.
+- During the [design review](docs/09-roadmap.md#resume-here), keep work to walkthroughs and docs.
+  At [scaffold replacement](docs/09-roadmap.md#foundation-contract), preserve the skill lock and local skills.
 - Keep it simple. Use existing tools and add tests only for meaningful risks or regressions.
 - Follow [project conventions](docs/02-technology-stack.md#coding-conventions) and keep the foundation unstyled.
 - When changing server reads, metadata, loading UI or mutations, check

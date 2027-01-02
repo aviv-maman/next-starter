@@ -32,8 +32,8 @@ credentials.
    entry point. Verify no sensitive payload, zero changed rows for a denied action, usable keyboard
    return and RTL. Inspect response bodies and navigation with JavaScript off.
 5. Remove the fixture and flag after recording the lesson. Use the release behavior defined in
-   [step 2](../09-roadmap.md#2-learn-route-denial). A generic error boundary is for unexpected
-   errors.
+   [milestone 6](../09-roadmap.md#6-build-error-boundaries-and-learn-forbidden). A generic error
+   boundary is for unexpected errors.
 
 ### Minimal experiment
 
