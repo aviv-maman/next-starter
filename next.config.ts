@@ -1,9 +1,6 @@
 import type { NextConfig } from "next";
-import { PHASE_DEVELOPMENT_SERVER, PHASE_PRODUCTION_SERVER } from "next/constants.js";
 import createNextIntlPlugin from "next-intl/plugin";
-import { validateRuntimeEnv } from "./src/env.ts";
 import { DEFAULT_LOCALE } from "./src/i18n/locales.ts";
-import { IMAGE_HOSTS } from "./src/lib/image-hosts.ts";
 import { getSecurityHeaders, STRICT_TRANSPORT_SECURITY } from "./src/lib/security-headers.ts";
 
 const withNextIntl = createNextIntlPlugin({
@@ -31,11 +28,8 @@ const config: NextConfig = {
       },
     ];
   },
-  images: {
-    remotePatterns: IMAGE_HOSTS.map((hostname) => ({ hostname, protocol: "https" as const })),
-  },
   logging: {
-    incomingRequests: { ignore: [/^\/api\/auth\/callback\//, /^\/(?:[^/?]+\/)?admin(?:[/?]|$)/] },
+    incomingRequests: false,
     serverFunctions: false,
   },
   poweredByHeader: false,
@@ -45,14 +39,7 @@ const config: NextConfig = {
     // After checking public files, keep missing filenames out of the [locale] segment.
     return [{ destination: `/${DEFAULT_LOCALE}/:file`, source: "/:file([^/]*\\.[^/]*)" }];
   },
-  serverExternalPackages: ["drizzle-orm"],
   typedRoutes: true,
 };
 
-export default function nextConfig(phase: string): NextConfig {
-  if (phase === PHASE_DEVELOPMENT_SERVER || phase === PHASE_PRODUCTION_SERVER) {
-    validateRuntimeEnv(process.env);
-  }
-
-  return withNextIntl(config);
-}
+export default withNextIntl(config);

@@ -2,7 +2,7 @@ import "server-only";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import * as rootParams from "next/root-params";
-import { type Formats, hasLocale } from "next-intl";
+import { hasLocale } from "next-intl";
 import { getRequestConfig } from "next-intl/server";
 import { getIntlErrorHandlers } from "./error-handling";
 import { getErrorMessages } from "./error-messages";
@@ -18,20 +18,7 @@ const MESSAGE_LOADERS = {
     Promise.all([import("../../messages/he-shared.json"), import("../../messages/he.json")]),
 } satisfies Record<Locale, () => Promise<[MessageModule, MessageModule]>>;
 
-export const FORMATS = {
-  dateTime: {
-    utcTimestamp: { dateStyle: "medium", timeStyle: "long", timeZone: "UTC" },
-  },
-} satisfies Formats;
-
-export function getFormLocale(form: FormData): Locale {
-  const locale = form instanceof FormData ? form.get("locale") : null;
-
-  return hasLocale(LOCALES, locale) ? locale : DEFAULT_LOCALE;
-}
-
 export default getRequestConfig(async ({ locale: localeOverride }) => {
-  // Server Actions and Route Handlers pass the locale explicitly.
   // Only the global 404 needs the URL language forwarded by Proxy.
   const locale =
     localeOverride ??
@@ -58,7 +45,6 @@ export default getRequestConfig(async ({ locale: localeOverride }) => {
   messages.Errors = errors;
 
   return {
-    formats: FORMATS,
     locale,
     messages,
     ...getIntlErrorHandlers(locale, errors.failed),

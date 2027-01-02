@@ -20,7 +20,7 @@ test("Hebrew renders right-to-left without JavaScript and keeps file paths reada
     "src/app/[locale]/page.tsx",
     "messages/he.json",
   ]);
-  await expect(page.getByRole("button", { name: "היכנס באמצעות GitHub" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(messages.Common.appName);
 });
 
 test("missing pages and files offer a route home without JavaScript", async ({ page }) => {

@@ -29,19 +29,5 @@ jobs:
           package-manager-cache: false
       - run: npm ci
       - run: npm run check
-      - name: Set up PostgreSQL 19
-        run: |
-          pg_bin=/usr/lib/postgresql/19/bin
-          if [[ ! -x "$pg_bin/postgres" || ! -x "$pg_bin/psql" ]]; then
-            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-            echo 'create_main_cluster = false' | sudo tee -a /etc/postgresql-common/createcluster.conf
-            sudo apt-get install -y --no-install-recommends postgresql-19 postgresql-client-19
-          fi
-          echo "$pg_bin" >> "$GITHUB_PATH"
-      - name: Check migrations, application access and TLS on disposable PostgreSQL
-        run: |
-          postgres --version
-          npm run test:db
       - run: npm exec -- playwright install --with-deps chromium webkit
-      - run: npm run test:auth
       - run: npm run test:e2e

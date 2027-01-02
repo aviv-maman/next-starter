@@ -39,13 +39,13 @@ test("a delayed refresh preserves newer menu changes and rendered styles", async
   await expect(root).toHaveCSS("filter", "none");
 });
 
-test("the keyboard menu and sign-in controls fit at every text size", async ({ page }) => {
+test("the keyboard menu and language controls fit at every text size", async ({ page }) => {
   await page.setViewportSize({ height: 640, width: 320 });
   await page.goto("/en");
   const summary = page.getByText(labels.title, { exact: true });
   const size = page.getByLabel(labels.textSize);
   const reset = page.getByRole("button", { name: labels.reset });
-  const signIn = page.getByRole("button", { name: /GitHub/ });
+  const language = page.getByRole("link", { name: "עברית" });
   const root = page.locator("html");
   const baseline = await root.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
   await page.keyboard.press("Tab");
@@ -74,13 +74,13 @@ test("the keyboard menu and sign-in controls fit at every text size", async ({ p
       320,
     );
   }
-  await expect(signIn).toHaveCSS("font-size", `${baseline * 2}px`);
+  await expect(language).toHaveCSS("font-size", `${baseline * 2}px`);
   await page.getByLabel(labels.grayscale).check();
   await page.getByLabel(labels.highlightLinks).check();
   await page.getByLabel(labels.reducedMotion).check();
   await page.getByLabel(labels.largeCursor).check();
   await expect(root).toHaveCSS("filter", /grayscale/);
-  await expect(signIn).toHaveCSS("transition-property", "none");
+  await expect(language).toHaveCSS("transition-property", "none");
   await expect(page.getByRole("link", { name: labels.skip })).toHaveCSS(
     "text-decoration-style",
     "double",
@@ -96,9 +96,7 @@ test("the keyboard menu and sign-in controls fit at every text size", async ({ p
   await expect(size).toBeHidden();
   await expect(summary).toBeFocused();
   await page.keyboard.press("Tab");
-  await expect(page.getByRole("link", { name: "עברית" })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(signIn).toBeFocused();
+  await expect(language).toBeFocused();
 });
 
 test("React and CSS follow system changes independently of saved choices", async ({ page }) => {

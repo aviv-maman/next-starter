@@ -10,9 +10,5 @@ export const ROUTING = defineRouting({
   locales: LOCALES,
   pathnames: {
     "/": "/",
-    "/account": "/account",
-    "/account/activity": "/account/activity",
-    "/admin": "/admin",
-    "/admin/[userId]": "/admin/[userId]",
   },
 });

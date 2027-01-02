@@ -18,7 +18,7 @@ export async function checkAccessibility(page: Page, state: string): Promise<voi
     .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
     .analyze();
 
-  // Raw results can include form values, account details and invitation codes.
+  // Raw results can include private page content or form values.
   if (incomplete.length) {
     const rules = incomplete.map(({ id }) => id).join(", ");
     process.stderr.write(`Review ${state} manually for ${rules}\n`);

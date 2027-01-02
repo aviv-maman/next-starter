@@ -28,4 +28,4 @@ export function proxy(request: NextRequest): NextResponse {
   return response;
 }
 
-export const config = { matcher: "/((?!api/auth/|api/csp-report$|_next/static/|_next/image$).*)" };
+export const config = { matcher: "/((?!api/csp-report$|_next/static/|_next/image$).*)" };

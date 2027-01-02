@@ -36,7 +36,6 @@ function pageGroup(url: string): string {
   const [, first, second] = URL.parse(url)?.pathname.split("/", 3) ?? [];
   const page = LOCALES.some((locale) => locale === first) ? (second ?? "") : first;
   if (page === "") return "/";
-  if (page === "account" || page === "admin") return `/${page}`;
 
   return "other";
 }

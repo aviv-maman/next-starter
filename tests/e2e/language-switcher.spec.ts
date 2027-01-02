@@ -31,19 +31,19 @@ test("the language link includes repeated filters and the current fragment befor
 
 test("keyboard switching remembers the language and respects a shared URL", async ({ page }) => {
   await page.setViewportSize({ height: 640, width: 320 });
-  await page.goto("/en?error=access_denied");
+  await page.goto("/en?view=compact");
   await page.locator("summary").click();
   await page.getByLabel("Text size").selectOption("200");
   const link = page.getByRole("link", { name: "עברית" });
   await expect(link).toHaveAttribute("lang", "he");
   await expect(link).toHaveAttribute("hreflang", "he");
   await link.press("Enter");
-  await expect(page).toHaveURL("/he?error=access_denied");
+  await expect(page).toHaveURL("/he?view=compact");
   const html = page.locator("html");
   await expect(html).toHaveAttribute("dir", "rtl");
   await expect(html).toHaveAttribute("lang", "he");
   await expect(html).toHaveAttribute("data-a11y-size", "200");
-  await expect(page.getByText(hebrew.Home.cancelled)).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("messages/he.json");
   const languages = page.getByRole("navigation", { name: hebrew.Language.label });
   await expect(languages.locator("[aria-current=true]")).toHaveText("עברית");
   expect(await html.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);

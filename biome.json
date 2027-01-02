@@ -40,14 +40,7 @@
   },
   "files": {
     "ignoreUnknown": false,
-    "includes": [
-      "**",
-      "!!.tmp",
-      "!!package-lock.json",
-      "!!drizzle/*/snapshot.json",
-      "!!AGENTS.md",
-      "!!messages/*.d.json.ts"
-    ]
+    "includes": ["**", "!!.tmp", "!!package-lock.json", "!!AGENTS.md", "!!messages/*.d.json.ts"]
   },
   "formatter": {
     "indentStyle": "space",
@@ -207,18 +200,6 @@
               "level": "error",
               "options": {
                 "allow": ["warn", "error"]
-              }
-            },
-            "noDrizzleDeleteWithoutWhere": {
-              "level": "error",
-              "options": {
-                "drizzleObjectName": ["db", "tx"]
-              }
-            },
-            "noDrizzleUpdateWithoutWhere": {
-              "level": "error",
-              "options": {
-                "drizzleObjectName": ["db", "tx"]
               }
             }
           }

@@ -1,273 +1,164 @@
 # Architecture
 
-## Application boundary
+## Running foundation
 
-Use one full-stack Next.js App Router application running on Node.js. Keep the UI, server-side
-application logic and authentication in one deployment. Connect to PostgreSQL from server code. This
-keeps the starter easy to run locally and self-host without a second API service.
+A request to `/` selects a language. The public home is `/[locale]`. Rendering needs the request and
+local catalogs. There is no registration, task storage, account area or database connection in this
+baseline.
 
-For example, an account settings page can read the signed-in user's profile directly on the server.
-When saving changes, check permissions again and use the verified session to identify the account.
+1. [Proxy](../src/proxy.ts) attaches the script policy and path language, then hands page requests
+   to next-intl. English and Hebrew use the same route names. An explicit prefix wins over the
+   language cookie, browser language and English default. Static files and API routes bypass
+   language negotiation. A missing file can still need an HTML error response.
+2. [Request configuration](../src/i18n/request.ts) reads the root locale, then the forwarded URL
+   locale for an unmatched route. The loader imports only allowlisted catalogs. English fills gaps
+   before formatting. Shared messages contain the application name and recovery text.
+3. The [locale layout](<../src/app/[locale]/layout.tsx>) reads independent translations and cookies
+   together. It owns language, direction, first-paint accessibility attributes and the header. It
+   sends just Accessibility and Errors to the client translation provider. The language control
+   preserves the concrete path, repeated query keys and fragment. The URL remains shareable.
+4. Pages render one focusable `main#main` for the skip link. Local 404s inherit the layout. The
+   [global 404](../src/app/global-not-found.tsx) calls the layout with children only. The
+   [global error](../src/app/global-error.tsx) supplies its own document and uses shared messages
+   directly if provider setup fails. A route error can use the provider and retry panel.
 
-- Use [Server Components](https://nextjs.org/docs/app/getting-started/server-and-client-components)
-  for server-rendered reads. Put interactive behavior in Client Components where needed.
-- Put [`"use client"`](https://nextjs.org/docs/app/api-reference/directives/use-client) at the entry
-  point. [Providers](../src/app/providers.tsx) can compose the interactive accessibility provider on
-  the server. [RetryPanel](../src/app/retry-panel.tsx) uses hooks, but both error pages already
-  import it inside the client boundary.
-- Use [server-side authorization](https://nextjs.org/docs/app/guides/authentication) near the data
-  being accessed. Keep database connections and private configuration behind `server-only`.
-- Use [Route Handlers](https://nextjs.org/docs/app/guides/backend-for-frontend) for HTTP endpoints
-  such as the Better Auth integration. Avoid internal HTTP requests for ordinary server-side reads.
+## Target application
 
-### Loading the account page
+Build a reusable Next.js App Router starter with a removable private task example. Use one Node
+process per replica, one PostgreSQL database and one scheduled Node worker for mail and expiry. Use
+npm, strict TypeScript, Biome, React Server Components, next-intl and Astryx. Keep native HTML
+semantics under the UI. Use Drizzle with node-postgres, checked-in SQL migrations and Zod at
+untrusted boundaries. Keep the database and worker out of the foundation until their milestones.
 
-The [account page](../src/app/[locale]/account/page.tsx) verifies the session before rendering
-protected sections. [Sign-in methods](../src/app/[locale]/account/sign-in-methods.tsx) and
-[other sessions](../src/app/[locale]/account/other-sessions.tsx) are sibling Server Components. Each
-starts its own read, so
-[a slow provider lookup can overlap the session query](https://nextjs.org/docs/app/getting-started/fetching-data#parallel-data-fetching).
-A stale session skips the active-session list. If social providers are configured, the account still
-needs the linked identities to offer reauthentication. Email-only deployments skip the provider
-lookup. Each section handles its own lookup failure and profile editing remains available.
+| Entry                                                                         | Responsibility                                                       | Server boundary                                     |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------- | --------------------------------------------------- |
+| `/[locale]`                                                                   | Public home and language choice                                      | Public even after sign-in                           |
+| `/[locale]/sign-in` and `/recover` under the locale                           | Choose GitHub, Google or email code, complete challenges             | Pending request grants no private access            |
+| `/[locale]/tasks`                                                             | One list, add, complete, reopen and delete                           | Active session and owner on each query              |
+| `/[locale]/tasks/[taskId]`                                                    | Read and edit a single task, support direct links                    | Missing or foreign rows return the same 404         |
+| `/[locale]/account` and its `security`, `activity` and `preferences` children | Profile, email, connections, sessions, factors, history and defaults | Current user only, fresh proof for sensitive writes |
+| `/[locale]/admin` and `/[locale]/admin/[userId]`                              | Directory, invitations, bans and session revocation                  | Explicit admin capability at read and write time    |
+| `/api/auth/callback/[provider]`                                               | GitHub and Google redirects only                                     | Allowlisted provider and bound request              |
+| `/api/csp-report`                                                             | Receive bounded browser reports                                      | No identity or user-controlled log fields           |
 
-Keep redirects and access checks ahead of any
-[loading fallback](https://nextjs.org/docs/app/api-reference/file-conventions/loading#status-codes).
-Rendering one can commit HTTP 200 before a redirect or 404. The account sections currently load in
-parallel and appear together. The
-[streaming experiment](learning/tasks.md#when-can-i-edit-my-profile) shows how to reveal the profile
-earlier and why native forms need a separate check with JavaScript disabled.
+Use localized links for pages. Return to the requested internal task URL after sign-in, defaulting
+to the locale's task list. Use an allowlisted route plus validated parameters for this destination.
+Keep auth redirects outside locale rewriting. Keep the header, locale selection and accessibility
+provider independent of tasks. No team, project, shared-list or list-management layer.
 
-## Language and navigation
+## Ownership and dependencies
 
-Page URLs start with a language, such as `/en/account` or `/he/account`. The server sets the
-document direction to left-to-right for English and right-to-left for Hebrew. The URL wins. On
-unprefixed visits, [Proxy](../src/proxy.ts) checks the one-year `NEXT_LOCALE` cookie, then the
-browser's preferred languages and finally English. A shared link can update this browser preference.
-See [which language wins](learning/preferences.md#which-language-wins).
+- `src/app` owns Next.js conventions, metadata and composition. Keep layouts thin. Use a Server
+  Component for each read and a Server Action per form intent. Use Route Handlers for protocol
+  endpoints. No internal HTTP round trips to render a page.
+- `src/features/<feature>` owns UI, input schemas, actions and domain policies. Separate account,
+  sign-in, preference, admin and task features. Shared controls belong under `src/components` once a
+  second screen needs them. Hooks stay in `src/hooks`. Keep locale logic under `src/i18n`.
+- `src/db` will own server-only schema, pooled connections, migrations and owner-scoped queries. A
+  feature service starts one transaction and passes its handle to every participating query. Return
+  explicit display fields. Client Components never import database or provider modules.
+- Authorization belongs next to the read or mutation. Proxy handles routing and headers. Layouts can
+  stay mounted. Neither grants access. No shared cache for identity, private tasks or admin data.
+  Store no user identity in client context as proof of access.
+- The worker claims committed outbox rows and expires records in batches. Mail and external provider
+  calls run outside database locks. No external analytics by default.
 
-Define the supported languages, their native names, default language and text directions in
-[locales.ts](../src/i18n/locales.ts). Register each page in [routing.ts](../src/i18n/routing.ts) and
-use the [typed navigation helpers](../src/i18n/navigation.ts) for links and browser navigation. Keep
-route names the same across languages. Use `getPathname` for native form destinations and OAuth
-return pages. Keep API paths, provider callbacks and public files outside language routing.
+## A task edit from browser to database
 
-The [language switcher](../src/i18n/language-switcher.tsx) uses `getPathname` for each language
-prefix and Next.js's `usePathname` for the concrete path. The next-intl hook returns a template such
-as `/admin/[userId]`. Keeping the actual path preserves IDs and works for localized 404s. Revisit
-this choice if route names are translated. The link preserves repeated query parameters and adds the
-[fragment](learning/react-state-and-sessions.md#does-saving-a-language-on-the-server-change-the-choice-of-hook)
-after hydration.
+1. The page reads the current session and the owned task. Pass the title, revision and non-secret
+   session reference to a small form. Keep the draft local to this user and task.
+2. The action reads the current session again, compares the reference, validates the form and
+   updates only the owned row at the expected revision. Return localized field issues on rejection.
+3. On success refresh the list and detail from the committed result. On conflict keep the draft and
+   show the current title. A different user signing in clears the previous draft before display.
+4. Check direct requests, two concurrent tabs, back navigation, Hebrew and a lost response. See
+   [the database contract](03-database.md) and [roadmap](09-roadmap.md).
 
-Use a native link here so Proxy updates the preference on a document request. In next-intl 4.17.5, a
-locale-changing `Link` writes the cookie before calling `onClick`, even when the handler cancels
-navigation. [`useLinkStatus`](https://nextjs.org/docs/app/api-reference/functions/use-link-status)
-can report pending navigation inside our next-intl `Link` because it wraps Next.js `Link`. A native
-anchor leaves loading feedback to the browser.
+## Starter review
 
-Switching languages starts fresh forms and clears codes, confirmations and unsaved edits. Errors in
-the URL appear in the new language. [Unsaved changes](learning/forms.md#protecting-unsaved-changes)
-are a separate follow-up.
+| Area                 | Keep and why                                                                                                                | Regression case                                                                                                                                          |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Locale layout        | A plain children prop lets the global missing-page entry reuse the layout. Read independent inputs in parallel.             | A localized missing file renders the header, direction and a fresh nonce.                                                                                |
+| Catalogs             | Import by supported language, type English declarations and validate both catalogs in tests. Client messages stay narrow.   | Remove a Hebrew accessibility label in a disposable build and verify English fallback remains usable.                                                    |
+| Accessibility        | Cookie-backed document attributes prevent a text-size jump. Media subscriptions follow the device.                          | Reject a storage write, then resolve an older read and verify the latest choice stays visible.                                                           |
+| Translation recovery | Use provider translation in a segment, plain shared strings with an English fallback at document scope.                     | Inject failures in the layout and page independently. Errors must stay private. Retry returns focus without stealing it from an already focused control. |
+| Configuration        | Keep Rust compilation, typed links, the dotted-file rewrite and header policy. The public home needs no service validation. | Check a missing asset, a missing API, the same home twice and the disabled CSP receiver.                                                                 |
 
-Keep [`alternateLinks: true`](https://next-intl.dev/docs/routing/configuration#alternate-links)
-while each page has an equivalent in every supported language. With multiple locales, next-intl
-advertises those URLs to search engines through the HTTP `Link` header using `hreflang`. This is
-independent of language selection. Proxy builds these links before the page checks access or returns
-a 404, so their presence says nothing about whether a URL is public or indexable. Revisit this
-setting if translations are published separately or a CMS assigns different slugs. See the
-[sitemap exercise](learning/tasks.md#which-pages-belong-in-a-sitemap).
+### Adding copy
 
-Register each locale in `MESSAGE_LOADERS` in the [request configuration](../src/i18n/request.ts).
-Use literal import paths so the build includes only the intended message files. Each loader reads
-`messages/{locale}-shared.json` and `messages/{locale}.json` in parallel after locale validation.
-Keep their top-level namespaces distinct. The English files define the message keys and arguments
-for TypeScript. Keep one level of keys inside each namespace. Hebrew requests load English in
-parallel on the server and fill missing keys before formatting. This preserves variables, rich text
-and accessible labels. The [catalog tests](../tests/messages.test.ts) check the raw files first so
-fallbacks cannot hide an incomplete translation. `npm run test:unit` runs these tests under plain
-Node.js because the `react-server` entry point of next-intl expects a Next.js runtime.
+Choose a page namespace for new server content. Add a shared label only when document recovery needs
+it. Match keys, tags and interpolation arguments in both languages. Include a catalog test for new
+parameters. When adding another locale update the allowlist, loader, display name, direction, shared
+recovery catalogs and generated types. Use the
+[Hebrew rules](learning/preferences.md#language-review).
 
-The server and browser use the [same error handlers](../src/i18n/error-handling.ts). Once English
-fallbacks are applied, next-intl warns about unresolved messages and logs other failures as errors.
-Diagnostics contain only the locale and error code. A failed translation displays the plain
-`Errors.failed` label without calling the translator again. The server checks the merged catalog
-before passing recovery labels to the client. The global error page can run without the layout, so
-it [checks the shared catalog directly](../src/i18n/error-messages.ts). Each missing, blank or
-formatted recovery label falls back to its English equivalent. Keep both labels plain text.
-Switching to English cannot supply a missing argument. Keep translator calls typed because omitting
-the entire values argument can leave a literal placeholder without triggering the error handler.
+## Removing the example
 
-Pages get the locale from
-[`next/root-params`](https://nextjs.org/docs/app/api-reference/functions/next-root-params). Server
-Actions and Route Handlers cannot read root parameters. Forms submit the current locale as a hidden
-field. Actions validate it against the supported languages.
+Keep account onboarding destinations in one navigation module. To reuse the starter, remove task
+routes, task feature, queries, catalogs, fixtures and links. Point the default destination to
+account settings. Use a forward migration after exporting any required data. Prove the remaining
+account, language and admin screens still build and run on a fresh database.
 
-The email code form sends the current page language in `X-Auth-Locale` because `/api/auth` has no
-locale prefix. The server accepts only [supported locales](../src/i18n/locales.ts) and falls back to
-English for missing or invalid values. It captures the locale before scheduling delivery. The header
-controls wording only. [Security alerts](04-authentication.md#security-notifications) use the
-recipient's saved preference independently of the request.
+## Product walkthrough
 
-Use `format.dateTime(date, "utcTimestamp")` to display account and security timestamps in UTC across
-pages and email. Define shared formats in the request configuration.
-[global.d.ts](../src/i18n/global.d.ts) gives next-intl the types for locales, messages and format
-names.
+The public header keeps Skip, Accessibility and Language in that keyboard order. Private pages add a
+Tasks link, an Account link and an admin link for authorized operators. Use a main landmark, one
+visible page heading and a local status region. On narrow screens stack actions without moving their
+DOM order. Keep recovery and sign-in on ordinary pages with functioning back and cancel links.
 
-The [root layout](../src/app/[locale]/layout.tsx) renders
-[NextIntlClientProvider](https://next-intl.dev/docs/usage/configuration#nextintlclientprovider) on
-the server. Pass only the
-[messages needed by Client Components](https://next-intl.dev/docs/environments/server-client-components#option-3-providing-individual-messages)
-to this provider. The accessibility menu uses `Accessibility` and the page error boundary uses
-`Errors`. Keep other page translations on the server. The nested
-[IntlErrorProvider](../src/i18n/intl-error-provider.tsx) reuses these messages and the existing
-formats. It sets the locale explicitly and creates the
-[callbacks](https://next-intl.dev/docs/usage/configuration#error-handling) in the client module
-because React cannot serialize them as props.
+1. **Home and entry.** The future home offers Sign in. A returning member goes to Tasks. Present one
+   provider button per configured provider, then the inbox form. Show a challenge in place using
+   server state and a one-use handle. Preserve direct local destinations through the whole process.
+2. **Tasks.** Show a heading, count, add form, All/Active/Completed links, results and Older link.
+   Use `?status=active` or `?status=completed` and omit status for All. The creation form stays
+   above filters. If a new row falls outside the current filter, announce the save and offer All.
+   Display the creation date in the saved zone. Keep the task title, checkbox and Edit and Delete
+   controls together. Use the detail route for editing and a confirmation form for deletion.
+3. **Account.** The overview has display name, verified contact and a link to activity. Use separate
+   routes for preferences and security. Security groups sign-in methods, TOTP, backup material and
+   sessions. Place deletion last with its own confirmation. Keep security alerts unconditional.
+4. **Admin.** Search and status belong to the directory URL. Return to the same page after
+   inspecting a user. Put session revocation and bans on the detail page. Keep invitation history in
+   the directory. Only the operator command changes roles.
+5. **First run.** Send an invitation from the operator CLI. Confirm the address, issue recovery
+   material and land on the empty list. Use the existing public foundation to inspect localization
+   before any private data is present.
 
-When the server knows which operation a form offers, pass
-[translated labels](https://next-intl.dev/docs/environments/server-client-components) as props. The
-[email code form](../src/features/auth/email-otp-form.tsx) receives its request and confirmation
-labels for that operation. Calling the translator on the server preserves message formatting and
-fallback handling. Reading a string directly from the catalog bypasses both.
+### Task transport
 
-For sentences containing markup, let the translation control word order and punctuation.
-[SessionTimes](../src/features/auth/session-times.tsx) uses
-[`t.rich()`](https://next-intl.dev/docs/usage/translations#rich-text) to render both UTC timestamps
-as `<time>` elements. The account page passes the rendered legend to the interactive session form.
-The admin page reuses the same component.
+Use a validated `status` and opaque base64url cursor for the last creation instant and UUID. Reject
+unknown status, duplicate control keys and invalid tuples. Limit the query to 31 rows and display
+the first 30. Expose the next cursor only when the extra row exists. Always reapply ownership. Keep
+title edits on the detail page. The command inputs and safe output are fixed below.
 
-Keep translated default titles and the child page title template in the root layout. Account,
-activity and admin pages set
-[`robots: { index: false }`](https://nextjs.org/docs/app/api-reference/functions/generate-metadata#robots)
-in their own metadata. This asks crawlers that receive those pages to omit them from search results.
-Server-side access checks still apply. The public home page has no indexing restriction.
+| Intent             | Client input besides the rendering session | Success                                                         |
+| ------------------ | ------------------------------------------ | --------------------------------------------------------------- |
+| Create             | Creation UUID and title                    | Committed task and a replacement creation ID                    |
+| Edit               | ID, revision, title                        | Same ID with updated title and incremented revision             |
+| Complete or reopen | ID, revision, requested boolean            | Stored completion instant or null and updated revision          |
+| Delete             | ID, revision and explicit confirmation     | Return to the previous filtered list with focus on the next row |
 
-The [global 404](../src/app/global-not-found.tsx) uses Next.js's experimental
-[`globalNotFound`](https://nextjs.org/docs/app/api-reference/file-conventions/not-found#global-not-foundjs-experimental)
-because the root layout lives under a dynamic segment. Unmatched URLs have no route parameters.
-Proxy forwards the validated URL language in the `x-url-locale` request header so the global 404 can
-render the layout and [missing page](../src/app/[locale]/not-found.tsx) in that language, even for
-missing files and with JavaScript disabled. The [page error](../src/app/[locale]/error.tsx) uses the
-layout's translations. Keep diagnostics out of both
-[error boundaries](https://nextjs.org/docs/app/api-reference/file-conventions/error).
+Use typed results for invalid input, stale revision, expired session, missing owner-scoped result
+and temporary failure. Include a safe current version only for an existing owner. Return no raw
+exception or database error. Refresh after commit. Let unexpected failures reach the route boundary.
 
-For the admin directory and user details, the page and
-[`generateMetadata`](https://nextjs.org/docs/app/api-reference/functions/generate-metadata) call the
-same [admin lookup](../src/features/admin/users.ts). Both call paths can reach `notFound()`, which
-keeps the localized 404 title after JavaScript loads.
+## Interface and styling contract
 
-[React `cache`](https://react.dev/reference/react/cache) shares the result during a render when the
-arguments match. User details use a string ID. The directory uses the `searchParams` object, which
-React compares by identity. On Next.js 16.5.3, the production build shared the directory lookup. In
-development, Next.js can supply two distinct objects for the same query and run the lookup twice.
+Keep the public home simple until the sample form. Adopt the agreed UI library at the first styled
+task screen. Use a single application stylesheet for layer order and shared tokens. Keep feature
+selectors near each feature. Avoid a second global reset. Preserve native behavior when the library
+wraps a control. Default to system theme and expose Light, Dark and System in the device settings.
 
-After upgrading Next.js, check both 404 behaviors independently.
-
-- **Without JavaScript**, sign in as an administrator, disable JavaScript and open a nonexistent
-  user such as `/en/admin/missing`. Check for HTTP 404, the localized title, heading and home link.
-  On Next.js 16.5.3 this screen stays blank, while `/en/missing` works. See
-  [Next.js issue #99287](https://github.com/vercel/next.js/issues/99287).
-- **With JavaScript**, try removing the admin lookups from both `generateMetadata` functions in a
-  local copy. Run the [admin tests](../tests/auth/admin.test.ts). If the correct titles survive
-  hydration and navigation and only the pages need the lookups, remove the two `cache()` wrappers
-  too. Keep the page access checks and regression tests.
-
-The [global error page](../src/app/global-error.tsx) replaces the root layout. It reads the URL
-prefix with Next.js's `usePathname` and falls back to the default locale if the prefix is missing or
-unsupported. Register each locale's small shared message file in `ERROR_MESSAGES` with a static
-import so the title, heading and retry button work even if the translation provider fails.
-
-## Accessible pages
-
-Prefer native controls with visible names and one page heading. Give each page a single
-`<main id="main" tabIndex={-1}>` so the skip link moves keyboard focus past the header. Use
-[ARIA](https://www.w3.org/WAI/ARIA/apg/practices/read-me-first/) when native semantics need
-additional information.
-
-Keep `tabIndex={0}` on the skip link and the missing page's home link while WebKit skips them
-without it. Recheck in Safari with both keyboard navigation settings. Test focus after navigation
-and retry.
-
-After a retry, [RetryPanel](../src/app/retry-panel.tsx) waits 100 ms before focusing the recovered
-main heading. It moves focus only if the page is visible, the URL is unchanged apart from losing the
-skip link's `#main` fragment, focus remains on the document and there is no new
-[route announcement](https://nextjs.org/docs/architecture/accessibility). This is a best-effort
-fallback. A later alert can still cause a second spoken announcement. Recheck the announcer's shadow
-DOM and timing when upgrading Next.js.
-
-Use native forms for submissions. When a form needs pending state and error feedback, use
-[useActionState](https://react.dev/reference/react/useActionState) with the form action. Keep
-ordinary controls such as retry buttons as buttons. Verify labels, associated errors, first invalid
-field focus and [accessible feedback](https://www.w3.org/WAI/tutorials/forms/notifications/).
-
-## Accessibility preferences
-
-The [menu](../src/features/accessibility/accessibility-menu.tsx) uses a native
-[`<details>`](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/details) in the
-header. It opens in the page flow and is available before sign-in. The
-[provider](../src/features/accessibility/accessibility-provider.tsx) owns the current choices in
-React state. Any control inside [Providers](../src/app/providers.tsx) can use
-[`useAccessibility()`](../src/features/accessibility/accessibility-context.ts) to read and update
-them. Keep the skip link first when moving or replacing the menu.
-
-Visitors can choose 100%, 125%, 150% or 200% text, high contrast, grayscale, highlighted links, a
-system sans-serif font, extra text spacing, reduced motion and a larger cursor. Keep the default UI
-usable without opening the menu. See the
-[W3C personalization guidance](https://www.w3.org/WAI/WCAG2/supplemental/patterns/o8p04-interface/)
-and [Fluid UI Options](https://docs.fluidproject.org/infusion/development/UserInterfaceOptionsAPI).
-
-The [preference styles](../src/features/accessibility/preferences.css) respond to browser settings
-even after a reset. Text sizes scale from the browser's default. Either the visitor or the system
-can request reduced motion. A request for more contrast strengthens borders, links and focus
-indicators. In forced colors, preserve the browser's palette and skip the grayscale filter. Offer
-the large cursor only on devices with a precise pointer and keep a native fallback.
-
-For JavaScript behavior, read the live values from `useAccessibility()`. The provider shares one
-[subscription per media query](../src/hooks/use-media-query.ts) across consumers. The `preferences`
-field holds the visitor's own choices. System changes leave those choices intact.
-
-- Use `shouldReduceMotion` to skip optional animation on request from the visitor or device. It
-  starts as `true` during server rendering and hydration.
-- Use `shouldIncreaseContrast` to strengthen details when the browser requests more contrast or the
-  site's high contrast setting applies.
-- When `forcedColorsActive` is true, preserve the device palette over the site's high contrast
-  colors.
-- Use `hasFinePointer` to check whether any precise pointer is available. Touch may also be
-  available.
-
-The [root layout](../src/app/[locale]/layout.tsx) reads the `accessibility` cookie and renders
-matching `data-a11y-*` attributes on `<html>` before JavaScript runs. The
-[parser](../src/features/accessibility/preferences.ts) accepts known sizes and options only. The
-server and browser decode cookie values once and ignore malformed escapes. The provider enables the
-controls after hydration and keeps newer edits in effect if a delayed refresh returns older
-settings.
-
-If the browser refuses a save or reset, the change stays in the current tab and may be lost on
-reload. After confirming a save, the provider uses
-[`BroadcastChannel`](https://developer.mozilla.org/en-US/docs/Web/API/Broadcast_Channel_API) where
-available to announce the saved display settings. Other tabs read the cookie and recheck it once if
-the announcement arrived first or another tab saved a different value. The cookie determines which
-change wins. If both reads return the old value, the tab may show the previous settings until the
-next sync or reload.
-
-The cookie lasts one year from the latest change. It contains only display settings and applies
-across sign-ins in the same browser profile. Reset removes the cookie. The standalone global error
-page remains independent of the root layout and its providers.
-
-## Organization
-
-Use a single Next.js application. Keep route-specific code
-[beside its route](https://nextjs.org/docs/app/getting-started/project-structure). Extract reusable
-business logic into features. Create directories only when needed.
-
-Use `src/app` for routes, `src/i18n` and `messages` for translations and `src/env.ts` for
-validation. Keep feature-specific code in `src/features` and shared React hooks in `src/hooks`. Use
-`src/components` for shared UI and `src/lib` for other shared code. Keep database access in `src/db`
-and SQL migrations in `drizzle/`.
-
-## Deployment
-
-Plan for [self-hosting](https://nextjs.org/docs/app/guides/self-hosting) with a separate PostgreSQL
-service. One application deployment can run alongside the database on the same machine. Measure real
-workloads, including database queries and connection usage, before adding workers, caches or
-additional services. A future separate-backend starter is outside this version.
+- Use the familiar header and a single-column task list. Use a narrow centered reading measure,
+  wrapping action groups and logical margins. At 320 CSS pixels a title can wrap between controls.
+  Use the direction of the surrounding UI for chrome and isolate mixed-language content.
+- Keep ordinary links for navigation and buttons for operations. Display Edit as a link. Use
+  checkboxes for completion with a fallback submit button before hydration. Follow destructive
+  actions with an explicit confirmation that names the operation. Preserve keyboard paths during
+  motion.
+- Put filtering and pagination in navigation landmarks with separate accessible names. Distinguish
+  the first empty list from no matches and recovery from a failed read. Use a localized clear-filter
+  link only for no matches. Move focus to the next row on removal, then the previous row, then Add.
+- At the first styled example, audit color contrast for each theme, system overrides, forced colors,
+  text spacing, readable font and transition timing. Keep all content and operations available with
+  motion disabled and remember browser choices when switching language.

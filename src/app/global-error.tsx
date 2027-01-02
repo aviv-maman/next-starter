@@ -11,7 +11,7 @@ import { RetryPanel } from "./retry-panel";
 // The root layout and its translation provider may have failed.
 const ERROR_MESSAGES = { en, he } satisfies Record<Locale, AbstractIntlMessages>;
 
-type GlobalErrorPageProps = Readonly<{ retry: () => void }>;
+type GlobalErrorPageProps = Readonly<{ error: unknown; retry: () => void }>;
 
 export default function GlobalErrorPage({ retry }: GlobalErrorPageProps): ReactElement {
   const pathname = usePathname();
