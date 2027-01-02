@@ -6,28 +6,18 @@
   "scripts": {
     "build": "next build",
     "check": "node --run lint && node --run typecheck && node --run test:unit",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
     "dev": "next dev --hostname 127.0.0.1",
     "format": "biome format --write .",
     "hooks:install": "node scripts/install-hooks.ts",
-    "invite": "node --conditions=react-server scripts/invite.ts",
     "lint": "node scripts/check-biome.ts",
     "start": "next start --hostname 127.0.0.1",
-    "test:auth": "node --test --test-isolation=none \"tests/auth/**/*.test.ts\"",
-    "test:db": "node --conditions=react-server --test tests/database.test.ts",
     "test:e2e": "node scripts/check-browser.ts",
     "test:unit": "node --conditions=react-server --test \"tests/unit/**/*.test.ts\" && node --test tests/messages.test.ts",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
-    "@better-auth/core": "^1.7.32",
-    "@better-auth/drizzle-adapter": "^1.7.32",
-    "better-auth": "^1.7.32",
-    "drizzle-orm": "1.0.0-rc.6",
     "next": "^16.5.3",
     "next-intl": "^4.17.5",
-    "nodemailer": "^11.4.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "server-only": "^0.0.1",
@@ -40,8 +30,6 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "auth": "^1.7.32",
-    "drizzle-kit": "1.0.0-rc.6",
     "typescript": "^7.1.2"
   },
   "engines": {

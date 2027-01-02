@@ -10,7 +10,7 @@ const withNextIntl = createNextIntlPlugin({
   experimental: { createMessagesDeclaration: ["./messages/en.json", "./messages/en-shared.json"] },
 });
 
-const config: NextConfig = {
+const nextConfig: NextConfig = {
   experimental: {
     agentFeedback: false,
     agentUpgrade: "security",
@@ -34,25 +34,18 @@ const config: NextConfig = {
   images: {
     remotePatterns: IMAGE_HOSTS.map((hostname) => ({ hostname, protocol: "https" as const })),
   },
-  logging: {
-    incomingRequests: { ignore: [/^\/api\/auth\/callback\//, /^\/(?:[^/?]+\/)?admin(?:[/?]|$)/] },
-    serverFunctions: false,
-  },
   poweredByHeader: false,
-  productionBrowserSourceMaps: false,
   reactCompiler: true,
   rewrites() {
     // After checking public files, keep missing filenames out of the [locale] segment.
     return [{ destination: `/${DEFAULT_LOCALE}/:file`, source: "/:file([^/]*\\.[^/]*)" }];
   },
-  serverExternalPackages: ["drizzle-orm"],
   typedRoutes: true,
 };
 
-export default function nextConfig(phase: string): NextConfig {
-  if (phase === PHASE_DEVELOPMENT_SERVER || phase === PHASE_PRODUCTION_SERVER) {
-    validateRuntimeEnv(process.env);
-  }
+export default function getNextConfig(phase: string): NextConfig {
+  if (phase === PHASE_DEVELOPMENT_SERVER) validateRuntimeEnv(process.env, "development");
+  if (phase === PHASE_PRODUCTION_SERVER) validateRuntimeEnv(process.env, "production");
 
-  return withNextIntl(config);
+  return withNextIntl(nextConfig);
 }

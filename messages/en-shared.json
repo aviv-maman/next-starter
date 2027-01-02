@@ -4,6 +4,8 @@
   },
   "Errors": {
     "failed": "Something went wrong",
+    "hint": "We couldn't load this page. Wait a moment and try again.",
+    "home": "Go home",
     "retry": "Try again"
   }
 }

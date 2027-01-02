@@ -42,7 +42,7 @@ export default async function RootLayout({ children }: RootLayoutProps): Promise
             <header className="site-header">
               <SkipLink />
               <AccessibilityMenu />
-              <LanguageSwitcher label={t("label")} />
+              <LanguageSwitcher label={t("label")} locale={locale} />
             </header>
             {children}
           </Providers>

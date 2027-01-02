@@ -1,5 +1,5 @@
-import { logCspReports } from "../../../lib/csp.ts";
 import { REPORT_ONLY_CSP } from "../../../lib/security-headers.ts";
+import { logCspReports } from "./csp-reports.ts";
 
 const MAX_BODY_BYTES = 16 * 1024;
 

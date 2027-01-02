@@ -10,6 +10,12 @@ export function injectFailures(loaders: Record<string, MessageLoader>): void {
       const failure = (await cookies()).get("failure")?.value;
       if (failure === "layout") throw new Error("Synthetic failure");
       const [shared, pages] = await load();
+      if (failure === "fallback" && locale === "he") {
+        const labels = structuredClone(pages.default);
+        delete labels.Language;
+        delete labels.Accessibility?.skip;
+        return [shared, { default: labels }];
+      }
       if (failure !== "translation") return [shared, pages];
 
       const recovery = structuredClone(shared.default);

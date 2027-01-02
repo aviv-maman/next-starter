@@ -1,68 +1,36 @@
-# Technology stack
+# Framework and coding conventions
 
-Use the Next.js App Router with React, strict TypeScript and unstyled HTML. Use next-intl for
-translations and Zod for runtime validation. Keep private modules behind `server-only`.
+## Runtime baseline
 
-The starter uses Turbopack with the experimental
-[Rust React Compiler](https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopackRustReactCompiler).
-Next.js advises against production use of this option and rejects it with webpack. To opt out or
-switch to webpack, remove both `reactCompiler` and `experimental.turbopackRustReactCompiler` from
-[next.config.ts](../next.config.ts) and rebuild.
+The scaffold lock resolves Next.js 16.5.3, React and React DOM 19.3.1, and TypeScript 7.1.2.
 
-Use [Node.js](../.node-version) for the application and tests. Use the bundled npm version. Commit
-[package-lock.json](../package-lock.json) and run `npm ci` for a clean install. Keep stable caret
-ranges and [pair Drizzle versions](03-database.md#compatibility).
+Use the exact [lockfile](../package-lock.json) with the pinned Node version. Inspect installed
+guides under `node_modules/next/dist/docs/app/` before editing. Keep public imports and generated
+types. Compare the official [Next.js blog](https://nextjs.org/blog) and
+[React releases](https://react.dev/versions) at each upgrade, including minor releases and patches.
+Read the status banner, version history and replacements for each API. Keep npm as the package
+manager.
 
-The [npm configuration](../.npmrc) sets a six-hour minimum age for newly resolved releases and
-disables automatic install scripts. Run `npm install` when changing dependencies. Review peer
-warnings and the lockfile diff. Explicit commands such as `npm run build` still run.
+## Framework choices
 
-Use a single strict TypeScript configuration with `@/*` mapped to `src/*`. Use TypeScript for type
-checking and lightweight automated pre-commit checks. Enforce supported formatting, lint, import and
-assist rules through [Biome](https://biomejs.dev/reference/configuration/). Review remaining style
-preferences during code review. Skip custom convention checkers initially.
+Use [the release exercises](#release-exercises-by-minor-version) for a use case and evidence per
+version.
 
-Use the [ES2026 compiler settings](../tsconfig.json),
-[typed routes](https://nextjs.org/docs/app/api-reference/config/next-config-js/typedRoutes) and
-`experimental.strictRouteTypes`. Let Next.js select the active route types through `next-env.d.ts`.
-Keep the [JSX type declaration](../src/next-routes.d.ts) while generated links and forms reference
-global `JSX.Element`. On Next.js upgrades, check whether this declaration is still needed and review
-both Next.js [skill pins](skills.md) against the installed release. Use relative `.ts` imports in
-[Node-run files](https://nodejs.org/api/typescript.html) because the application alias depends on
-the bundler.
+[next.config.ts](../next.config.ts) enables `typedRoutes` for links and experimental
+`strictRouteTypes` for page contracts. The
+[Rust React Compiler](https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopackRustReactCompiler)
+requires Turbopack and both `reactCompiler` and `experimental.turbopackRustReactCompiler`. Keep
+upgrade reminders scoped to security and feedback prompts disabled.
 
-Run `npm run typecheck` after editing [page](../messages/en.json) or
-[shared](../messages/en-shared.json) translations to regenerate the ignored
-[typed message arguments](https://next-intl.dev/docs/workflows/typescript#messages-arguments). The
-[workspace settings](../.vscode/settings.json) apply Biome formatting and code actions on save. The
-same [configuration](../biome.json) governs command-line checks.
+On Next.js 16.5.3, the plain and configured production builds both prerendered `/` and
+`/_not-found`. Both produced 571,291 bytes of JavaScript in `.next/static/chunks` and 8,810 in
+`.next/server/app`. These are raw file totals for the empty scaffold. The configured banner listed
+`strictRouteTypes` and `turbopackRustReactCompiler`. A disposable `Link` rejected `/missing`
+(TS2322) and accepted `/`. Compare again with interactive components.
 
-## Review experimental features on upgrades
-
-When upgrading a dependency, compare this list with [the configuration](../next.config.ts), source
-imports, installed guides and upstream release notes. Migrate to the supported stable API when
-available. Remove redundant flags and workarounds once the defaults preserve the intended behavior.
-If an API disappears, revisit the original need before replacing it. Update this list and run the
-[verification checks](05-delivery.md#verification) with each migration.
-
-- **Account errors.** Next.js marks [`unstable_rethrow`][rethrow] unstable and advises against
-  production use. Recheck [server-side error handling](#server-side-error-handling) when upgrading
-  Next.js. Migrate both account handlers together if a stable equivalent becomes available.
-- **Routing.** Recheck `globalNotFound` against the
-  [404 checks](01-architecture.md#language-and-navigation) and `strictRouteTypes` against the typed
-  links and JSX declaration above. Review the
-  [global fallback](https://nextjs.org/docs/app/api-reference/file-conventions/not-found) separately
-  from route-level `notFound()`.
-- **Compiler and translations.** Recheck `turbopackRustReactCompiler` with a production build and
-  next-intl's `createMessagesDeclaration` with a clean type check of message arguments.
-- **Development tools.** Check [`agentFeedback`][feedback] and [`agentUpgrade`][upgrade]. Keep
-  feedback disabled and preserve security upgrade reminders.
-- **Database.** Review the separate [Drizzle release candidate pins](03-database.md#compatibility)
-  together when upgrading the ORM and migration tools.
-
-[rethrow]: https://nextjs.org/docs/app/api-reference/functions/unstable_rethrow
-[feedback]: https://nextjs.org/docs/app/api-reference/config/next-config-js/agentFeedback
-[upgrade]: https://nextjs.org/docs/app/api-reference/config/next-config-js/agentUpgrade
+The experimental `globalNotFound` flag provides a localized document for unmatched paths. Keep cache
+and prefetch variants in separate learning builds. See the [forbidden exercise](learning/tasks.md)
+for the experimental route boundary.
 
 ## Coding conventions
 
@@ -77,6 +45,10 @@ If an API disappears, revisit the original need before replacing it. Update this
   typed with `FC` where appropriate and readonly props such as
   `type ProfileProps = Readonly<{ name: string }>`. Use default function declarations with names
   ending in `Page` for pages.
+- In `page.tsx`, type the page parameter with Next.js's generated
+  [`PageProps`](https://nextjs.org/docs/app/api-reference/file-conventions/page#pageprops-helper)
+  using the route literal, for example `{ params }: PageProps<"/[locale]">`. The helper is global.
+  Omit the parameter when the page reads neither `params` nor `searchParams`.
 - Give named functions explicit return types. Prefer local arrow handlers named `handle…` returning
   `void` or `Promise<void>`. Use custom hooks for context consumers.
 - Keep functions in the narrowest sensible scope. Extract helpers when that improves readability or
@@ -86,89 +58,99 @@ If an API disappears, revisit the original need before replacing it. Update this
   Keep related comments with the statement.
 - Use two spaces, double quotes, semicolons, 100-character lines and LF line endings.
 
-### Server reads and writes
+## Server reads and writes
 
-- **Repeated reads in one render.** When a page, layout or [`generateMetadata`][metadata] needs the
-  same data, first check whether Next.js already deduplicates the identical GET `fetch`. For
-  database or library reads, share one module-level [React `cache()`][cache] wrapper. Pass
-  primitives or the same object reference. Two freshly created objects with equal fields miss the
-  cache. See the [admin lookups](../src/features/admin/users.ts) and
-  [session read](../src/features/auth/session.ts).
-- **Check the lifetime.** React shares the result or thrown error for matching calls during a Server
-  Component render. Skip the wrapper for a single read, a write or a read that needs fresh data
-  after a write. Recheck the need when removing a caller.
-- **Caching across requests.** Next.js [`use cache`][persistent] requires `cacheComponents`, which
-  this starter leaves disabled because scripts in a prerendered shell cannot receive the
-  [per-request CSP nonce](07-security.md#script-restrictions). Define what can be shared, for how
-  long and how it expires. Keep sessions, permission decisions and private account data out of
-  caches shared across requests.
-- **Independent reads.** Check access before loading protected data. Use `Promise.all` when the
-  reads are independent and the page needs every result. Handle an optional lookup failure in its
-  own section so the rest of the page stays usable.
-- **Streaming.** Before adding `loading.tsx` or `Suspense`, identify checks that must set the
-  [HTTP status][streaming]. Run them before a fallback can start the response. For example, verify a
-  missing admin user returns HTTP 404 as well as the localized missing-page title.
-- **Mutations.** [Authorize each action][security] using the current session and validate its
-  inputs. After a successful write, identify affected pages. Use [`revalidatePath`][revalidate] with
-  a concrete localized URL for one page or a route pattern and `"page"` for all matches.
-  [`router.refresh()`][refresh] requests a new render of the current route but leaves server caches
-  intact. Verify the next request sees the change and a second account sees only its data.
-- **Deferred work.** Use [`after()`][after] for best-effort work such as
-  [notification delivery](04-authentication.md#security-notifications). It can run even after a
-  failed response. Schedule success notifications only after the write succeeds. Keep required audit
-  writes in the transaction.
+- Prefer async Server Components. Await `params`, `searchParams`, `cookies()` and `headers()` before
+  reading their values. Use generated `LayoutProps` for route parameters and slots. Use readonly
+  children for the directly reused root layout. Declare the error props locally with unknown for
+  thrown values and the installed recovery callback. Avoid private framework imports.
+- Start independent reads together. Use React `cache` for repeated reads in one render. Use Suspense
+  near slow independent content. Check identity, ownership and availability before streaming
+  anything whose failure must set the initial HTTP status. Keep metadata and visible content
+  consistent.
+- Use server-only modules for private reads. Treat every Server Action as a public entry point.
+  Project safe fields. Validate input, commit, then refresh only the affected data. Use updateTag
+  for immediate tagged read-your-own-writes inside an action and revalidateTag with a stale-while-
+  revalidate profile for shared public data that can lag. Scope revalidatePath narrowly. No shared
+  caches for private results. Avoid invalidating the whole layout for a single edit.
+- Keep Proxy for URL handling and nonces. Use Route Handlers for external protocols and explicit
+  HTTP semantics. Keep render functions free of effects such as email, writes and cookie rotation.
 
-[metadata]: https://nextjs.org/docs/app/api-reference/functions/generate-metadata
-[cache]: https://react.dev/reference/react/cache
-[persistent]: https://nextjs.org/docs/app/api-reference/directives/use-cache
-[streaming]: https://nextjs.org/docs/app/api-reference/file-conventions/loading#status-codes
-[security]: https://nextjs.org/docs/app/guides/data-security
-[revalidate]: https://nextjs.org/docs/app/api-reference/functions/revalidatePath
-[refresh]: https://nextjs.org/docs/app/api-reference/functions/use-router
-[after]: https://nextjs.org/docs/app/api-reference/functions/after
+## Client state and forms
 
-### Client state and forms
+Keep interactive islands small. A Client Component can take server-rendered children. Send localized
+labels instead of full catalogs. Prefer native forms and React Actions. Derive filtered values
+during render. Keep user events in handlers. Use effects for synchronization with external systems
+and clean up listeners. Use useSyncExternalStore for shared browser signals with a consistent server
+snapshot. Use refs for focus and request identity. Measure before hand-memoizing compiler-managed
+UI. See [forms](learning/forms.md) and [state boundaries](learning/react-state-and-sessions.md).
 
-- **Who owns the value?** Load initial page data in Server Components. Pass only the data needed for
-  interaction to Client Components. Derive values during render where possible. Keep editable state
-  with its nearest owner. Start with props and consider context when distant components share the
-  same state. See the [state examples](learning/react-state-and-sessions.md#a-quick-way-to-choose).
-- **Can it change independently of React?** Prefer CSS for visual media queries. For JavaScript,
-  reuse the library's subscription hook or use [`useSyncExternalStore`][store] for a subscribable
-  source. Match the server snapshot during hydration. Saving a choice in a cookie alone requires no
-  subscription.
-- **What triggers the work?** Handle user actions in event handlers. Use [effects][effects] to
-  synchronize with external systems, including focus and subscriptions, and clean up listeners. With
-  the [React Compiler][compiler] enabled, add manual memoization only for a demonstrated performance
-  or identity requirement.
-- **Does the UI need the current input on every edit?** Use a controlled field when it does.
-  Otherwise start with a named native field and `FormData`. For pending and error feedback, reuse
-  the form action's state. Check focus and draft preservation after a rejected submission. See the
-  [display-name form](../src/app/[locale]/account/display-name-form.tsx).
+## Server-side error handling
 
-[store]: https://react.dev/reference/react/useSyncExternalStore
-[effects]: https://react.dev/learn/you-might-not-need-an-effect
-[compiler]: https://react.dev/learn/react-compiler/introduction
-
-### Server-side error handling
-
-When adding or reviewing `try/catch` or `.catch()`, trace the calls inside it. Recheck callers when
-a helper starts using `redirect()`, `permanentRedirect()`, `notFound()` or request APIs such as
-`headers()` and `cookies()`. Next.js can throw internal signals for navigation or prerendering.
-
-- Keep framework calls outside the catch when practical. A catch limited to a database query needs
-  no Next.js helper.
-- If the handler can receive both framework signals and application errors, call
-  [`unstable_rethrow(error)`][rethrow] from `next/navigation` first, before logging, translating or
-  returning a fallback. Put required cleanup in `finally`.
-- Verify both outcomes. Next.js should handle the signal without a failure log, and an ordinary
-  failure should still trigger the intended recovery. The
-  [display-name action](../src/app/[locale]/account/actions.ts) and
-  [linked provider lookup](../src/app/[locale]/account/sign-in-methods.tsx) both catch failures from
-  helpers that read `headers()` internally. Verify that a failed save preserves the draft and a
-  failed provider lookup leaves the rest of the account page usable.
+Return typed localized issues for expected rejection. For an unexpected exception let the closest
+boundary handle it. Put redirects, notFound and experimental forbidden calls outside broad catches.
+If a server catch can receive framework control flow, call
+[unstable_rethrow](https://nextjs.org/docs/app/api-reference/functions/unstable_rethrow) first
+before translating a known error. Apply the same rule to helpers. Prefer catching just the fallible
+operation. Never convert a redirect into a generic save failure.
 
 ## Dependencies
 
-See [package.json](../package.json) for direct dependencies and the [lockfile](../package-lock.json)
-for resolved versions. Check compatibility and advisories before upgrades.
+Use [package.json](../package.json) for the selected dependencies. Use `next-intl` for localization,
+`server-only` at server boundaries and Zod for runtime settings. Planned dependencies include
+Drizzle ORM and Kit for storage and migrations, and Nodemailer for delivery. Use Playwright with
+`@axe-core/playwright` for browser and accessibility checks. Never import from internal framework
+declarations to avoid a small local type.
+
+## Foundation review examples
+
+The [root layout](../src/app/[locale]/layout.tsx) accepts `children` for reuse by the global 404.
+The [request configuration](../src/i18n/request.ts) validates the locale. Use generated `PageProps`
+when a page needs route parameters. The English [catalog](../messages/en.json) supplies message
+types through [next-intl augmentation](../src/i18n/types.d.ts). The same declaration checks
+[format names](../src/i18n/formats.ts). Use `utcTimestamp` when a timestamp must stay in UTC
+regardless of the display time zone.
+
+For the error boundary use the localized retry control in both route and global files. The
+[error contract](https://nextjs.org/docs/app/api-reference/file-conventions/error) is a thrown value
+and recovery callback. Type unknown values safely and declare the callback the component uses. Keep
+the unused error property in the public signature without destructuring it.
+
+[tsconfig.json](../tsconfig.json) uses the saved ES2026 configuration with `strict`,
+`exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`. Run `npm run typecheck` to generate
+route types before checking the project. Biome remains the staged formatting and lint gate. Verify
+the generated route types after a clean install.
+
+## Release exercises by minor version
+
+Use the following cases to make the version review reproducible. The [roadmap](09-roadmap.md)
+defines which screen owns each exercise. No dependency changes are needed for the review.
+
+| Version                                                        | Exercise                                                                                                                       | Outcome to record                                                                                |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| [19.0](https://react.dev/blog/2024/12/05/react-19)             | Submit with and without hydration, compare Actions and a manual transition, pass a ref as a prop, reset a successful creation. | HTML form contract, form status and the rejected draft.                                          |
+| [19.1](https://github.com/facebook/react/releases/tag/v19.1.0) | Inspect captureOwnerStack in the synthetic error fixture.                                                                      | Development-only ownership information stays out of client alerts.                               |
+| [19.2](https://react.dev/blog/2025/10/01/react-19-2)           | Hide an editor with Activity, inspect subscriptions with useEffectEvent and trace a second activation in Performance Tracks.   | Preserved text and no active listener while hidden.                                              |
+| [19.3](https://react.dev/blog/2026/09/09/react-19-3)           | Combine transitions, Fragment refs and a browser-only time-zone suggestion.                                                    | Restore focus with a Fragment handle and compare device suggestion with explicit account choice. |
+| [16.0](https://nextjs.org/blog/next-16)                        | Trace a localized visit through Proxy and async request APIs. Compare tag expiry and stale reads on the sample help text.      | Correct alternate links and immediate versus eventual consistency.                               |
+| [16.1](https://nextjs.org/blog/next-16-1)                      | Measure first and second development builds and inspect one heavy client import with the Turbopack analyzer.                   | Separate persisted build state from browser caching.                                             |
+| [16.2](https://nextjs.org/blog/next-16-2)                      | Inspect a deliberate hydration mismatch in a fixture and trace one action using synthetic input.                               | Fix the mismatched snapshot and verify that development logs contain only synthetic inputs.      |
+| [16.3](https://nextjs.org/blog/next-16-3)                      | Inspect the root locale, DevTools navigation timeline, route errors and experimental Rust compilation.                         | Identify the exact boundary that delays usable controls and compare compiler output.             |
+| [16.4](https://nextjs.org/blog/next-16-4)                      | Measure lazy server HMR and the shared runtime with a small editor import.                                                     | Distinguish dev refresh cost from production transfer.                                           |
+| [16.5](https://nextjs.org/blog/next-16-5)                      | Compare default Link behavior with `prefetch="navigation"`, build-time bundle reports and Request Insights on the sample list. | Record request count before activation, link-to-content time and bytes. Keep traces local.       |
+
+### Release policy
+
+- **Baseline** — record the default TypeScript App Router build first. Adopt the compiler and route
+  flags in their named setup steps, then verify behavior and measurements against this control.
+- **Product** — use Server Actions for user mutations and React motion on list, account and
+  directory flows. Stable APIs can still require browser fallbacks. ViewTransition needs no extra
+  App Router experiment on this baseline. Use Fragment refs where a group needs focus without
+  another wrapper.
+- **Learning only** — forbidden, offline handling, custom boundary comparisons, navigation
+  interruption, cache and prefetch variants use disposable fixtures. Capture their status from the
+  installed guide on each run. Do not promote a flag by copying an example. An upstream deprecation
+  retires the old exercise and the same scenario moves to its documented successor.
+- **Outside the build** — Go Proxy and Go handlers do not serve the TypeScript learning goal. Remote
+  cache reuse cannot hold user data. Run upgrades on a feature branch with release notes and a
+  reversible lockfile diff. Keep telemetry, diagnostic sources and synthetic logs local.

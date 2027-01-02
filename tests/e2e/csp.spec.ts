@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { test } from "../fixture.ts";
 
 test("each home and 404 response authorizes its own scripts", async ({ page }) => {
   const seen = new Set<string>();

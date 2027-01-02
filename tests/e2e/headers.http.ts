@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { REPORT_ONLY_CSP } from "../../src/lib/security-headers.ts";
+import { test } from "../fixture.ts";
 
 test("language negotiation respects explicit URLs and advertises both languages", async ({
   request,
@@ -36,16 +37,34 @@ test("language negotiation respects explicit URLs and advertises both languages"
 });
 
 test("unprefixed pages keep their query and static files keep their URL", async ({ request }) => {
-  const response = await request.get("/admin?status=active&page=2", {
+  const response = await request.get("/missing?tag=a&page=2", {
     headers: { "accept-language": "fr" },
     maxRedirects: 0,
   });
   expect(response.status()).toBe(307);
   const location = new URL(response.headers().location ?? "", response.url());
-  expect(location.pathname + location.search).toBe("/en/admin?status=active&page=2");
+  expect(location.pathname + location.search).toBe("/en/missing?tag=a&page=2");
   expect(response.headers()["set-cookie"]).toBeUndefined();
-  const asset = await request.get("/google.svg", { maxRedirects: 0 });
+  const asset = await request.get("/cursor.svg", { maxRedirects: 0 });
   expect(asset.headers()["content-type"]).toContain("image/svg+xml");
+});
+
+test("unsupported locales redirect before the 404 while missing files return it directly", async ({
+  request,
+}) => {
+  for (const locale of ["en", "he"]) {
+    const response = await request.get("/fr", {
+      headers: { "accept-language": locale, cookie: "" },
+      maxRedirects: 0,
+    });
+    expect(response.status()).toBe(307);
+    const destination = new URL(response.headers().location ?? "", response.url());
+    expect(destination.href).toBe(new URL(`/${locale}/fr`, response.url()).href);
+    const missing = await request.get(destination.href, { maxRedirects: 0 });
+    expect(missing.status()).toBe(404);
+  }
+  const file = await request.get("/he/missing.png", { maxRedirects: 0 });
+  expect(file.status()).toBe(404);
 });
 
 test("the home page and missing routes send the security headers", async ({ request }) => {
@@ -53,6 +72,7 @@ test("the home page and missing routes send the security headers", async ({ requ
     ["/en", 200],
     ["/en/missing", 404],
     ["/api/missing", 404],
+    ["/api/auth/get-session", 404],
     ["/api/missing.txt", 404],
     ["/_next/missing", 404],
   ] as const) {

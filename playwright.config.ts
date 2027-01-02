@@ -1,5 +1,4 @@
 import { defineConfig, devices } from "@playwright/test";
-import { browserURL } from "./tests/env.ts";
 
 const root = RegExp.escape(import.meta.dirname.replaceAll("\\", "/"));
 const ci = process.env.CI === "true";
@@ -41,7 +40,6 @@ export default defineConfig({
   timeout: 30_000,
   use: {
     actionTimeout: 10_000,
-    baseURL: browserURL(false),
     colorScheme: "light",
     locale: "en-US",
     navigationTimeout: 15_000,

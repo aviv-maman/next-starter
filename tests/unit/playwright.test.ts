@@ -36,7 +36,7 @@ test("editor discovery loads the config without a launcher and finds both browse
   equal(new Set(http).size, http.length);
 });
 
-test("nested suite names cannot select the wrong test application", () => {
+test("test discovery respects suite directories despite nested folder names", () => {
   using workspace = mkdtempDisposableSync(".browser-");
   const cwd = join(workspace.path, "errors", "starter");
   for (const file of [

@@ -1,29 +1,29 @@
 # Starter guide
 
-[Run the app](../README.md#run-locally) or see
-[development commands](05-delivery.md#development-commands).
+[Run the bilingual starter](../README.md#run-locally) and
+[resume the roadmap](09-roadmap.md#resume-here). The five [walkthroughs](00-walkthroughs.md) trace
+future features on paper. The product guides are implementation contracts. The learning notes
+connect each exercise to the feature that uses it.
 
-- [Architecture](01-architecture.md) and
-  [coding conventions](02-technology-stack.md#coding-conventions)
-- [Testing and delivery](05-delivery.md) and [security](07-security.md)
-- [Accessibility preferences](01-architecture.md#accessibility-preferences) and
-  [manual checks](05-delivery.md#accessibility)
-- [Learn how React state, sessions and visitor preferences work](learning/react-state-and-sessions.md)
-- [Choose where to save preferences](learning/preferences.md) for a page, browser or account
-- [When to use React’s `use` API](learning/react-state-and-sessions.md#when-should-i-call-reacts-use-api)
-  in the accessibility menu and with Promises
-- [Compare forms, validation and state](learning/forms.md) using the existing account and sign-in UI
-- [Explore the planned to-do example](learning/tasks.md) and its official references
-- [Study responsive task pages](learning/tasks.md#responsive-task-pages), including streaming,
-  navigation, offline retries and the script nonce requirement
-- [Roadmap](09-roadmap.md) for localization, account security, the to-do example and starter
-  variants
-- [Optional Caddy deployment](08-deployment.md) for a self-hosted server
-- [Optional agent skills](skills.md)
+| Read                                            | Use it for                                                                                       |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [Architecture](01-architecture.md)              | Trace today's request, then follow the planned route map, module boundaries and ownership rules. |
+| [Framework conventions](02-technology-stack.md) | Check installed releases, React and Next.js patterns and experiment boundaries.                  |
+| [Database](03-database.md)                      | Review tables, keys, indexes, transactions, retention and migrations.                            |
+| [Accounts](04-authentication.md)                | Walk through registration, social identity, OTP, 2FA, sessions, recovery and admin permissions.  |
+| [Delivery](05-delivery.md)                      | Run checks, review accessibility, use hooks and prepare a PR.                                    |
+| [Configuration](06-configuration.md)            | Distinguish current runtime inputs from settings introduced later.                               |
+| [Security](07-security.md)                      | Review response headers, sensitive data, abuse limits and trust boundaries.                      |
+| [Deployment](08-deployment.md)                  | Run the production server and rehearse the target release.                                       |
+| [Roadmap](09-roadmap.md)                        | Follow the remaining milestones, nine framework topics and the navigation exercises.             |
+| [Skills](skills.md)                             | Select local guidance for the work and measure changes.                                          |
 
-## Database and sign-in
+## Learning notes
 
-See [database access](03-database.md), [authentication](04-authentication.md) and
-[configuration](06-configuration.md). Follow the
-[administrator setup](04-authentication.md#administrators) to enable the user directory and
-moderation tools.
+- [Tasks and forbidden](learning/tasks.md) covers routing, streaming, caches, failures and motion.
+- [Forms](learning/forms.md) covers validation, actions, stale edits and drafts.
+- [Preferences](learning/preferences.md) defines storage, precedence and RTL examples.
+- [React state and sessions](learning/react-state-and-sessions.md) explains browser synchronization
+  and private state boundaries.
+
+Update the relevant contract and its verification scenario together when behavior changes.

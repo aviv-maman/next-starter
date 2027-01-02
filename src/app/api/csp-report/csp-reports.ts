@@ -1,6 +1,6 @@
 import "server-only";
-import { LOCALES } from "../i18n/locales.ts";
-import { REPORT_ONLY_CSP } from "./security-headers.ts";
+import { LOCALES } from "../../../i18n/locales.ts";
+import { REPORT_ONLY_CSP } from "../../../lib/security-headers.ts";
 
 const MAX_LOGS_PER_MINUTE = 30;
 
@@ -36,7 +36,6 @@ function pageGroup(url: string): string {
   const [, first, second] = URL.parse(url)?.pathname.split("/", 3) ?? [];
   const page = LOCALES.some((locale) => locale === first) ? (second ?? "") : first;
   if (page === "") return "/";
-  if (page === "account" || page === "admin") return `/${page}`;
 
   return "other";
 }

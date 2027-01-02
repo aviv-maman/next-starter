@@ -1,10 +1,8 @@
-import { randomBytes } from "node:crypto";
 import { appendFileSync, cpSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { LOCALES } from "../src/i18n/locales.ts";
 
 export const projectRoot = resolve(import.meta.dirname, "..");
-export const unusedDatabase = "postgresql://test@127.0.0.1:1/starter_test";
 
 export const MESSAGE_FILES = LOCALES.flatMap((locale) => [
   `messages/${locale}.json`,
@@ -12,7 +10,7 @@ export const MESSAGE_FILES = LOCALES.flatMap((locale) => [
 ]);
 
 // Only pass the host settings needed to run local test processes.
-const allowed = new Set([
+const ALLOWED_ENV_VARS: ReadonlySet<string> = new Set([
   "APPDATA",
   "CI",
   "COMSPEC",
@@ -33,10 +31,13 @@ const allowed = new Set([
   "XDG_RUNTIME_DIR",
 ]);
 
-export function browserURL(errors: boolean, source: NodeJS.ProcessEnv = process.env): string {
-  // Auth and editor runs share this default. The E2E launcher sets its own port.
+export function browserURL(
+  errors: boolean,
+  source: NodeJS.ProcessEnv = process.env,
+  parallelIndex = 0,
+): string {
   const port = source.E2E_WEB_PORT ?? "3101";
-  const offset = errors ? 1 : 0;
+  const offset = 2 * parallelIndex + Number(errors);
   if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) + offset > 65535)
     throw new Error("Invalid E2E_WEB_PORT");
 
@@ -45,30 +46,11 @@ export function browserURL(errors: boolean, source: NodeJS.ProcessEnv = process.
 
 export function testEnvironment(source: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   return {
-    ...Object.fromEntries(Object.entries(source).filter(([key]) => allowed.has(key.toUpperCase()))),
+    ...Object.fromEntries(
+      Object.entries(source).filter(([key]) => ALLOWED_ENV_VARS.has(key.toUpperCase())),
+    ),
+    NEXT_TELEMETRY_DISABLED: "1",
     NODE_ENV: "production",
-  };
-}
-
-export type TestProvider = "github" | "google";
-
-export function authEnvironment(
-  origin: string,
-  database: string,
-  providers: readonly TestProvider[] = ["github"],
-): Record<string, string> {
-  return {
-    BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),
-    BETTER_AUTH_URL: origin,
-    DATABASE_URL: database,
-    ...(providers.includes("github") && {
-      GITHUB_CLIENT_ID: "synthetic-client",
-      GITHUB_CLIENT_SECRET: "synthetic-secret",
-    }),
-    ...(providers.includes("google") && {
-      GOOGLE_CLIENT_ID: "synthetic-google",
-      GOOGLE_CLIENT_SECRET: "synthetic-google-secret",
-    }),
   };
 }
 
@@ -77,28 +59,28 @@ export function prepareBrowserBuild(
   errors: boolean,
   source: NodeJS.ProcessEnv,
 ): NodeJS.ProcessEnv {
-  for (const path of [
-    ...MESSAGE_FILES,
-    "next.config.ts",
-    "package.json",
-    "public/google.svg",
-    "src",
-    "tsconfig.json",
-  ]) {
+  for (const path of [...MESSAGE_FILES, "next.config.ts", "package.json", "src", "tsconfig.json"]) {
     cpSync(join(projectRoot, path), join(directory, path), { recursive: true });
   }
+  cpSync(
+    join(projectRoot, "src/features/accessibility/cursor.svg"),
+    join(directory, "public/cursor.svg"),
+  );
   if (errors) {
     const fixtures = join(projectRoot, "tests/errors");
     cpSync(join(fixtures, "page.tsx"), join(directory, "src/app/[locale]/page.tsx"));
+    cpSync(join(fixtures, "page.tsx"), join(directory, "src/app/[locale]/test-recovery/page.tsx"));
     cpSync(join(fixtures, "messages.ts"), join(directory, "src/i18n/test-messages.ts"));
     appendFileSync(
       join(directory, "src/i18n/request.ts"),
       '\nimport { injectFailures } from "./test-messages";\ninjectFailures(MESSAGE_LOADERS);\n',
     );
+  } else {
+    cpSync(
+      join(projectRoot, "tests/e2e/accessibility-page.tsx"),
+      join(directory, "src/app/[locale]/test-accessibility/page.tsx"),
+    );
   }
 
-  return {
-    ...testEnvironment(source),
-    NEXT_TELEMETRY_DISABLED: "1",
-  };
+  return testEnvironment(source);
 }

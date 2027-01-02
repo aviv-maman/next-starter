@@ -1,22 +1,47 @@
+# Dependencies
 node_modules/
+
+# Next.js
 .next/
 out/
+
+# TypeScript
 *.tsbuildinfo
 next-env.d.ts
+
+# next-intl
+/messages/*.d.json.ts
+
+# Environment variables and secrets
 .env*
-!.env.example
+!/.env.example
+*.pem
 /.docker-secrets/
+
+# Testing and coverage
+coverage/
 playwright-report/
 test-results/
 blob-report/
-coverage/
-*.log
-.DS_Store
-/messages/*.d.json.ts
-/GEMINI.md
 **/playwright/.auth/
-/.staged-*/
-/.agents/skills/
-/.hooks-*/
+
+# Temporary workspaces
 /.browser-*/
+/.hooks-*/
+/.staged-*/
 /.tmp/
+
+# AI agents and local skills
+/.agents/skills/
+/GEMINI.md
+
+# Vercel
+.vercel/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Operating system
+.DS_Store
+Thumbs.db

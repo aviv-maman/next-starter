@@ -1,34 +1,35 @@
-import { deepStrictEqual, equal, ok, throws } from "node:assert/strict";
+import { deepStrictEqual, equal, ok } from "node:assert/strict";
 import { test } from "node:test";
-import { createTranslator } from "next-intl";
+import { createFormatter, createTranslator } from "next-intl";
 import en from "../messages/en.json" with { type: "json" };
 import enShared from "../messages/en-shared.json" with { type: "json" };
 import he from "../messages/he.json" with { type: "json" };
 import heShared from "../messages/he-shared.json" with { type: "json" };
 import { getIntlErrorHandlers } from "../src/i18n/error-handling.ts";
-import { getErrorMessages } from "../src/i18n/error-messages.ts";
+import { FORMATS } from "../src/i18n/formats.ts";
 import type { Locale } from "../src/i18n/locales.ts";
+import { getRecoveryMessages } from "../src/i18n/recovery-messages.ts";
 
-const provider = { provider: "GitHub" };
-const otp = { otp: "012345" };
-const method = { method: "Google" };
-const examples: Record<string, Record<string, string | number>> = {
-  "Account.connect": provider,
-  "Account.reauthenticate": provider,
-  "Admin.days": { days: 7 },
-  "Admin.page": { page: 1234 },
-  "Email.changeBody": otp,
-  "Email.changedBody": { time: "12:45 UTC" },
-  "Email.changedSubject": { app: "Example" },
-  "Email.connectBody": otp,
-  "Email.currentBody": otp,
-  "Email.methodAddedBody": { ...method, time: "12:45 UTC" },
-  "Email.methodAddedSubject": { app: "Example" },
-  "Email.signInBody": otp,
-  "Home.signIn": provider,
-  "SecurityActivity.link": method,
-  "SecurityActivity.signIn": method,
-};
+test("local dates follow the display zone while UTC timestamps stay in UTC", () => {
+  const instant = new Date("2026-06-01T23:00:00Z");
+  const timeZone = "Asia/Jerusalem";
+
+  for (const locale of ["en", "he"] as const) {
+    const format = createFormatter({ formats: FORMATS, locale, timeZone });
+    equal(
+      format.dateTime(instant, "date"),
+      new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone }).format(instant),
+    );
+    equal(
+      format.dateTime(instant, "utcTimestamp"),
+      new Intl.DateTimeFormat(locale, {
+        dateStyle: "medium",
+        timeStyle: "long",
+        timeZone: "UTC",
+      }).format(instant),
+    );
+  }
+});
 
 function validateMessage(locale: Locale, key: string, message: string): void {
   const t = createTranslator({
@@ -38,38 +39,15 @@ function validateMessage(locale: Locale, key: string, message: string): void {
       throw error;
     },
   });
-  const values = examples[key] ?? {};
   const tags: string[] = [];
   const rendered = t.markup("message", {
-    ...values,
     code: (text) => {
       tags.push("code");
       return text;
     },
-    expires: () => {
-      tags.push("expires");
-      return "12:00";
-    },
-    signedIn: () => {
-      tags.push("signedIn");
-      return "11:00";
-    },
   });
   ok(rendered.trim(), key);
-  if (values.otp) {
-    equal(t("message", { otp: "987654" }), rendered.replace("012345", "987654"), key);
-  }
-  for (const value of Object.values(values)) {
-    const formatted = typeof value === "number" ? value.toLocaleString(locale) : value;
-    ok(rendered.includes(formatted), key);
-  }
-  const expected =
-    key === "Account.sessionTimes"
-      ? ["expires", "signedIn"]
-      : key === "Home.description"
-        ? ["code", "code"]
-        : [];
-  deepStrictEqual(tags.sort(), expected, key);
+  deepStrictEqual(tags, key === "Home.description" ? ["code", "code"] : [], key);
 }
 
 type Catalog = Record<string, Record<string, string>>;
@@ -102,43 +80,52 @@ test("raw catalogs have matching keys and format all required values and tags", 
 });
 
 test("recovery labels fall back independently when the shared catalog is damaged", () => {
-  deepStrictEqual(getErrorMessages({}), enShared.Errors);
-  deepStrictEqual(getErrorMessages({ Errors: { failed: 42, retry: false } }), enShared.Errors);
+  deepStrictEqual(getRecoveryMessages({}), enShared.Errors);
+  deepStrictEqual(getRecoveryMessages({ Errors: { failed: 42, retry: false } }), enShared.Errors);
   deepStrictEqual(
-    getErrorMessages({ Errors: { failed: "   ", retry: "{name}" } }),
+    getRecoveryMessages({ Errors: { failed: "   ", hint: "<b>", home: false, retry: "{name}" } }),
     enShared.Errors,
   );
-  deepStrictEqual(getErrorMessages({ Errors: { retry: heShared.Errors.retry } }), {
-    failed: enShared.Errors.failed,
+  deepStrictEqual(getRecoveryMessages({ Errors: { retry: heShared.Errors.retry } }), {
+    ...enShared.Errors,
     retry: heShared.Errors.retry,
   });
 });
 
-test("session times allow reordering but reject missing or duplicate timestamps", () => {
-  const signedIn = "<signedIn></signedIn>";
-  const expires = "<expires></expires>";
-  const validate = (message: string): void =>
-    validateMessage("he", "Account.sessionTimes", message);
-  validate(`${expires} ${signedIn}`);
-  throws(() => validate(signedIn), /Account.sessionTimes/);
-  throws(() => validate(`${signedIn} ${expires} ${expires}`), /Account.sessionTimes/);
+test("development shows the translation path for missing and malformed messages", (t) => {
+  t.mock.property(process, "env", { ...process.env, NODE_ENV: "development" });
+  const { getMessageFallback } = getIntlErrorHandlers("en", enShared.Errors.failed);
+  const messages: Record<string, string> = { broken: "Hello {name}" };
+  const translate = createTranslator({
+    getMessageFallback,
+    locale: "en",
+    messages,
+    onError: () => {},
+  });
+  const tasks = createTranslator({
+    getMessageFallback,
+    locale: "en",
+    messages: { Tasks: messages },
+    namespace: "Tasks",
+    onError: () => {},
+  });
+
+  equal(translate("unknown"), "unknown");
+  equal(tasks("unknown"), "Tasks.unknown");
+  equal(tasks("broken", {}), "Tasks.broken");
 });
 
-test("Hebrew distinguishes one, two and several days", () => {
-  const t = createTranslator({ locale: "he", messages: he });
-  equal(t("Admin.days", { days: 1 }), "יום אחד");
-  equal(t("Admin.days", { days: 2 }), "יומיים");
-  equal(t("Admin.days", { days: 7 }), "7 ימים");
-});
-
-test("translation failures show localized feedback and log only the locale and code", (t) => {
+test("production shows localized feedback and logs only the locale and code", (t) => {
+  t.mock.property(process, "env", { ...process.env, NODE_ENV: "production" });
   const warnings = t.mock.method(console, "warn", () => {});
   const errors = t.mock.method(console, "error", () => {});
   const messages: Record<string, string> = { broken: "Private text {name} {missing}" };
+  const { getMessageFallback, onError } = getIntlErrorHandlers("he", heShared.Errors.failed);
   const translate = createTranslator({
+    getMessageFallback,
     locale: "he",
     messages,
-    ...getIntlErrorHandlers("he", heShared.Errors.failed),
+    onError,
   });
 
   equal(translate("unknown"), heShared.Errors.failed);

@@ -1,15 +1,13 @@
 "use client";
 import type { FC } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useLocale } from "next-intl";
 import { useUrlHash } from "@/hooks/use-url-hash";
-import { LANGUAGE_NAMES, LOCALE_DIRECTIONS, LOCALES } from "./locales";
+import { LANGUAGE_NAMES, LOCALE_DIRECTIONS, LOCALES, type Locale } from "./locales";
 import { getPathname } from "./navigation";
 
-type LanguageSwitcherProps = Readonly<{ label: string }>;
+type LanguageSwitcherProps = Readonly<{ label: string; locale: Locale }>;
 
-export const LanguageSwitcher: FC<LanguageSwitcherProps> = ({ label }) => {
-  const locale = useLocale();
+export const LanguageSwitcher: FC<LanguageSwitcherProps> = ({ label, locale }) => {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const hash = useUrlHash();

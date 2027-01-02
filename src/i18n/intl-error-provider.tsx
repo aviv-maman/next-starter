@@ -8,9 +8,14 @@ type IntlErrorProviderProps = Readonly<{ children: ReactNode }>;
 export const IntlErrorProvider: FC<IntlErrorProviderProps> = ({ children }) => {
   const locale = useLocale();
   const { Errors } = useMessages();
+  const { getMessageFallback, onError } = getIntlErrorHandlers(locale, Errors.failed);
 
   return (
-    <NextIntlClientProvider locale={locale} {...getIntlErrorHandlers(locale, Errors.failed)}>
+    <NextIntlClientProvider
+      getMessageFallback={getMessageFallback}
+      locale={locale}
+      onError={onError}
+    >
       {children}
     </NextIntlClientProvider>
   );

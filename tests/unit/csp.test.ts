@@ -53,7 +53,7 @@ test("CSP reports share a sanitized, bounded log across both browser formats", a
   const body = {
     blockedURL: "https://cdn.example.com/private.png?key=secret",
     disposition: "report",
-    documentURL: "https://app.example.com/en/admin/private-id?email=private",
+    documentURL: "https://app.example.com/en/missing/private-id?email=private",
     effectiveDirective: "img-src",
     sample: "private",
   };
@@ -92,11 +92,11 @@ test("CSP reports share a sanitized, bounded log across both browser formats", a
   deepStrictEqual(
     mock.calls.map((call) => call.arguments[0]),
     [
-      "[csp-report] img-src would block https://cdn.example.com on /admin\n",
-      "[csp-report] style-src-attr would block inline on /admin\n",
-      "[csp-report] img-src would block data: on /admin\n",
-      "[csp-report] img-src would block blob: on /admin\n",
-      "[csp-report] connect-src would block wss: on /admin\n",
+      "[csp-report] img-src would block https://cdn.example.com on other\n",
+      "[csp-report] style-src-attr would block inline on other\n",
+      "[csp-report] img-src would block data: on other\n",
+      "[csp-report] img-src would block blob: on other\n",
+      "[csp-report] connect-src would block wss: on other\n",
       "[csp-report] img-src would block https://images.example.com on /\n",
     ],
   );
