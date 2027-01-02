@@ -1,0 +1,169 @@
+import { expect } from "@playwright/test";
+import english from "../../messages/en.json" with { type: "json" };
+import messages from "../../messages/en-shared.json" with { type: "json" };
+import hebrew from "../../messages/he.json" with { type: "json" };
+import { checkAccessibility, skipToMain } from "../accessibility.ts";
+import { test } from "../fixture.ts";
+
+const { appName } = messages.Common;
+
+test.use({ injectFailures: true });
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.install();
+});
+
+test("English fills missing Hebrew namespaces and labels without replacing Hebrew siblings", async ({
+  baseURL,
+  page,
+}) => {
+  await page
+    .context()
+    .addCookies([{ name: "failure", url: new URL("/", baseURL).href, value: "fallback" }]);
+  await page.goto("/he");
+  const header = page.getByRole("banner");
+  await expect(header.getByRole("navigation")).toHaveAccessibleName(english.Language.label);
+  await expect(header.locator('a[href="#main"]')).toHaveAccessibleName(english.Accessibility.skip);
+  await header.locator("summary").click();
+  await expect(header.locator('select[name="textSize"]')).toHaveAccessibleName(
+    hebrew.Accessibility.textSize,
+  );
+});
+
+test("server and client controls stay named when the Hebrew recovery label is missing", async ({
+  baseURL,
+  page,
+}) => {
+  await page
+    .context()
+    .addCookies([{ name: "failure", url: new URL("/", baseURL).href, value: "translation" }]);
+  await page.goto("/he");
+  const header = page.getByRole("banner");
+  const skip = header.locator('a[href="#main"]');
+  const size = header.locator('select[name="textSize"]');
+  await expect(skip).toHaveAccessibleName(messages.Errors.failed);
+  await header.locator("summary").click();
+  await expect(size).toBeEnabled();
+  await expect(size).toHaveAccessibleName(messages.Errors.failed);
+
+  await page.context().clearCookies({ name: "failure" });
+  await page.reload();
+  await expect(skip).toHaveAccessibleName(hebrew.Accessibility.skip);
+  await header.locator("summary").click();
+  await expect(size).toHaveAccessibleName(hebrew.Accessibility.textSize);
+});
+
+for (const target of ["page", "layout"]) {
+  test(`Hebrew survives a ${target} failure and retry`, async ({ baseURL, page }) => {
+    await page
+      .context()
+      .addCookies([{ name: "failure", url: new URL("/", baseURL).href, value: target }]);
+    await page.goto("/he");
+    await expect(page.getByRole("heading", { name: "משהו השתבש" })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "he");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+    if (target === "layout") await expect(page).toHaveTitle(`משהו השתבש · ${appName}`);
+    await checkAccessibility(page, `Hebrew ${target} error`);
+    if (target === "page") await skipToMain(page, hebrew.Accessibility.skip);
+    await page.context().clearCookies({ name: "failure" });
+    await page.getByRole("button", { name: "נסה שוב" }).click();
+    await expect(page.getByRole("heading", { name: "Recovered" })).toBeVisible();
+    await expect(page).toHaveURL("/he");
+    await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
+  });
+}
+
+for (const target of ["page", "layout", "same title"]) {
+  const sameTitle = target === "same title";
+  const recoveredTitle = sameTitle ? appName : "Recovered";
+  const scenario = sameTitle ? "a page error with the same title" : `a ${target} error`;
+  test(`retry recovers from ${scenario} without displaying diagnostics`, async ({
+    baseURL,
+    page,
+  }) => {
+    const url = new URL("/", baseURL).href;
+    await page
+      .context()
+      .addCookies([
+        { name: "failure", url, value: sameTitle ? "page" : target },
+        ...(sameTitle ? [{ name: "inheritTitle", url, value: "true" }] : []),
+      ]);
+    await page.goto("/en");
+    const main = page.getByRole("main");
+    await expect(main).toMatchAriaSnapshot(`
+      - heading "Something went wrong" [level=1]
+      - button "Try again"
+    `);
+    await expect(main).not.toContainText("Synthetic failure");
+    if (target === "layout") {
+      const html = page.locator("html");
+      await expect(html).toHaveAttribute("lang", "en");
+      await expect(html).toHaveAttribute("dir", "ltr");
+      await expect(page).toHaveTitle(`Something went wrong · ${appName}`);
+    }
+    if (sameTitle) await expect(page).toHaveTitle(appName);
+    if (!sameTitle) await checkAccessibility(page, `${target} error boundary`);
+    await page.context().clearCookies({ name: "failure" });
+    if (target !== "layout") await skipToMain(page, english.Accessibility.skip);
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Try again" })).toBeFocused();
+    const headingFocus = await page.evaluateHandle(() => {
+      const events: string[] = [];
+      document.addEventListener("focusin", (event) => {
+        if (event.target instanceof HTMLHeadingElement) events.push(event.target.textContent);
+      });
+
+      return events;
+    });
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveTitle(recoveredTitle);
+    const destination = main.getByRole("heading", { level: 1, name: recoveredTitle });
+    await expect(destination).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
+    const announcement = page.getByRole("alert").filter({ hasText: /\S/ });
+    const cue = destination.and(page.locator(":focus")).or(announcement);
+    await expect(cue).toHaveCount(1);
+    // A later fallback must not duplicate a route announcement.
+    await page.clock.runFor(200);
+    await expect(cue).toHaveCount(1);
+    if (sameTitle) await expect(destination).toBeFocused();
+    const announced = (await announcement.count()) === 1;
+    if (announced) await expect(announcement).toHaveText(recoveredTitle);
+    expect(await headingFocus.jsonValue()).toEqual(announced ? [] : [recoveredTitle]);
+    await headingFocus.dispose();
+
+    await page.keyboard.press("Tab");
+    // After an announcement WebKit can restart tab order at the skip link.
+    if (await page.locator('a[href="#main"]:focus').count()) {
+      await page.keyboard.press("Enter");
+      await page.keyboard.press("Tab");
+    }
+    await expect(main.getByText("Details", { exact: true })).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(main.getByText("The request succeeded.")).toBeVisible();
+  });
+}
+
+test("retry preserves focus already placed on a recovered control", async ({ baseURL, page }) => {
+  await page
+    .context()
+    .addCookies([{ name: "failure", url: new URL("/", baseURL).href, value: "layout" }]);
+  await page.goto("/en");
+  await page.context().clearCookies({ name: "failure" });
+  // Move focus as soon as the new control appears, before any deferred fallback runs.
+  await page.evaluate(() => {
+    const observer = new MutationObserver(() => {
+      const control = document.querySelector<HTMLElement>("main summary");
+      if (!control) return;
+      observer.disconnect();
+      control.focus();
+    });
+    observer.observe(document, { childList: true, subtree: true });
+  });
+  await page.getByRole("button", { name: "Try again" }).click();
+  const control = page.getByText("Details", { exact: true });
+  await expect(control).toBeFocused();
+  await page.clock.runFor(200);
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("The request succeeded.")).toBeVisible();
+});

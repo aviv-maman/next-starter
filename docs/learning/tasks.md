@@ -1,7 +1,7 @@
 # Task scenarios
 
-Start at the empty public home. Use these examples later in the [roadmap](../09-roadmap.md)
-with disposable users and seeded tasks. Run each case in English and Hebrew. Keep the same list for
+Start at the empty public home. Use these examples later in the [roadmap](../09-roadmap.md) with
+disposable users and seeded tasks. Run each case in English and Hebrew. Keep the same list for
 browser traces so a change in data cannot hide a regression.
 
 ## Forbidden lab
@@ -32,7 +32,7 @@ credentials.
    entry point. Verify no sensitive payload, zero changed rows for a denied action, usable keyboard
    return and RTL. Inspect response bodies and navigation with JavaScript off.
 5. Remove the fixture and flag after recording the lesson. Use the release behavior defined in
-   [milestone 6](../09-roadmap.md#6-build-error-boundaries-and-learn-forbidden). A generic error
+   [milestone 6](../09-roadmap.md#6-compare-failure-responses-and-access-denial). A generic error
    boundary is for unexpected errors.
 
 ### Minimal experiment

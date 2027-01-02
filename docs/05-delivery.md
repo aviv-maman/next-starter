@@ -2,21 +2,45 @@
 
 ## Local commands
 
-Use the [Node pin](../.node-version) and npm. Run `npm ci` for a fresh checkout. Keep
-`npm run dev` bound to loopback. See [package scripts](../package.json) for the complete list.
+Use the [Node pin](../.node-version) and npm. Run `npm ci` for a fresh checkout. Keep `npm run dev`
+bound to loopback. See [package scripts](../package.json) for the complete list.
 
 ## Verification
 
 1. Run `git diff --check` and review the entire diff. Keep the design docs next to the code.
 2. Run `npm run check`. It calls the Biome wrapper, Next.js type generation, TypeScript and
-   [the staged-content hook test](../tests/unit/hooks.test.ts). It starts no private services.
-3. Run `npm run build` and `npm start`. Request `/` with JavaScript disabled, then enable it.
-   Both should serve the same Hello world message. Request `/missing` and confirm HTTP 404.
-   Check console and server diagnostics after a reload. Verify the generated root layout type.
-4. Inspect [CI](../.github/workflows/ci.yml) for the commands applied to a clean checkout.
-   The previous starter's browser suite lives on the reference branch. Add browser coverage as
-   the corresponding screens and failure fixtures return. Use [the browser guide](skills.md#runtime-verification)
-   for a local smoke check until then. Record the production build, ports and test scope for review.
+   [the staged-content hook test](../tests/unit/hooks.test.ts) and
+   [locale checks](../tests/messages.test.ts). It starts no private services.
+3. Run `npm run build` and `npm start`. Visit `/en` and `/he` with and without JavaScript. Check the
+   translated title, heading and language control, `lang` and `dir`. Verify `/` redirects to the
+   preferred locale and `/missing` redirects to a localized 404. With JavaScript enabled, switch
+   languages using repeated query keys and a fragment. Check Back and Forward. Confirm that `/fr`
+   and `/he/missing.png` serve a translated heading, a local home link and HTTP 404. Inspect the
+   browser and server diagnostics.
+4. Run `npm run test:e2e` with the Playwright browsers installed. Import `test` from the
+   [shared fixture](../tests/fixture.ts). Public screens and HTTP checks use the normal app. Use
+   `test.use({ injectFailures: true })` for injected failures. Each worker slot builds only the
+   selected apps and reuses those builds across browsers within the run.
+   [Browser setup](../tests/browser-setup.ts) checks a temporary file over HTTP before running
+   tests. The npm command starts at port 3099, direct Playwright runs at 3101. Set `E2E_WEB_PORT` to
+   change the starting port. Each worker slot uses two adjacent ports. See the
+   [browser guide](skills.md#runtime-verification) for manual checks.
+
+## What each check catches
+
+| Check                    | Example failure                                                                                                                   |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Git attributes and Biome | Git normalizes text to LF. Biome flags CRLF in a formatted file.                                                                  |
+| `npm run lint`           | Unused imports and locals are errors. The wrapper also fails on warnings, unapplied assists and Info diagnostics.                 |
+| `npm run typecheck`      | `next typegen` updates route helpers before TypeScript checks a literal such as `PageProps<"/missing">`.                          |
+| `npm run test:unit`      | The staged snapshot must pass with a clean index and dirty working copy, then fail in the reverse case. Both copies must survive. |
+| `npm run build`          | Check the production application separately from the isolated builds in the browser suite.                                        |
+
+[CI](../.github/workflows/ci.yml) runs `npm ci`, `npm run check` and `npm run build` before the
+Chromium, WebKit and HTTP projects. The separate
+[PR title workflow](../.github/workflows/pr-title.yml) passes the title to the commit subject
+validator through `PR_TITLE` on open, reopen, edit and new commits. Editing the title alone leaves
+the build and browser tests untouched.
 
 ## Accessibility
 
@@ -26,9 +50,8 @@ Use the [Node pin](../.node-version) and npm. Run `npm ci` for a fresh checkout.
   reduced motion and narrow screens. Follow [WCAG 2.2 AA](https://www.w3.org/TR/WCAG22/). Test focus
   after navigation, filtering, error recovery and removal. Keep targets at least 24 CSS pixels.
 - Check raw HTML before JavaScript, reload with preferences, pause hydration and block cookie
-  access. At milestone 7, run axe with representative states. Use a real screen reader for
-  announcements. Record what was actually tested. Never paste an unsanitized accessibility report
-  into a PR.
+  access. Run axe with representative states. Use a real screen reader for announcements. Record
+  what was actually tested. Never paste an unsanitized accessibility report into a PR.
 
 ## Working locally
 

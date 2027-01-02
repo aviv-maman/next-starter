@@ -2,29 +2,15 @@
 
 ## Resume here
 
-**Current step — milestone 1, step 5.** `create-next-app` has replaced the old app on `rebuild/from-zero`.
-The home at `/` shows the generated “Hello world!” page. [Run it](../README.md#run-locally) with
-no service configuration. Compare with the local `reference/stripped-starter` branch at `49db100`.
-See [reset evidence](#reset-evidence) for the generator choices and verification.
+**Next — start milestone 3 after the foundation PR merges.** Discuss the native form, localized
+validation and keyboard flow before implementation.
 
-**Next conversation.** Walk through [tsconfig.json](../tsconfig.json) one option at a time. First
-explain what `strict` already checks. Then demonstrate `noUnusedLocals` using one unused import
-in a disposable copy. Show the compiler message and compare it with the editor and Biome. Keep
-unused parameters as a separate lesson. Review each flag before turning it on. Leave the generated
-page alone while studying configuration.
+Run `npm run check` and the affected browser suites after changes. Keep Drizzle and Nodemailer for
+the storage and mail milestones. Revisit Drizzle externalization then. Check dependency changes with
+`npm ls`, `npm run check` and `npm run build`.
 
-**Completed before the reset.** [Five examples](00-walkthroughs.md) traced the product and database
-contracts using synthetic cases. The user delegated the walkthroughs and requested the reset.
-Keep proposed feature details distinct from owner-confirmed choices. Verify the following cases
-against real PostgreSQL in their implementation milestones.
-
-| Review | Example to trace                                   | Evidence required                                                                               | Status            |
-| ------ | -------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ----------------- |
-| 0A     | Invited registration and returning GitHub identity | Browser binding, inbox proof, concurrent redemption, rollback and session issuance              | Reviewed on paper |
-| 0B     | First private task                                 | From form to owner-scoped row and reload. Show a duplicate submit and the other owner's result. | Reviewed on paper |
-| 0C     | Two edits from the same revision                   | Show the winning update, preserved draft, retry and focus after a conflict.                     | Reviewed on paper |
-| 0D     | Address changes during sign-in                     | Cover valid and incorrect codes, pending 2FA, session replacement, rollback and notifications.  | Reviewed on paper |
-| 0E     | Recovery and deletion                              | Walk a lost primary, lost factor, linked methods, deletion, retained events and admin limits.   | Reviewed on paper |
+Use the [five examples](00-walkthroughs.md) as acceptance cases. Exercise them against PostgreSQL
+when implementing their flows.
 
 ### What to write each time
 
@@ -36,40 +22,29 @@ position and reports the next concrete action. The short form always starts in d
   there.”
 - **Implement after review** — “Implement the reviewed step only. Run its checks, update the roadmap
   and stop for review.”
-- **Stop for today** — “Record where we stopped, the evidence and the next action in the roadmap.”
+- **Stop for today** — “Keep only the next action and any blocker in the roadmap.”
 
 ### What to record
 
-Update the position and next conversation above after a working session. Keep the decision itself in
-its owning guide and link to it here. Append a short entry under the affected milestone. Use the
-same entry for a resumed step. Keep evidence tied to the revision or working tree tested.
-
-```text
-Milestone and step — date, branch, revision or local diff
-Behavior — one example and its expected result
-Decision — what changed, who confirmed it, why, and the contract link
-Learning — API, installed version, status, measured result and fallback
-Checks — command or browser scenario, actual result, failures and skips
-Next — one specific action, any blocker and whether the step has passed
-```
-
-A discussion can change the design without starting implementation. If the next session cannot see
-the recorded files, retrieve the working branch or local changes before treating older instructions
-as current. Keep implementation and publication instructions explicit.
+Keep this roadmap limited to remaining work. Remove each finished task and any empty milestone.
+Update the next action and any active blocker here. Keep decisions in the owning guide, regression
+checks in tests and verification results in the review. Preserve milestone numbers so links stay
+stable.
 
 ## Product decisions
 
 Use the [architecture and screens](01-architecture.md), [database](03-database.md) and
 [account flows](04-authentication.md) as the design contract for these steps.
 
-**Scope from our discussions.** A reusable private task example, English and Hebrew, accessibility,
-GitHub, Google, inbox codes, explicit linking, email changes, two-factor authentication, recovery,
+**Product scope.** A reusable private task example, English and Hebrew, accessibility, GitHub,
+Google, inbox codes, explicit linking, email changes, two-factor authentication, recovery,
 deletions, preferences, administration and registration controls. Keep the compiler and motion work.
 Build sign-in without Better Auth and defer passkeys.
 
-**Proposed implementation details.** The exact table names, five migration batches, session timing,
-registration default, second factor and deployment topology are concrete defaults for the review.
-Record accepted changes in the contract once, then refer to it from each milestone.
+**Architecture decisions.** Follow the [database design](03-database.md) for table names and
+migration batches, the [account contract](04-authentication.md) for session timing, registration and
+second factors, and the [deployment guide](08-deployment.md) for hosting. Record an agreed change in
+its owning guide before implementing it.
 
 One person gets one private list. Create, read, edit, complete, reopen and delete tasks. Bookmark
 All, Active or Completed. Keep the example removable. Leave teams, projects, sharing, assignments,
@@ -89,7 +64,7 @@ English, Hebrew, RTL, the accessibility controls and a keyboard path in every fe
 ## Working agreement
 
 Read the design and acceptance cases together before implementing each flow. Show the smallest
-working change and compare it to the documented behavior. Update this roadmap with evidence before
+working change and compare it to the documented behavior. Check the acceptance cases before
 advancing. A failed check stops that milestone. A change to a decision requires a written reason and
 updated tests before the affected code. Keep work local for review. Follow the sequence below.
 
@@ -108,35 +83,21 @@ updated tests before the affected code. Keep work local for review. Follow the s
 Keep the running foundation as a review point in Git. Take one feature branch per deliverable. Start
 each change by writing its acceptance example with synthetic data. Link that example to the page,
 server check and affected tables. Show the working screen before refactoring. Verify production
-behavior after a package or flag change. Mark a milestone complete only with its evidence.
+behavior after a package or flag change. Check the exit criteria before removing a milestone.
 
-Use the scaffold as the control. Measure typed links and the Rust compiler at step 1.7. Add the
-global 404 at milestone 6 and the full nonce policy at milestone 7. Follow the
-[framework matrix](02-technology-stack.md) to keep cache and prefetch experiments isolated.
+Follow the [framework matrix](02-technology-stack.md) to keep cache and prefetch experiments
+isolated.
 
 ## Foundation contract
 
-The gates below fix the build order and what crosses the reset. The running code is a behavioral
-reference. Evaluate every setting against the feature that needs it.
+Use the checked-in contracts as the authority for each feature.
 
-| Keep across the reset                                                                                  | Recreate and explain                                                                                                                     | Leave behind                                                                                                |
-| ------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Git history, design contracts, roadmap, learning notes, project rules, skill pins and installed skills | Generated application, strict TypeScript, compiler flags, locale routing, recovery, accessibility, providers, security headers and tests | Authentication package stack, legacy accounts, database artifacts, old mail delivery and deployment secrets |
-| Node and npm policy, ignore rules, PR requirements and local review practice                           | Native form, styled comparison, browser tests, delivery scripts, hooks and CI for the new app                                            | Cached builds, generated types, editor state, provider fixtures and ignored environment files               |
-
-### What is fixed before coding
-
-- Use the existing repository, new scaffold in a disposable directory and one reviewable
-  replacement. Keep the checked-in contracts as the authority if an old implementation differs.
 - Keep all [21 pinned skills](skills.md) available locally. Use UI guidance when reviewing
   components, the compiler and TypeScript skills during configuration and the transition and
-  performance skills across screens. The old auth-specific skills stay outside the restore set.
-- Keep the current Rust React compiler as the target. The first plain template build is a
-  measurement control. Preserve native keyboard behavior before theming. Add each optional provider
-  only when it has a consumer. Separate the account and device choices in
-  [preferences](learning/preferences.md).
-- Replace the app files and their CI checks together. The feature delivery branch must build from a
-  clean checkout. The surrounding learning repo and the scaffold have independent lifetimes.
+  performance skills across screens.
+- Preserve native keyboard behavior before theming. Add each optional provider only when it has a
+  consumer. Separate the account and device choices in [preferences](learning/preferences.md).
+- Keep delivery checks in sync with the app. Verify each feature branch from a clean checkout.
 - Keep the walkthroughs as the acceptance contract. Record changes to the design before implementing
   the affected feature. Ask before further installations or publication.
 
@@ -144,70 +105,12 @@ reference. Evaluate every setting against the feature that needs it.
 
 Work in numerical order. Each milestone ends with its own evidence.
 
-### 1. Generate the app and understand configuration
-
-**Entry** — use the [five examples](00-walkthroughs.md) and [foundation contract](#foundation-contract).
-Steps 1–4 are complete. Step 5 is the next lesson.
-
-1. **Inventory (done).** Check the Node pin, npm, package registry policy, the existing lock and the
-   [feature matrix](02-technology-stack.md). Read the installed CLI and compiler guides. Record the
-   reference commit, exact versions, local hook configuration and ignored file names. Never copy
-   environment values. Capture the reference production baseline before removing its active entry.
-2. **Generate separately (done).** With install approval, run the CLI matching the recorded Next.js patch
-   in an empty temporary directory. Choose npm, TypeScript, App Router, src, Turbopack, the `@/*`
-   alias and an empty template. Omit Tailwind, lint presets, compiler, generated agent files and
-   nested Git initialization. Use `--skip-install` so dependency review comes before the install.
-   Inspect the generated diff and compare its versions and defaults to the contract.
-3. **Adopt the clean scaffold (done).** Preserve Git history, the docs, the skill lock, the local skills
-   directory, ignore protection and the working rules. Replace the old app, tests, messages, build
-   config, scripts and CI only in the rebuild branch as one coherent change with matching checks.
-   Start with the generated app. No copying old components, CSS, catalogs or config files. Keep the
-   Git guards operational during the transition. Use a clean worktree for the smoke test.
-4. **Run the baseline (done).** After approved installation, start development, open the public root,
-   inspect HTML before hydration and run a production build. Record what Next generates on startup.
-   Keep the package lock. Verify clean installation and startup with no private environment.
-5. **TypeScript.** Start from the generated tsconfig. Enable strictness, exact optionals, checked
-   indexing and unused locals explicitly. Regenerate types before tsc. Add one invalid route and an
-   unused import in a disposable fixture, confirm each diagnostic, then remove both mistakes. Use
-   `PageProps` with the route literal when reading page props. Follow the layout and error examples
-   in [conventions](02-technology-stack.md).
-6. **Biome and delivery.** Explain the retained lint, typecheck, unit and CI checks. Verify the
-   partial-commit fixture, LF and title validation. Map each setting to a failure it can detect.
-   Edit configuration only where evidence justifies the change.
-7. **Compiler.** Record one native production build, enable React Compiler and the Turbopack Rust
-   compiler setting from the lock-compatible docs. Keep typed links and strict route validation.
-   Capture the build banner, output sizes and a generated type error for an invalid href. Disable
-   auto-upgrades and agent prompts as in the reviewed configuration.
-
-**Exit** — a clean checkout serves a minimal home with no feature packages. Lint, fresh generated
-types, unit checks and build pass. The owner can explain each changed default, how to reproduce the
-scaffold and which tests justify the compiler flags. Keep the reference branch locally.
-
-### 2. Build next-intl from the first request
-
-1. Add next-intl and define the locale union, English default, direction map and typed navigation.
-   Start with a single locale root page. Add the second catalog and typed English declarations.
-2. Trace Proxy, request config, the locale layout, metadata and URL prefixes. Compare explicit
-   Hebrew with English cookie and browser headers. Reject unsupported segments and handle missing
-   files.
-3. Compose a server-rendered header, localized home and language links. Keep the genuine URL,
-   repeated query keys and hash. Send only client-required messages through the provider. Verify
-   navigation with JavaScript disabled, cookies blocked and after history restoration.
-4. Add fallback merging and catalog parity checks. Test a missing key, a missing argument, code
-   within RTL text and a damaged catalog in a disposable build. Record the English fallback
-   behavior.
-
-**Exit** — direct visits, redirects, alternate links, metadata, initial language and direction match
-in English and Hebrew. The server renders the correct locale and the client hydrates without a
-flash. Use the [preferences examples](learning/preferences.md) for language precedence.
-
 ### 3. Establish accessible native controls
 
-1. Add one main landmark, a skip link, a header, a language navigation label and a visible heading.
-   Test the first Tab and the first Enter before implementing the menu.
-2. Build accessible native disclosure, field labels, buttons and a form with failures using static
-   samples. Associate an issue with its field. Make focus restoration predictable on close and
-   retry.
+1. Build a native sample form with labels, buttons and localized validation failures.
+2. Verify keyboard focus and screen-reader announcements from the skip link through the menu,
+   language links and form. Associate an issue with its field. Make focus restoration predictable on
+   close and retry.
 3. Check a screen reader, keyboard only, no scripts, 320 CSS pixels, 200% text and forced colors.
    Test Hebrew with English code, numbers and a narrow viewport. Measure the native baseline.
 
@@ -230,12 +133,9 @@ step.
 
 ### 5. Add browser preferences and providers
 
-1. Draw the first-paint path for language, theme, accessibility and operating system defaults. Use
-   the [storage rules](learning/preferences.md). Read browser choices on the server, normalize
-   unrecognized options and render document attributes before the client takes over.
-2. Add the provider only around actual consumers. Introduce text size, text spacing, contrast,
-   grayscale, the reading font, link highlighting, cursor and reduced motion. Add device theme and
-   reset.
+1. Apply the [storage rules](learning/preferences.md) to device theme and reset. Follow the existing
+   accessibility provider for normalized server defaults and first paint.
+2. Check theme changes alongside contrast, grayscale, text size, cursor and reduced motion.
 3. Test media subscriptions, delayed reads, a write the browser silently ignores, a simultaneous
    reset and history restoration. Keep a local choice usable when persistence fails.
 4. Compare reading the first snapshot with subscribing to an external store. Test two tabs and a
@@ -244,27 +144,23 @@ step.
 **Exit** — no preference flash on direct load. Reset works without rewriting the locale URL.
 Keyboard focus is stable and the motion fallback works on every interaction tested so far.
 
-### 6. Build error boundaries and learn forbidden
+### 6. Compare failure responses and access denial
 
-1. Implement localized missing pages and the global 404 for unmatched files. Reuse the layout with
-   children only. Verify Hebrew recovery for direct URLs and a missing static file.
-2. Introduce the local error screen, global document fallback and retry control. Isolate failures in
-   disposable fixtures for a page, a layout and missing translation labels. Test keyboard retry.
-3. Compare expected validation failures with exceptions, redirects and notFound. Check status before
+1. Compare expected validation failures with exceptions, redirects and notFound. Check status before
    and after a streaming boundary. Avoid leaking diagnostics into the browser.
-4. Run the [forbidden lab](learning/tasks.md#forbidden-lab) using synthetic identities. Check a
+2. Run the [forbidden lab](learning/tasks.md#forbidden-lab) using synthetic identities. Check a
    protected read and mutation, both locales, noindex and the status of early and streamed denial.
 
-**Exit** — verify 404, retry and fallback behavior. Record the 403 versus streamed 200 difference.
-Remove the denial route and experimental flag. Keep authorization at the data boundary.
+**Exit** — Record the 403 versus streamed 200 difference. Remove the denial route and experimental
+flag. Keep authorization at the data boundary.
 
 ### 7. Verify the production baseline
 
-1. Assemble the tested header policy, nonce forwarding and reporting receiver. Compare dev and
+1. Verify the header policy, nonce forwarding and reporting receiver behind Caddy. Compare dev and
    production and repeat an HTML 404 twice. Check proxy exceptions, logging and CSP. Keep the local
    exercise server on loopback with synthetic data until all release protections pass.
-2. Restore the test contracts from behavior. Recreate browser setup, HTTP fixtures and CI for the
-   new implementation. Test the generated build from an isolated copy without local secrets.
+2. Run the isolated browser suite on a clean checkout. Verify the CI browser matrix and compare it
+   with local Firefox and mobile coverage.
 3. Compare payload, time to interaction, keyboard path, manual screen-reader output and first paint
    with the native and reference builds. Use the same hardware and browser for comparable results.
 4. Record each API's version, stability, benefit, fallback and failure test. Use the nine framework
@@ -287,10 +183,12 @@ data.
 
 ### 9. Introduce storage and the first identity
 
-- For the first GitHub login, prove the inbox with purpose-specific mail. Email sign-in stays disabled.
-- Add Drizzle, node-postgres, migrations, server validation, local mail capture and worker. Create
-  users, social accounts, sessions, verifications, invitations, recovery codes, security and audit
-  history, rate limits and mail outbox. Start with a disposable invitation from the operator CLI.
+- For the first GitHub login, prove the inbox with purpose-specific mail. Email sign-in stays
+  disabled.
+- Configure Drizzle, add node-postgres, migrations, server validation, local mail capture and
+  worker. Create users, social accounts, sessions, verifications, invitations, recovery codes,
+  security and audit history, rate limits and mail outbox. Start with a disposable invitation from
+  the operator CLI.
 - Implement GitHub, registration checks, contact confirmation and first session. Use fake provider
   responses before live credentials. Offer recovery codes. Build sign-out and the protected task
   landing page before saving any private data.
@@ -299,7 +197,8 @@ data.
 
 ### 10. Save private tasks
 
-- Include ownership and the initial revision with the first task. Compare a retried creation with a new one.
+- Include ownership and the initial revision with the first task. Compare a retried creation with a
+  new one.
 - Add the [tasks table](03-database.md#tasks) and seed two owners. Replace samples with a scoped
   server read and a validated create action. Paginate with URL filters and a stable cursor.
 - Add detail links and a return path with filter and cursor. Separate loading, empty, inaccessible
@@ -382,8 +281,6 @@ both social IDs with email login disabled.
 
 | Milestone | Topics           | Evidence to keep                                                                       |
 | --------- | ---------------- | -------------------------------------------------------------------------------------- |
-| 1         | 1, 2, 9          | Generator diff, TypeScript probes, native build and Rust compiler comparison           |
-| 2         | 1, 2, 3, 7       | Prefix and cookie trace, client catalog bytes and RTL metadata                         |
 | 3         | 2, 5, 8          | Keyboard order, static HTML, text zoom and screen-reader notes                         |
 | 4         | 2, 5, 8, 9       | Native versus styled baseline, hydration and reduced motion                            |
 | 5         | 2, 4, 8          | Cookie snapshots, reset race, OS preferences and context updates                       |
@@ -400,9 +297,9 @@ both social IDs with email login disabled.
 | 16        | 1–9              | Production comparison, restore timing, experimental cleanup and release decision       |
 
 For each version-specific case in the
-[release exercises](02-technology-stack.md#release-exercises-by-minor-version), record its result on
-the milestone that owns that screen. Include motion in all affected navigation and interaction
-checks. Keep one implementation sequence.
+[release exercises](02-technology-stack.md#release-exercises-by-minor-version), report its result in
+the review for the screen that exercises it. Include motion in all affected navigation and
+interaction checks. Keep one implementation sequence.
 
 Apply each exercise where its screen first appears. The step numbers index topics across milestones.
 Record the installed version, release status, evidence and fallback in the milestone review. Follow
@@ -410,8 +307,7 @@ the [framework policy](02-technology-stack.md) when release notes and examples d
 
 ### 1. configuration, routing and Proxy
 
-The [scaffold config](../next.config.ts) is deliberately empty. Compare Proxy and locale routing
-with the reference when adding them again. Apply these targets at the relevant milestone.
+Trace locale routing through Proxy and match it to the navigation rules.
 
 - Keep [typed routes](https://nextjs.org/docs/app/api-reference/config/next-config-js/typedRoutes)
   and shared route names. Use `/en/tasks` and `/he/tasks` for the same list. An explicit URL wins
@@ -425,9 +321,7 @@ with the reference when adding them again. Apply these targets at the relevant m
   shell cannot know the next request's nonce. Keep the
   [prefetching exercise](learning/tasks.md#partial-prefetching).
 - Keep TypeScript handlers and
-  [Turbopack's default cache cleanup](https://nextjs.org/blog/next-16-5). At step 1.7 enable the experimental
-  [Rust compiler](https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopackRustReactCompiler)
-  with `reactCompiler: true` and `experimental.turbopackRustReactCompiler: true`. Test typed links then. Add localized 404 flags at milestone 6.
+  [Turbopack's default cache cleanup](https://nextjs.org/blog/next-16-5).
 
 Check direct visits in both languages, Hebrew direction, switching languages with a task filter,
 alternate links, OAuth callbacks without locale redirects, and fresh nonces on repeated 404s.
@@ -599,9 +493,10 @@ visible focus, reduced motion and reflow at 320 CSS pixels with enlarged text in
 
 ### 9. Bundle size and runtime performance
 
-After the first baseline, measure the Rust compiler. Use the [measurement procedure](skills.md#performance-review)
-for matching routes. Capture a new baseline for tasks with fixed synthetic data. Record the commit,
-versions, build options, browser, cache state and request order. Repeat in English and Hebrew.
+Measure compiler impact on interactive task screens. Use the
+[measurement procedure](skills.md#performance-review) for matching routes. Capture a new baseline
+for tasks with fixed synthetic data. Record the commit, versions, build options, browser, cache
+state and request order. Repeat in English and Hebrew.
 
 - Capture a whole-app [bundle snapshot](https://nextjs.org/docs/app/guides/package-bundling) and use
   `next-bundle-optimizer` in audit mode to trace changed imports. Count shared assets once. Measure
@@ -638,73 +533,3 @@ switches. Compare Enter, Exit and Update with shared elements. Try `addTransitio
 direction. Check focus, scroll, RTL, reduced motion and browsers without animation support in every
 flow. Keep feedback understandable without movement. Follow the
 [motion exercise](learning/tasks.md#motion).
-
-## Reset evidence
-
-### Scaffold
-
-The source template is the empty App Router project from the same patch as the comparison build.
-Run the matching [CLI](https://nextjs.org/docs/app/api-reference/cli/create-next-app) only in an
-empty disposable folder when reproducing this lesson. A normal checkout only needs `npm ci`.
-Do not rerun the generator on top of a repo with a skill lock and working rules.
-
-```sh
-npx create-next-app@16.5.3 next-starter --typescript --app --src-dir --use-npm --import-alias "@/*" --empty --no-tailwind --no-linter --no-react-compiler --no-cache-components --no-agents-md --no-agent-feedback --disable-git --skip-install --yes
-```
-
-- Used the generated root and layout, unmodified Next config and template TypeScript settings.
-  Next generated the environment declaration and route helpers. Root page props are omitted.
-  Runtime packages are Next.js 16.5.3, React 19.3.1 and React DOM 19.3.1.
-- Kept Node 26.15.1, npm policy, loopback binding, TS 7.1.2, current React and Node declarations,
-  Biome and the staged-file guard to preserve developer tooling. The scaffold uses the generated
-  strict baseline. The compiler flags, typed routes, declarations for catalogs and strictness probes
-  are later exercises. Keep builds and link checks in CI when replacing tooling.
-- The first nested build discovered the outer lock. A staging-only root override verified the
-  template in isolation. That override is absent from the active branch. A clean installation used
-  the freshly resolved lock. The old application dependencies are absent from it.
-- The local app serves `/`. Next dev reported no compilation or browser issues. A Chromium visit
-  showed one main containing the template greeting. React inspection showed the server layout and
-  home. The production build prerendered the root. These are smoke checks only.
-- For a first size comparison, loopback requests without compression returned 11,012 HTML bytes
-  at the reference `/en` and 4,759 at the empty template `/`. This difference includes removal
-  of the entire UI, locale and nonce setup. It does not measure a compiler speedup.
-- Reintroduce user-facing tests with each UI change. The original keyboard, catalog, HTTP, motion
-  and recovery matrix stays on the reference branch until corresponding screens exist.
-
-### Clean checkout
-
-A disposable export of the staged tree ran outside the repo with no private environment files, build
-output, skills or existing dependencies. `npm ci --offline --ignore-scripts` restored the lock from
-local cache. `npm run check` passed Biome, route generation, TypeScript and the staged-content test.
-`npm run build` prerendered the home. The single hook test covers repository tooling only.
-
-Production returned 200 for `/` with the template greeting inside `main` in the initial HTML, and 404
-for `/missing`, `/en`, `/he` and the retired session URL. Chromium showed the same greeting after
-hydration and reported no errors. These results are local to `rebuild/from-zero`. They describe the new
-scaffold. The earlier browser suite measures the comparison build at `49db100`.
-
-## Evidence checklist for the first review
-
-**Rebuild preparation.** The local reference is at 49db100. The owner chose the new build order. All
-21 pinned skill files are present. The two unpinned Better Auth guides are outside skill discovery.
-The owner requested the reset. The [walkthroughs](00-walkthroughs.md) cover the design review.
-
-### Reference app
-
-- [x] Save the stripped app and its documentation locally at `reference/stripped-starter`.
-- [x] Preserve the local error boundary edits and reference layout. The retired session endpoint
-      returns 404. The reference passed the build, 10 unit and catalog tests and 112 browser and
-      HTTP cases. These results belong only to the reference revision.
-- [x] Verify the retained skill pins against the installed local directories. Keep the roadmap and
-      learning plan on the working branch.
-- [x] Record an initial HTML measurement in [the scaffold evidence](#reset-evidence).
-- [ ] Compare screen-reader behavior manually when the first semantic controls return.
-
-### Rebuild
-
-- [x] Trace 0A–0E on paper, including conflict and rollback outcomes.
-- [x] Record the instruction to proceed to the clean scaffold after the review.
-- [x] Smoke-test the new root with type generation, lint, the hook test and browser inspection.
-- [x] Rehearse the locked installation, checks, production build and HTTP checks in isolation.
-- [ ] Complete the TypeScript probes, Biome review and compiler comparison before milestone 2.
-- [ ] Record the production accessibility review at milestone 7.

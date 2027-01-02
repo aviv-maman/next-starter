@@ -1,29 +1,41 @@
 # Architecture
 
-## Running scaffold
+## Running application
 
-Open [the root page](../src/app/page.tsx). Next.js renders the root Server Component through
-[the document layout](../src/app/layout.tsx). The layout owns the English language attribute and
-static metadata. The page consumes no props and imports no client dependencies. There is no Proxy,
-locale redirect, preference read, database access or application API. Next.js supplies its default
-missing-page behavior. The production build prerenders the home page.
+1. [Proxy](../src/proxy.ts) negotiates the language on `/` and respects explicit `/en` and `/he`
+   paths. On `/` the one-year [locale cookie](../src/i18n/routing.ts) wins over `Accept-Language`,
+   followed by English. Unprefixed pages redirect to a localized URL. Proxy forwards a fresh script
+   nonce and the URL language to the renderer. Missing files and API paths skip language
+   negotiation.
+2. [Request configuration](../src/i18n/request.ts) reads the locale from
+   [Next.js root parameters](https://nextjs.org/docs/app/api-reference/functions/next-root-params)
+   unless a server translation call supplies a locale. It selects a validated locale from the server
+   catalogs. English fallback fills missing Hebrew namespaces and labels before ICU formatting.
+   [Catalog checks](../tests/messages.test.ts) compare the source files before fallback. Invalid
+   JSON fails the build.
+3. The [document layout](../src/app/[locale]/layout.tsx) sets `lang` and `dir` and renders the
+   header. The [home page](../src/app/[locale]/page.tsx) translates its heading on the server. The
+   layout supplies the localized title template and applies validated
+   [accessibility preferences](../src/features/accessibility/preferences.ts) before paint.
+4. The layout passes only `Accessibility` and `Errors` to the client. Its translation provider
+   inherits [named formats](../src/i18n/formats.ts), the UTC default and an initial timestamp from
+   the request configuration. The timestamp is a snapshot. [Providers](../src/app/providers.tsx)
+   stays on the server. The nested [error provider](../src/i18n/intl-error-provider.tsx) creates the
+   two callbacks on the client because functions cannot cross this boundary as ordinary props.
+5. The [language links](../src/i18n/language-switcher.tsx) work without JavaScript and keep repeated
+   query values. After hydration the [hash hook](../src/hooks/use-url-hash.ts) also preserves
+   fragments, which browsers omit from HTTP requests.
 
-The remaining sections specify the target. Compare the earlier version on `reference/stripped-starter`
-when learning the following flow. Introduce it in [roadmap order](09-roadmap.md#milestones).
+## Document recovery
 
-## Bilingual request flow for milestones 2 to 7
-
-1. Proxy selects the URL prefix and forwards the path language for global error recovery. An
-   explicit prefix wins over language preference, browser settings and English fallback. Use the
-   supported route list for pages. Leave static files and API paths outside language redirects.
-2. The next-intl request configuration validates the root language and imports the matching catalog.
-   Fill missing translations from English before formatting. Keep shared recovery labels small.
-3. The locale layout renders language and direction. Start with server-translated copy. Introduce
-   the language switcher with repeated query keys and fragment preservation. The skip link, menu
-   and document attributes arrive at their own milestone. Limit client catalogs to their consumers.
-4. Recover from a route failure using the nearest provider. A document-level failure can happen before
-   that provider exists. Use plain shared labels with a safe default. A global missing page can call
-   the children-only root layout. Check focus and script nonces on each fallback.
+A [page failure](../src/app/[locale]/error.tsx) uses the provider. A
+[root failure](../src/app/global-error.tsx) reads
+[recovery labels](../src/i18n/recovery-messages.ts) using the URL prefix and can retry without a
+working translator. [Error handling](../src/i18n/error-handling.ts) logs only the locale and error
+code. If translation still fails after English fallback, development displays the translation path
+and production displays the localized failure label. The
+[global 404](../src/app/global-not-found.tsx) reuses the document layout and
+[localized missing page](../src/app/[locale]/not-found.tsx).
 
 ## Target application
 

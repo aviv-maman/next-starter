@@ -8,11 +8,12 @@ This branch stays local for learning. Review release requirements with [delivery
 
 ## Target hosting
 
-Introduce Caddy in milestone 7. Terminate HTTPS there and pass only trusted forwarding information
-to a loopback Node listener on port 3000. Keep each response and its matching assets on the same
-build. Verify streaming, forwarded protocol handling, fresh nonces and localized 404s. Do not log
-addresses, full paths or headers. Retain the previous release as a full rollback artifact.
-Activate mail and migration operations in the private milestones below.
+Verify the [Caddy configuration](../deployment/Caddyfile) in milestone 7. Terminate HTTPS there and
+pass only trusted forwarding information to a loopback Node listener on port 3000. Keep each
+response and its matching assets on the same build. Verify streaming, forwarded protocol handling,
+fresh nonces and localized 404s. Do not log addresses, full paths or headers. Retain the previous
+release as a full rollback artifact. Activate mail and migration operations in the private
+milestones below.
 
 ## Release rehearsal
 

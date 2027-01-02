@@ -1,0 +1,9 @@
+{
+  "Common": {
+    "appName": "Next.js starter"
+  },
+  "Errors": {
+    "failed": "Something went wrong",
+    "retry": "Try again"
+  }
+}

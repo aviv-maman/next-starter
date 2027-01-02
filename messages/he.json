@@ -1,0 +1,28 @@
+{
+  "Accessibility": {
+    "defaults": "הגדרות הנגישות במצב ברירת המחדל.",
+    "grayscale": "גווני אפור",
+    "highContrast": "ניגודיות גבוהה",
+    "highlightLinks": "הדגש קישורים",
+    "javascript": "הפעל JavaScript כדי לשנות את הגדרות הנגישות שלך.",
+    "largeCursor": "סמן גדול",
+    "readableFont": "השתמש בגופן ללא תגים",
+    "reducedMotion": "הפחת תנועה באתר זה",
+    "reset": "אפס את הגדרות הנגישות",
+    "skip": "דלג לתוכן הראשי",
+    "textSize": "גודל הטקסט",
+    "textSpacing": "הגדל את המרווחים בטקסט",
+    "title": "נגישות"
+  },
+  "Home": {
+    "description": "ערוך את <code>src/app/[locale]/page.tsx</code> כדי לשנות את הדף הזה. הטקסט בעברית נמצא בקובץ <code>messages/he.json</code>."
+  },
+  "Language": {
+    "label": "שפה"
+  },
+  "NotFound": {
+    "back": "עבור לדף הבית",
+    "missing": "הדף לא נמצא",
+    "missingDetail": "בדוק את הכתובת או חזור לדף הבית."
+  }
+}

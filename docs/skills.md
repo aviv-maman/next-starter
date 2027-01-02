@@ -2,14 +2,11 @@
 
 Skills are optional development guidance. The application, tests and CI work without them.
 
-## During the fresh start
+## Project pins
 
-Keep the 21 project skill pins and the installed directories at `.agents/skills/`. The application
-generator must use a separate empty directory. Preserve `skills-lock.json` byte for byte and keep
-the restored guidance out of Git. When comparing an updated CLI, inspect its suggested skills before
-accepting anything. The [roadmap](09-roadmap.md#foundation-contract) controls the build order. The
-two Better Auth skills belonged to the old implementation. They are excluded from the lock. For
-account design use the [identity contract](04-authentication.md) and the security skill.
+Keep the 21 skill pins in [the lockfile](../skills-lock.json) under version control. Git ignores the
+installed files in `.agents/skills/`. Preserve local changes when restoring skills. For account
+design, follow the [identity contract](04-authentication.md) and the security skill.
 
 ## Restore
 
@@ -73,16 +70,15 @@ for permission before running suggested installers, codemods or changing tool se
 
 ## Runtime verification
 
-For the empty scaffold, open the local root and compare its HTML with the browser result. Later,
-start with the relevant browser flow. Use `next-dev-loop` with the installed tools against an
-authorized local `next dev` server. Use an isolated browser context and synthetic data only. Keep
-credentials out of recordings.
+Compare the initial HTML at `/en` and `/he` with each rendered page. Use `next-dev-loop` with the
+installed tools against an authorized local `next dev` server. Use an isolated browser context and
+synthetic data only. Keep credentials out of recordings.
 
 - **Does the route compile?** With Turbopack, use the [Next.js MCP tools][mcp] at `/_next/mcp`. Use
   `compile_route` for one route or `get_compilation_issues` across the project. These checks can run
   without loading a page.
 - **Does the interaction work?** Reproduce the change in the browser and check the visible result.
-  Check the greeting in the main landmark. At milestone 2, verify the URL, direction and focus. Compare console
+  Check the main heading, skip link, URL, language, direction and keyboard focus. Compare console
   and network activity with server errors if the result is unexpected.
 - **Why did the UI update or stall?** Use [React inspection][react] in `agent-browser` to trace
   which components rendered after a preference change or which Suspense boundary is still waiting.
@@ -96,10 +92,10 @@ Keep the [production build and regression checks](05-delivery.md#verification) f
 
 Use the root page as the control. The bilingual cases below begin after locale setup.
 
-At milestone 7, create a baseline for the public home, Hebrew navigation, recovery and global 404. Use a local
-production build with a fresh profile. Record the commit, package versions, browser, device,
-throttling, locale and cold or warm cache. Repeat five runs and compare medians and the slowest
-observation. Keep browser logs and build reports local.
+At milestone 7, create a baseline for the public home, Hebrew navigation, recovery and global 404.
+Use a local production build with a fresh profile. Record the commit, package versions, browser,
+device, throttling, locale and cold or warm cache. Repeat five runs and compare medians and the
+slowest observation. Keep browser logs and build reports local.
 
 1. Count script bytes, RSC requests and bytes, HTML transfer and time to first usable interaction.
    Measure shared chunks only once per navigation. Record what was prefetched.

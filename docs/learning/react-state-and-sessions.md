@@ -1,8 +1,8 @@
 # React state and session changes
 
-## Study the header on the reference branch
+## Study the bilingual header
 
-Use the saved branch until milestone 5. Read the locale layout, the provider composition and the accessibility feature. Draw a line from the
+Read the locale layout, the provider composition and the accessibility feature. Draw a line from the
 validated request cookie to the HTML attributes and initial provider value. Compare the server
 response with the hydrated page. Disable JavaScript and verify that the initial choice is visible.
 Then enable it and change text size. Inspect the DOM, the stored cookie and another tab separately.
@@ -15,7 +15,7 @@ Then enable it and change text size. Inspect the DOM, the stored cookie and anot
 - A notification about a cookie is a prompt to reread storage. Delay the read, change the menu again
   and resolve the old result. The newer choice should win. Repeat with storage access denied.
 - The URL owns the fragment and search keys. Check repeated values and a hash replaced just before
-  choosing the other language. Verify an ordinary anchor still works without JavaScript.
+  choosing the other language. With JavaScript disabled, visit both locale URLs directly.
 
 ## Apply this to sessions later
 

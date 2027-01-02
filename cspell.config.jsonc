@@ -12,7 +12,10 @@
   ],
   "language": "en-US",
   "overrides": [
-    { "filename": "tests/e2e/not-found.spec.ts", "words": ["domcontentloaded"] },
+    {
+      "filename": "tests/e2e/not-found.spec.ts",
+      "words": ["domcontentloaded"]
+    },
     {
       "filename": "tests/env.ts",
       "words": ["LOCALAPPDATA", "PATHEXT", "SYSTEMROOT", "WINDIR"]
@@ -20,5 +23,5 @@
   ],
   "useGitignore": true,
   "version": "0.2",
-  "words": ["conninfo", "geolocation", "nosniff", "passwordless", "unconfigured"]
+  "words": ["Astryx", "geolocation", "grayscale", "nosniff", "TOTP", "turbopack"]
 }

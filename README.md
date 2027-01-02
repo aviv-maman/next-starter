@@ -1,8 +1,8 @@
 # Next.js starter
 
-This is the empty TypeScript App Router template generated with `create-next-app@16.5.3`.
-The only page is [the home page](src/app/page.tsx). It renders “Hello world!” using
-[the HTML layout](src/app/layout.tsx). There are no required services or application settings.
+The [home page](src/app/[locale]/page.tsx) renders in English at `/en` and Hebrew at `/he`. The
+[document layout](src/app/[locale]/layout.tsx) sets the language and text direction on the server.
+You can run both pages without external services or application settings.
 
 ## Run locally
 
@@ -15,15 +15,13 @@ npm run dev
 ```
 
 Open [the home page](http://127.0.0.1:3000/). For a production build stop development, run
-`npm run build` and then `npm start`. Run `npm run check` for lint, generated routes, TypeScript
-and the Git hook regression test.
+`npm run build` and then `npm start`. Run `npm run check` for lint, generated routes, TypeScript and
+unit tests. Run `npm run test:e2e` with Chromium, WebKit and Firefox installed to check the
+bilingual header, keyboard controls, saved preferences, error recovery and response headers.
 
-## Continue the rebuild
+## Explore the starter
 
-Start at [Resume here](docs/09-roadmap.md#resume-here). The next lesson covers TypeScript and generated
-Next.js props. Internationalization, accessible controls, styling and providers follow in separate
-milestones. [The docs guide](docs/README.md) links the five design examples, architecture and database.
-
-The old bilingual app is saved locally on `reference/stripped-starter` at `49db100`.
-Use `git show reference/stripped-starter:next.config.ts` to compare a file without switching branches.
-Keep [the project skill lock](skills-lock.json) and the ignored local skill directories intact.
+Start with [the request flow](docs/01-architecture.md) and
+[the verification guide](docs/05-delivery.md). The [roadmap](docs/09-roadmap.md#resume-here) covers
+the remaining work on the private to-do app. The [documentation index](docs/README.md) links the
+walkthroughs and design contracts.

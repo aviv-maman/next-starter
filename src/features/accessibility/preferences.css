@@ -1,0 +1,127 @@
+html[data-a11y-size="125"] {
+  font-size: 125%;
+}
+
+html[data-a11y-size="150"] {
+  font-size: 150%;
+}
+
+html[data-a11y-size="200"] {
+  font-size: 200%;
+}
+
+html:not([data-a11y-size="100"])[data-a11y-size] :is(button, input, select, textarea) {
+  font-size: inherit;
+}
+
+html[data-a11y-options~="readableFont"] :is(body, button, input, select, textarea, code, pre) {
+  font-family: system-ui, sans-serif;
+}
+
+html[data-a11y-options~="textSpacing"] * {
+  line-height: 1.5;
+  letter-spacing: 0.12em;
+  word-spacing: 0.16em;
+}
+
+html[data-a11y-options~="textSpacing"] p {
+  margin-block-end: 2em;
+}
+
+html:is(
+  [data-a11y-size]:not([data-a11y-size="100"]),
+  [data-a11y-options]:not([data-a11y-options=""])
+) {
+  overflow-wrap: anywhere;
+
+  fieldset {
+    min-inline-size: 0;
+  }
+
+  :is(button, input, select, textarea) {
+    box-sizing: border-box;
+    max-inline-size: 100%;
+  }
+}
+
+html[data-a11y-options~="highlightLinks"] a[href] {
+  font-weight: bold;
+  text-decoration: underline double;
+}
+
+@media (prefers-contrast: more) {
+  :is(button, input, select, textarea, fieldset) {
+    border: 2px solid currentColor;
+  }
+
+  a[href] {
+    text-decoration-thickness: 0.15em;
+  }
+
+  :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 2px;
+  }
+}
+
+@media not (forced-colors: active) {
+  html[data-a11y-options~="highContrast"] {
+    color-scheme: light;
+    background-color: white;
+    color: black;
+    accent-color: black;
+
+    a[href] {
+      color: navy;
+    }
+
+    :is(button, input, select, textarea) {
+      border: 2px solid black;
+      background-color: white;
+      color: black;
+    }
+
+    :focus-visible {
+      outline: 3px solid black;
+      outline-offset: 2px;
+    }
+  }
+
+  html[data-a11y-options~="grayscale"] {
+    filter: grayscale(1);
+  }
+
+  html[data-a11y-options~="highlightLinks"] a[href] {
+    background-color: yellow;
+    color: black;
+  }
+}
+
+@media (any-pointer: fine) {
+  html[data-a11y-options~="largeCursor"],
+  html[data-a11y-options~="largeCursor"] :is(a, button, summary, label, select, input, textarea) {
+    cursor:
+      url("./cursor.svg") 2 2,
+      auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  :root *,
+  :root *::before,
+  :root *::after {
+    animation: none;
+    transition: none;
+    scroll-behavior: auto;
+  }
+}
+
+html[data-a11y-options~="reducedMotion"],
+html[data-a11y-options~="reducedMotion"] *,
+html[data-a11y-options~="reducedMotion"] *::before,
+html[data-a11y-options~="reducedMotion"] *::after {
+  animation: none;
+  transition: none;
+  scroll-behavior: auto;
+}

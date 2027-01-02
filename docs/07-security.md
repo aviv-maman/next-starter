@@ -2,18 +2,20 @@
 
 ## Current public surface
 
-The generated root reads no form fields, cookies or application database. Framework defaults apply.
-Use the development server on loopback and synthetic data only. Add request-specific script nonces,
-report-only tests, sanitized logging and proxy trust rules in milestone 7 before deployment.
-The application-specific Caddy and CSP settings from the reference are absent here.
+The public layout reads language and accessibility preferences without an application database.
+[Proxy](../src/proxy.ts) forwards a per-request script nonce.
+[Response headers](../src/lib/security-headers.ts) apply across the app. The
+[report receiver](../src/app/api/csp-report/route.ts) returns 404 while report-only mode is
+disabled. Test with synthetic reports. Keep the app on loopback until the forwarding headers and
+HTTPS policy are verified behind Caddy.
 
 ### Production header contract
 
 Apply per-request script nonces to rendered HTML including missing pages. Forward the policy to the
 renderer so it can nonce the right scripts. Block framing, unsafe base URLs, object sources and
 untrusted form targets. Suppress sensitive request logging and bound CSP reports to 16 KiB. Keep
-reporting off until the handler and sanitized diagnostics are verified with synthetic reports.
-See the [Next.js CSP guide](https://nextjs.org/docs/app/guides/content-security-policy).
+reporting off until the handler and sanitized diagnostics are verified with synthetic reports. See
+the [Next.js CSP guide](https://nextjs.org/docs/app/guides/content-security-policy).
 
 ## Planned private operations
 

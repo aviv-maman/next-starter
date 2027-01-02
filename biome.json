@@ -1,32 +1,284 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
-  "vcs": {
-    "enabled": true,
-    "clientKind": "git",
-    "useIgnoreFile": true
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": {
+          "level": "on",
+          "options": {
+            "groups": [
+              "server-only",
+              ":NODE:",
+              ["react", "react/**", "react-dom", "react-dom/**", "!:STYLE:"],
+              ["next", "next/**", "!:STYLE:"],
+              [":PACKAGE:", "!:STYLE:"],
+              [":ALIAS:", "!:STYLE:"],
+              [":PATH:", "!:STYLE:"],
+              ":STYLE:"
+            ],
+            "identifierOrder": "natural",
+            "sortBareImports": true
+          }
+        },
+        "useSortedAttributes": {
+          "level": "on",
+          "options": {
+            "sortFirst": ["key", "ref"],
+            "sortOrder": "natural"
+          }
+        },
+        "useSortedInterfaceMembers": "off",
+        "useSortedPackageJson": "on",
+        "useSortedProperties": "off"
+      }
+    }
+  },
+  "css": {
+    "formatter": {
+      "quoteStyle": "double"
+    }
   },
   "files": {
-    "includes": [
-      "**",
-      "!!node_modules",
-      "!!.next",
-      "!!.agents",
-      "!!.tmp",
-      "!!package-lock.json",
-      "!!AGENTS.md",
-      "!!next-env.d.ts",
-      "!!skills-lock.json"
-    ]
+    "ignoreUnknown": false,
+    "includes": ["**", "!!.tmp", "!!package-lock.json", "!!AGENTS.md", "!!messages/*.d.json.ts"]
   },
   "formatter": {
     "indentStyle": "space",
+    "indentWidth": 2,
+    "lineEnding": "lf",
     "lineWidth": 100
   },
+  "javascript": {
+    "formatter": {
+      "arrowParentheses": "always",
+      "bracketSameLine": false,
+      "bracketSpacing": true,
+      "jsxQuoteStyle": "double",
+      "quoteStyle": "double",
+      "semicolons": "always",
+      "trailingCommas": "all"
+    }
+  },
+  "json": {
+    "formatter": {
+      "indentWidth": 2,
+      "trailingCommas": "none"
+    }
+  },
   "linter": {
+    "domains": {
+      "next": "recommended",
+      "playwright": "recommended",
+      "react": "recommended"
+    },
     "rules": {
+      "a11y": {
+        "preset": "recommended"
+      },
+      "correctness": {
+        "noPrivateImports": "error",
+        "noUndeclaredDependencies": "error",
+        "noUnresolvedImports": "error",
+        "noUnusedFunctionParameters": "error",
+        "noUnusedImports": "error",
+        "noUnusedVariables": "error",
+        "useExhaustiveDependencies": "error",
+        "useHookAtTopLevel": "error"
+      },
+      "preset": "recommended",
       "style": {
-        "useTemplate": "info"
+        "noNonNullAssertion": "error",
+        "useExportType": "error",
+        "useImportsFirst": "error",
+        "useImportType": "error"
+      },
+      "suspicious": {
+        "noConsole": "error",
+        "noDebugger": "error",
+        "noExplicitAny": "error",
+        "noImportCycles": "error"
       }
     }
+  },
+  "markdown": {
+    "formatter": {
+      "enabled": true,
+      "formatEmbeds": true,
+      "lineWidth": 100,
+      "proseWrap": "always"
+    },
+    "linter": {
+      "enabled": true
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.md"],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "useConsistentHeadingLevel": "error",
+            "useFencedCodeLanguage": "error"
+          },
+          "preset": "none"
+        }
+      }
+    },
+    {
+      "includes": [
+        "src/**/*.{ts,tsx,mts}",
+        "scripts/**/*.{ts,mts}",
+        "!**/*.test.ts",
+        "!**/*.test.tsx",
+        "!**/*.spec.ts",
+        "!**/*.spec.tsx",
+        "!**/*.d.ts"
+      ],
+      "linter": {
+        "rules": {
+          "nursery": {
+            "useExplicitReturnType": {
+              "level": "error",
+              "options": {
+                "allowExpressions": true
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/**/*.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useConsistentTypeDefinitions": {
+              "level": "error",
+              "options": {
+                "style": "type"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "assist": {
+        "actions": {
+          "source": {
+            "useSortedKeys": {
+              "level": "on",
+              "options": {
+                "groupByNesting": false,
+                "sortOrder": "natural"
+              }
+            }
+          }
+        }
+      },
+      "includes": ["**/*.{json,jsonc,ts,tsx,mts,cts}"]
+    },
+    {
+      "assist": {
+        "actions": {
+          "source": {
+            "useSortedKeys": "off"
+          }
+        }
+      },
+      "includes": ["**/package.json"]
+    },
+    {
+      "includes": ["src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useComponentExportOnlyModules": "error"
+          },
+          "suspicious": {
+            "noConsole": {
+              "level": "error",
+              "options": {
+                "allow": ["warn", "error"]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/app/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "useComponentExportOnlyModules": {
+              "level": "error",
+              "options": {
+                "allowExportNames": [
+                  "metadata",
+                  "generateMetadata",
+                  "viewport",
+                  "generateViewport",
+                  "generateStaticParams",
+                  "dynamic",
+                  "dynamicParams",
+                  "revalidate",
+                  "fetchCache",
+                  "runtime",
+                  "preferredRegion",
+                  "maxDuration"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/features/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/app", "@/app/**", "**/../app", "**/../app/**"],
+                    "message": "Keep features independent of routes."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/{components,lib,i18n}/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@/features", "@/features/**", "**/../features", "**/../features/**"],
+                    "message": "Keep shared code independent of features."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "vcs": {
+    "clientKind": "git",
+    "defaultBranch": "main",
+    "enabled": true,
+    "useIgnoreFile": true
   }
 }

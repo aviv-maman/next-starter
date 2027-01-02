@@ -1,7 +1,8 @@
 # Starter working rules
 
 - For starter work, [resume from the roadmap](docs/09-roadmap.md#resume-here). Discuss the current
-  step before coding. Record decisions, checks and the next action there before ending the session.
+  step before coding. Keep only remaining work and the next action in the roadmap. Save decisions in
+  the owning guide and report checks in the review.
 - At the [foundation steps](docs/09-roadmap.md#foundation-contract), preserve the local skills and
   their lockfile. Introduce the next feature only when its roadmap step starts.
 - Keep it simple. Use existing tools and add tests only for meaningful risks or regressions.

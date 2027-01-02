@@ -16,11 +16,21 @@ manager.
 Use [the release exercises](#release-exercises-by-minor-version) for a use case and evidence per
 version.
 
-The [generated configuration](../next.config.ts) is the plain measurement control. Check the
-[roadmap](09-roadmap.md) for the order of opt-ins. Add routing types and the Rust compiler after the
-initial configuration lesson. Bring global missing-page support back with the recovery fixtures.
-Keep cache and prefetch variants in separate learning builds. See the
-[forbidden exercise](learning/tasks.md) for the experimental route boundary.
+[next.config.ts](../next.config.ts) enables `typedRoutes` for links and experimental
+`strictRouteTypes` for page contracts. The
+[Rust React Compiler](https://nextjs.org/docs/app/api-reference/config/next-config-js/turbopackRustReactCompiler)
+requires Turbopack and both `reactCompiler` and `experimental.turbopackRustReactCompiler`. Keep
+upgrade reminders scoped to security and feedback prompts disabled.
+
+On Next.js 16.5.3, the plain and configured production builds both prerendered `/` and
+`/_not-found`. Both produced 571,291 bytes of JavaScript in `.next/static/chunks` and 8,810 in
+`.next/server/app`. These are raw file totals for the empty scaffold. The configured banner listed
+`strictRouteTypes` and `turbopackRustReactCompiler`. A disposable `Link` rejected `/missing`
+(TS2322) and accepted `/`. Compare again with interactive components.
+
+The experimental `globalNotFound` flag provides a localized document for unmatched paths. Keep cache
+and prefetch variants in separate learning builds. See the [forbidden exercise](learning/tasks.md)
+for the experimental route boundary.
 
 ## Coding conventions
 
@@ -86,28 +96,30 @@ operation. Never convert a redirect into a generic save failure.
 
 ## Dependencies
 
-Only React, React DOM and Next.js are direct runtime dependencies in the scaffold.
-Validate each new direct dependency against the step that introduces it. Keep PostgreSQL, email,
-validation, the UI library and authentication exercises out of the public foundation. Never import
-from internal framework declarations to avoid a small local type.
+Use [package.json](../package.json) for the selected dependencies. Use `next-intl` for localization,
+`server-only` at server boundaries and Zod for runtime settings. Planned dependencies include
+Drizzle ORM and Kit for storage and migrations, and Nodemailer for delivery. Use Playwright with
+`@axe-core/playwright` for browser and accessibility checks. Never import from internal framework
+declarations to avoid a small local type.
 
 ## Foundation review examples
 
-The [root layout](../src/app/layout.tsx) uses generated `LayoutProps<"/">`. The
-[empty page](../src/app/page.tsx) needs no route data, so it omits the parameter. When dynamic
-route input arrives, use the project's `PageProps` convention. The remaining examples describe the
-planned localized app. Inspect the public framework types again before building those boundaries.
+The [root layout](../src/app/[locale]/layout.tsx) accepts `children` for reuse by the global 404.
+The [request configuration](../src/i18n/request.ts) validates the locale. Use generated `PageProps`
+when a page needs route parameters. The English [catalog](../messages/en.json) supplies message
+types through [next-intl augmentation](../src/i18n/types.d.ts). The same declaration checks
+[format names](../src/i18n/formats.ts). Use `utcTimestamp` when a timestamp must stay in UTC
+regardless of the display time zone.
 
-In the bilingual reference, the global 404 calls the root layout directly with only `children`. Keep its props limited to
-`children`. A layout that reads route parameters or named slots can use the global
-[`LayoutProps`](https://nextjs.org/docs/app/api-reference/file-conventions/layout) helper. For the
-error boundary use the localized retry control in both route and global files. The
+For the error boundary use the localized retry control in both route and global files. The
 [error contract](https://nextjs.org/docs/app/api-reference/file-conventions/error) is a thrown value
 and recovery callback. Type unknown values safely and declare the callback the component uses. Keep
 the unused error property in the public signature without destructuring it.
 
-The template starts with strict TypeScript. Exercise noUnusedLocals independently in step 1.5.
-Biome remains the staged formatting and lint gate. Verify the generated route types after a clean install.
+[tsconfig.json](../tsconfig.json) uses the saved ES2026 configuration with `strict`,
+`exactOptionalPropertyTypes` and `noUncheckedIndexedAccess`. Run `npm run typecheck` to generate
+route types before checking the project. Biome remains the staged formatting and lint gate. Verify
+the generated route types after a clean install.
 
 ## Release exercises by minor version
 
@@ -122,7 +134,7 @@ defines which screen owns each exercise. No dependency changes are needed for th
 | [19.3](https://react.dev/blog/2026/09/09/react-19-3)           | Combine transitions, Fragment refs and a browser-only time-zone suggestion.                                                    | Restore focus with a Fragment handle and compare device suggestion with explicit account choice. |
 | [16.0](https://nextjs.org/blog/next-16)                        | Trace a localized visit through Proxy and async request APIs. Compare tag expiry and stale reads on the sample help text.      | Correct alternate links and immediate versus eventual consistency.                               |
 | [16.1](https://nextjs.org/blog/next-16-1)                      | Measure first and second development builds and inspect one heavy client import with the Turbopack analyzer.                   | Separate persisted build state from browser caching.                                             |
-| [16.2](https://nextjs.org/blog/next-16-2)                      | Inspect a deliberate hydration mismatch in a fixture and trace one action using synthetic input.                               | Fix the mismatched snapshot and leave application request logging disabled.                      |
+| [16.2](https://nextjs.org/blog/next-16-2)                      | Inspect a deliberate hydration mismatch in a fixture and trace one action using synthetic input.                               | Fix the mismatched snapshot and verify that development logs contain only synthetic inputs.      |
 | [16.3](https://nextjs.org/blog/next-16-3)                      | Inspect the root locale, DevTools navigation timeline, route errors and experimental Rust compilation.                         | Identify the exact boundary that delays usable controls and compare compiler output.             |
 | [16.4](https://nextjs.org/blog/next-16-4)                      | Measure lazy server HMR and the shared runtime with a small editor import.                                                     | Distinguish dev refresh cost from production transfer.                                           |
 | [16.5](https://nextjs.org/blog/next-16-5)                      | Compare default Link behavior with `prefetch="navigation"`, build-time bundle reports and Request Insights on the sample list. | Record request count before activation, link-to-content time and bytes. Keep traces local.       |

@@ -1,8 +1,7 @@
-# Before the scaffold
+# Five acceptance walkthroughs
 
-These are paper walkthroughs of the future app. They define observable examples for later
-PostgreSQL and browser tests. They grant no real account access. The owner asked to complete the
-review independently and reach the reset. Extra implementation details remain documented defaults.
+These examples describe the planned private to-do app. Use the expected outcomes to write PostgreSQL
+and browser tests as each feature is implemented.
 
 Use [the architecture](01-architecture.md), [tables](03-database.md) and
 [identity rules](04-authentication.md) as the contracts. Read each example once as the person using
@@ -23,13 +22,13 @@ application does not turn inbox sign-in on just because the address was verified
 | Return next week | Use the same provider subject to identify the same person. Check current eligibility and the enrolled factor before issuing a new session.                                                                                                                | A returning user consumes no invitation. A new provider email cannot silently change the saved contact.      |
 
 **Second tab.** Submit the two confirmations concurrently. One transaction commits. The second
-rechecks the invitation and proof after waiting, returns a restart message and issues no cookie.
-A losing tab cannot erase a valid cookie set by the winner. Count one account, one provider
-identity and one invitation redemption. If the first insert fails, roll back the redemption and
-completion proof. Already spent provider state stays spent. The queued mail worker runs after commit.
+rechecks the invitation and proof after waiting, returns a restart message and issues no cookie. A
+losing tab cannot erase a valid cookie set by the winner. Count one account, one provider identity
+and one invitation redemption. If the first insert fails, roll back the redemption and completion
+proof. Already spent provider state stays spent. The queued mail worker runs after commit.
 
-**Design consequence.** GitHub is the first provider. Milestone 9 requires inbox confirmation,
-a worker, outbox and throttling. Milestone 12 adds email as an independent login choice.
+**Design consequence.** GitHub is the first provider. Milestone 9 requires inbox confirmation, a
+worker, outbox and throttling. Milestone 12 adds email as an independent login choice.
 
 ## 0B. First private task and a repeated submit
 
@@ -43,16 +42,16 @@ session. Dana types “Buy milk” and submits twice after the first response di
    ID conflicts. Another intentional creation with the same text has a fresh ID.
 3. Refresh the owner-scoped list after commit. Use the stable order from the task index and return a
    new creation ID. Dana reloads and sees one saved task. The list and counter agree.
-4. Lee visits the detail URL and sees the same result as an unknown task. Lee's list is empty.
-   A tab that rendered under Dana and now sends Lee's cookie cannot save the pending form.
+4. Lee visits the detail URL and sees the same result as an unknown task. Lee's list is empty. A tab
+   that rendered under Dana and now sends Lee's cookie cannot save the pending form.
 
 **Acceptance** — reload both lists, inspect the owner and count, then repeat with a failed insert.
 No partial task appears on failure. Test a lost response separately from a rejected write.
 
 ## 0C. Two edits at revision 3
 
-Dana opens the same task in two tabs. A edits the title to “Buy milk and bread”. B changes it
-to “Buy oat milk”. Both submit against revision 3.
+Dana opens the same task in two tabs. A edits the title to “Buy milk and bread”. B changes it to
+“Buy oat milk”. Both submit against revision 3.
 
 1. A commits the owner-scoped update and receives revision 4. B's conditional update matches zero
    rows. Read the latest safe version for the same owner. Preserve B's unsaved text and focus.
@@ -67,9 +66,9 @@ active filter, announcements and RTL while the row moves out of view.
 
 ## 0D. Contact ownership changes during verification
 
-Dana has two linked providers and email login disabled. She proves fresh identity and confirms
-the original inbox followed by the destination. Preserve both subjects and her disabled preference.
-The original session must still belong to Dana when she commits the change.
+Dana has two linked providers and email login disabled. She proves fresh identity and confirms the
+original inbox followed by the destination. Preserve both subjects and her disabled preference. The
+original session must still belong to Dana when she commits the change.
 
 | Timing                                                            | Expected outcome                                                                                                      |
 | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -97,12 +96,13 @@ Dana has two linked providers, an enrolled authenticator and one private task.
   without reading tasks, overriding identity checks or bypassing another person's second factor.
 - **Deletion.** Require fresh authentication, the enrolled factor and explicit confirmation. Recheck
   the same session. Delete the owner and private data, invalidate pending requests and queue the
-  independent deletion receipt. An operator must preserve the final active administrator.
-  Clear the cookie only after commit. A failed write leaves the account usable.
+  independent deletion receipt. An operator must preserve the final active administrator. Clear the
+  cookie only after commit. A failed write leaves the account usable.
 
 **Acceptance** — verify each code can be redeemed once. Inspect task, method, session, preference,
-factor and personal event removal. Check the [retention rules](03-database.md) against the independent
-audit history and the bounded deletion receipt. Signing in later cannot revive a deleted list.
+factor and personal event removal. Check the [retention rules](03-database.md) against the
+independent audit history and the bounded deletion receipt. Signing in later cannot revive a deleted
+list.
 
 ## Outcome
 

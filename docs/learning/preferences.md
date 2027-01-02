@@ -2,7 +2,8 @@
 
 ## Which setting goes where
 
-All rows describe the target. The saved comparison build implements the locale and accessibility rows. A transient preview uses local React state and an explicit Save or Cancel.
+All rows describe the target. The saved comparison build implements the locale and accessibility
+rows. A transient preview uses local React state and an explicit Save or Cancel.
 
 | Setting                           | Source of truth                                                | Test                                                                                                             |
 | --------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -10,7 +11,7 @@ All rows describe the target. The saved comparison build implements the locale a
 | Remembered language               | next-intl cookie for one year                                  | Opening the bare root after switching remembers the language.                                                    |
 | Accessibility                     | Browser cookie plus system signals                             | A direct visit renders known settings without scripts.                                                           |
 | Theme                             | Browser cookie for Light or Dark. System deletes the override. | Change system theme, then reload with scripting disabled.                                                        |
-| Task filter, cursor, admin search | URL                                                            | Back restores the result and the language link retains repeated parameters.                                      |
+| Task filter, cursor, admin search | URL                                                            | Back restores the result and the language links retain repeated parameters.                                      |
 | Communication language            | Account                                                        | A queued alert uses the language captured for the recipient even after logout.                                   |
 | Time zone and date style          | Account                                                        | Render an instant either side of a daylight-saving boundary. Use a localized UTC fallback.                       |
 | Week start, currency and units    | Account                                                        | Preview a week, a fixed amount and a distance across devices. Changing currency labels never converts an amount. |
